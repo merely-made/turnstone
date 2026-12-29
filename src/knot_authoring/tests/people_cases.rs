@@ -210,3 +210,35 @@ fn a_live_link_gives_its_guest_the_invitation_and_nobody_else() {
     let ended = invite(30_000);
     assert!(opens(&ended, Some(&ben)).unwrap().contains("has ended"));
 }
+
+#[test]
+fn a_newer_key_card_stops_a_coop_visit_even_if_the_old_device_has_not_heard() {
+    use crate::graph_coop::known_lists::heard_here;
+    let root = tempfile::tempdir().unwrap();
+    let people = root.path().join("people");
+    std::fs::create_dir(&people).unwrap();
+    let (ann, ben) = (Person::new(1), Person::new(2));
+    let (owner, _) = ann.master();
+    let (guest, _) = ben.master();
+    let graph = uuid::Uuid::from_u128(57);
+    let now = coop::now_ms();
+    let grant = coop::Invitation::issue(
+        &owner, &coop::TERMS, graph, coop::Contact::create(&guest, &coop::TERMS).unwrap(),
+        false, now, now + 60_000,
+    ).unwrap();
+    let contact = coop::Card {
+        version: invitation::VERSION,
+        session: graph,
+        owner: grant.owner.clone(),
+        ticket: "where-ann-is".into(),
+    };
+    let check = || heard_here(root.path(), &grant, &contact, None);
+    check().unwrap();
+    let other = Person::new(3);
+    other.card().unwrap().write(&people.join("Ann.keycard")).unwrap();
+    check().unwrap();
+    // Same person, a later signed list with only the other machine on it.
+    let changed = Person { day: "2026-12-28T00:00:00Z", ..ann };
+    changed.card().unwrap().write(&people.join("Ann.keycard")).unwrap();
+    assert!(check().unwrap_err().contains("no longer on its owner's list"));
+}

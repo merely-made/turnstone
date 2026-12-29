@@ -81,7 +81,15 @@ fn gemini_identity_is_confirmed_once_and_reused_only_for_its_capsule() {
     ));
     assert_eq!(app.graph_runtimes.focused_url(), Some(owner));
 
-    let effects = app.update(Action::OmnibarCommit);
+    assert!(matches!(
+        &app.omnibar.suggestions[2],
+        crate::ui::Suggestion::Act { action: Action::ImportGeminiLogin, .. }
+    ));
+    // Clicking a heading or an import error must never approve a new key.
+    app.update(Action::OmnibarCommitRow(0));
+    assert!(app.omnibar.open);
+    assert!(app.gemini_identity_for(target).unwrap().is_none());
+    let effects = app.update(Action::OmnibarCommitRow(1));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::FetchPage {

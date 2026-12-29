@@ -99,6 +99,7 @@ mod inspector_controls;
 mod inspector_pane;
 mod inspector_view;
 mod kept_signature;
+mod key_card;
 #[cfg(feature = "authoring")]
 mod knot_authoring;
 #[cfg(not(feature = "authoring"))]

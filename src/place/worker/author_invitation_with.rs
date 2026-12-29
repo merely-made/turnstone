@@ -15,14 +15,15 @@ pub(crate) fn author_invitation_with(
     binding
         .validate()
         .map_err(|error| format!("place binding: {error}"))?;
-    let prekey = GroupPrekeyBundle::from_bytes(joiner_prekey)
-        .map_err(|error| format!("decode joiner pre-key: {error}"))?;
-    if prekey.group != GroupSessionId(binding.moot.0) {
-        return Err("joiner pre-key belongs to another group".to_string());
-    }
-    let joiner_root = prekey
-        .personae_root()
+    let directory_keys = moot.machine_directory();
+    let (prekey, joiner_root) = pollster::block_on(directory_keys.take_offer(joiner_prekey))
         .map_err(|error| format!("verify joiner pre-key: {error}"))?;
+    let inviter_key = sealed_prekey_bytes(directory, identity, binding.moot.0)?;
+    let inviter = gemot::moot::directory::offered_prekey(&inviter_key).map_err(|e| e.to_string())?;
+    let writers = pollster::block_on(directory_keys.snapshot()).map_err(|e| e.to_string())?;
+    if writers.seat(&inviter).map_err(|e| e.to_string())? != identity.persona_public_key().to_bytes() {
+        return Err("inviter pre-key names another persona".into());
+    }
 
     let snapshot = pollster::block_on(moot.snapshot())
         .map_err(|error| format!("materialize Gemot: {error}"))?;
@@ -44,7 +45,7 @@ pub(crate) fn author_invitation_with(
     .map_err(|error| format!("export Gemot evidence: {error}"))?;
 
     let mut next = group.copy()?;
-    next.register_prekey(&prekey)
+    writers.register_seat(&mut next, &prekey)
         .map_err(|error| format!("register joiner pre-key: {error}"))?;
     let dispatch = next
         .add(prekey.recipient)
@@ -64,8 +65,8 @@ pub(crate) fn author_invitation_with(
         version: crate::place::invite::PLACE_INVITE_VERSION,
         binding: binding.clone(),
         founder: snapshot.governance.founder,
-        inviter: identity.master_public_key().to_bytes(),
-        inviter_prekey: inline_artifact(&sealed_prekey_bytes(directory, identity, binding.moot.0)?),
+        inviter: identity.persona_public_key().to_bytes(),
+        inviter_prekey: inline_artifact(&inviter_key),
         governance: inline_artifact(&evidence),
         key_welcome: inline_artifact(
             &dispatch

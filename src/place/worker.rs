@@ -14,6 +14,7 @@ use gemot::moot::{
     MootAuthority, MootFile, MootId, MootMember, MootMembershipAction, MootRetentionSettings,
     PolicyRevision,
 };
+#[cfg(test)]
 use identity::delegation::Issue;
 use identity::{IdentityProvider, SealedRecordStorage};
 use insigne::delegation::{
@@ -70,6 +71,7 @@ mod reopen_connected_place;
 use reopen_connected_place::reopen_connected_place;
 
 pub(crate) struct OpenPlace {
+    writer: stickleback::Writer,
     pub(crate) directory: PathBuf,
     pub(crate) lanes: Option<crate::place::lanes::LiveLanes>,
     #[cfg(feature = "place-reticulum")]
@@ -182,10 +184,13 @@ mod place_rules;
 pub use place_rules::place_rules;
 #[path = "worker/founder_signing_key.rs"]
 mod founder_signing_key;
-pub use founder_signing_key::{founder_signing_key, founding_key, shared};
+pub use founder_signing_key::{founding_key, shared};
+#[cfg(test)]
+pub use founder_signing_key::founder_signing_key;
 use founder_signing_key::provider;
 #[path = "worker/place_delegation.rs"]
 mod place_delegation;
+#[cfg(test)]
 pub use place_delegation::place_delegation;
 #[path = "worker/impl_identity_provider_for_provider_ref.rs"]
 mod impl_identity_provider_for_provider_ref;

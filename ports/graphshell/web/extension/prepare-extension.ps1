@@ -4,17 +4,22 @@ param(
     [ValidateSet("chromium", "firefox")]
     [string]$Browser,
     [Parameter(Mandatory = $true)]
-    [string]$Destination
+    [string]$Destination,
+    [string]$PackageRoot
 )
 
 $ErrorActionPreference = "Stop"
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $webRoot = Split-Path -Parent $scriptRoot
-if (-not (Test-Path -LiteralPath (Join-Path $webRoot "pkg/friend/graphshell_friend_bg.wasm"))) {
-    throw "Build the friend reader into $webRoot/pkg/friend first; see README.md"
+if (-not $PackageRoot) {
+    $PackageRoot = Join-Path $webRoot "pkg"
 }
-if (-not (Test-Path -LiteralPath (Join-Path $webRoot "pkg/physics/graphshell_physics_bg.wasm"))) {
-    throw "Build the physics Worker into $webRoot/pkg/physics first; see README.md"
+foreach ($module in @("graphshell_web", "friend/graphshell_friend", "physics/graphshell_physics")) {
+    foreach ($suffix in @(".js", "_bg.wasm")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $PackageRoot "$module$suffix") -PathType Leaf)) {
+            throw "Missing $module$suffix under $PackageRoot; see README.md"
+        }
+    }
 }
 $destinationPath = [System.IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
@@ -50,7 +55,9 @@ Copy-Item -LiteralPath (Join-Path $webRoot "extension-smolweb.js") -Destination 
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-device.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-friend.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "smolweb-services.toml") -Destination $destinationPath
-Copy-Item -LiteralPath (Join-Path $webRoot "pkg") -Destination $destinationPath -Recurse -Force
+$pkg = Join-Path $destinationPath "pkg"
+New-Item -ItemType Directory -Path $pkg -Force | Out-Null
+Get-ChildItem -LiteralPath $PackageRoot -Force | Copy-Item -Destination $pkg -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $webRoot "physics/worker.js") -Destination (Join-Path $destinationPath "pkg/physics")
 Copy-Item `
     -LiteralPath (Join-Path $scriptRoot "manifest.$Browser.json") `

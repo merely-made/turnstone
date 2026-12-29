@@ -21,7 +21,11 @@ fn component() -> Vec<u8> {
             cargo.env_remove(key);
         }
     }
-    let target = guest.join("target");
+    // Both disposable machines use the checkout's configured build output.
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(std::path::PathBuf::from)
+        .map(|path| std::path::absolute(path).expect("resolve Cargo target"))
+        .unwrap_or_else(|| guest.join("target"));
     cargo.env("CARGO_TARGET_DIR", &target);
     assert!(cargo.status().unwrap().success(), "the guest did not build");
     let built = "wasm32-wasip2/release/turnstone_authority_guest.wasm";

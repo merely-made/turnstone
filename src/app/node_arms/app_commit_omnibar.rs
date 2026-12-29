@@ -24,8 +24,17 @@ impl App {
         if let crate::ui::OmnibarMode::GeminiTrust(input) = self.omnibar.mode.clone() {
             return self.commit_gemini_trust(input);
         }
+        if matches!(self.omnibar.mode, crate::ui::OmnibarMode::GeminiLogin(_)) {
+            return self.commit_gemini_login();
+        }
         if let crate::ui::OmnibarMode::GeminiIdentity(input) = self.omnibar.mode.clone() {
-            return self.commit_gemini_identity(input);
+            return match self.omnibar.selection() {
+                Some(crate::ui::Suggestion::Act { action: Action::ImportGeminiLogin, .. }) =>
+                    self.import_gemini_login(),
+                Some(crate::ui::Suggestion::Act { action: Action::OmnibarCommit, .. }) =>
+                    self.commit_gemini_identity(input),
+                _ => vec![Effect::Redraw],
+            };
         }
         if let crate::ui::OmnibarMode::SmolwebInput(input) = self.omnibar.mode.clone() {
             return self.commit_smolweb_input(input);

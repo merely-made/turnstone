@@ -88,7 +88,7 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
                     && s.moot.delegated_certificates == 2
                     && s.chat.channels == 1
                     && s.sync.as_ref().is_some_and(|sync| {
-                        sync.lanes.len() == 10
+                        sync.lanes.len() == 11
                             && sync
                                 .lanes
                                 .iter()

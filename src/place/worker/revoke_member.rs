@@ -2,12 +2,12 @@ use super::*;
 
 pub(super) fn revoke_member(
     open: &mut OpenPlace,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     member: [u8; 32],
     at_ms: u64,
 ) -> Result<(), String> {
     let moot_id = open.binding.moot.0;
-    let local = identity.master_public_key().to_bytes();
+    let local = identity.persona_public_key().to_bytes();
     let snapshot = pollster::block_on(open.moot.snapshot())
         .map_err(|error| format!("materialize Gemot: {error}"))?;
     let members = &snapshot.membership.members;
@@ -26,7 +26,7 @@ pub(super) fn revoke_member(
     let rules = &snapshot.governance.rules;
     let delegations = pollster::block_on(open.moot.delegations())
         .map_err(|error| format!("materialize Gemot delegations: {error}"))?;
-    let key = founder_signing_key(identity, moot_id)?;
+    let key = place_delegation::PlaceSigner::new(identity, moot_id)?;
     let mut revoked = Vec::new();
     let grants: Vec<_> = delegations
         .projections(moot_id, rules, at_ms)
@@ -58,11 +58,11 @@ pub(super) fn revoke_member(
             path_prefix: grant.path_prefix.clone(),
             actions: grant.actions.clone(),
         };
-        let statement = SignedDelegationRevocation::issue(
-            &ProviderRef(identity),
+        let statement = gemot::moot::delegation::MootDelegationEvent::revoke_as(
+            &key,
             DelegationRevocation::new(
                 grant.certificate,
-                local,
+                stickleback::WriterKey::public_key(&key),
                 scope,
                 at_ms,
                 place_tag(b"turnstone.place.revocation.v1/", grant.certificate.0),
@@ -73,7 +73,7 @@ pub(super) fn revoke_member(
             pollster::block_on(
                 open.moot
                     .delegation_store()
-                    .author_revoke(&key, rules, statement),
+                    .author_listed(local, &key, rules, statement),
             )
             .map_err(|error| format!("revoke the Commons delegation: {error}"))?,
         );
@@ -81,7 +81,11 @@ pub(super) fn revoke_member(
     let removal = pollster::block_on(
         open.moot
             .membership_store()
-            .author_for_identity(identity, MootMembershipAction::Remove { member }),
+            .author_with_device(
+                identity.persona_public_key().to_bytes(),
+                identity.machine_keys().as_ref(),
+                MootMembershipAction::Remove { member },
+            ),
     )
     .map_err(|error| format!("remove the member: {error}"))?;
     if let Some(lanes) = &open.lanes {

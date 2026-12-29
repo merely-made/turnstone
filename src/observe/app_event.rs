@@ -130,6 +130,17 @@ pub enum AppEvent {
         node: Uuid,
         origin: String,
     },
+    GeminiLoginChoiceAsked {
+        origin: String,
+        logins: usize,
+    },
+    GeminiLoginKept {
+        origin: String,
+    },
+    GeminiLoginNotKept {
+        origin: String,
+        reason: String,
+    },
     GeminiCertificateChanged {
         node: Uuid,
         target: String,

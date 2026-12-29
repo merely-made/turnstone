@@ -3,12 +3,10 @@ use std::path::{Path, PathBuf};
 
 use gemot_site::named::reader_keys;
 use insigne::document::directory::Directory;
-use serde::{Deserialize, Serialize};
+pub use crate::key_card::{CARD_EXTENSION, KeyCard};
+use crate::key_card::VERSION;
 use zeroize::Zeroizing;
 
-pub const CARD_EXTENSION: &str = "keycard";
-const VERSION: u16 = 1;
-const MAX_CARD_BYTES: u64 = 1024 * 1024;
 const NO_KEY: &str = "That key card has no key for shared links. Ask for a new one";
 
 /// What a profile gives so its owner can be named on a link, and can open one.
@@ -16,15 +14,6 @@ pub trait ReaderKeys: Send + Sync {
     fn card(&self) -> Result<KeyCard, String>;
 
     fn reader_secret(&self) -> Result<Zeroizing<[u8; 32]>, String>;
-}
-
-/// One person's signed documents, which list a key for each of their devices.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct KeyCard {
-    version: u16,
-    persona: String,
-    devices: Vec<String>,
 }
 
 struct Held {
@@ -69,10 +58,6 @@ impl KeyCard {
         Ok(keys)
     }
 
-    pub fn documents(&self) -> (&str, &[String]) {
-        (&self.persona, &self.devices)
-    }
-
     /// Keeps the newer of each document the two cards hold for one person.
     fn updated_by(&self, newer: &Self) -> Result<Self, String> {
         let held = newer.held(self.held(Directory::new())?.directory)?;
@@ -84,20 +69,6 @@ impl KeyCard {
                 .to_owned(),
             devices: texts.collect(),
         })
-    }
-
-    pub fn read(path: &Path) -> Result<Self, String> {
-        let length = std::fs::metadata(path).map_err(|error| error.to_string())?;
-        if length.len() > MAX_CARD_BYTES {
-            return Err("That file is too large to be a key card".into());
-        }
-        let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
-        let card: Self =
-            serde_json::from_slice(&bytes).map_err(|_| "That file isn't a key card")?;
-        if card.version != VERSION {
-            return Err("That key card is from a different version of Turnstone".into());
-        }
-        Ok(card)
     }
 
     pub fn write(&self, path: &Path) -> Result<(), String> {

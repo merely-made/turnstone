@@ -89,7 +89,7 @@ use group_key_overlay::group_key_overlay;
 #[path = "lanes/place_identity.rs"]
 mod place_identity;
 pub(crate) use place_identity::{
-    PlaceIdentity, RETICULUM_NOISE_LABEL, reticulum_label, transport_label,
+    PlaceIdentity, SeatSigner, RETICULUM_NOISE_LABEL, present, reticulum_label, transport_label,
 };
 #[path = "lanes/join_live.rs"]
 mod join_live;

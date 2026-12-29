@@ -275,6 +275,16 @@ impl App {
                 match result {
                     Ok(mut snapshot) => {
                         navigation=snapshot.catalogue_navigation.take().and_then(|address|self.finish_catalogue_navigation(request,address));
+                        if let Some(review) = snapshot.listing_review.take()
+                            && request == self.next_place_request
+                            && self.member_catalogue_visible(&snapshot)
+                        {
+                            self.omnibar = crate::ui::OmnibarState {
+                                open: true,
+                                mode: crate::ui::OmnibarMode::ReviewListings(review),
+                                ..Default::default()
+                            };
+                        }
                         if let Some(binding) = self.place.binding().cloned() {
                             self.reconcile_shared_graph(&snapshot.shared);
                             self.place = crate::place::PlaceState::Offline {

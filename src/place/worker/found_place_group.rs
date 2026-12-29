@@ -2,7 +2,7 @@ use super::*;
 
 pub fn found_place_group(
     directory: &Path,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::SeatSigner,
     moot: [u8; 32],
 ) -> Result<(), String> {
     prepare_group_identity(directory, identity, moot)?;

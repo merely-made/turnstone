@@ -175,6 +175,7 @@ pub fn ring_of(action: &Action) -> Ring {
         SendPlaceMessage { .. }
         | ShareFocusedNode
         | Catalogue(SiteAction::WithdrawSite {..})
+        | Catalogue(SiteAction::ReviewListings {..})
         | ResyncPlace
         | SetPlaceCollection(_) => Ring::Place,
 
@@ -260,7 +261,10 @@ pub fn ring_of(action: &Action) -> Ring {
         | Catalogue(SiteAction::BeginProtectedSite {..})
         | Catalogue(SiteAction::BeginAdvertiseSite {..})
         | Catalogue(SiteAction::CommitSiteAdvertisement {..})
+        | Catalogue(SiteAction::KeepListing(..))
         | RevokePlaceMember { .. }
+        | ImportGeminiLogin
+        | KeepGeminiLogin { .. }
         | LeavePlace
         | ForgetCommunity(_)
         | ReconnectPlace

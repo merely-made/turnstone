@@ -175,11 +175,9 @@ fn a_restarted_place_keeps_what_it_converged_on() {
     };
     assert_eq!(reconnected.graph.nodes, reopened.graph.nodes);
     assert_eq!(reconnected.chat.messages, reopened.chat.messages + 1);
-    assert_eq!(
-        reconnected.sync.as_ref().map(|status| status.lanes.len()),
-        Some(10),
-        "Reconnect reports all seven Gemot lanes plus graph, chat and group keys"
-    );
+    let lanes = &reconnected.sync.as_ref().expect("reconnected sync").lanes;
+    assert_eq!(lanes.len(), 11, "eight Gemot lanes plus graph, chat and group keys");
+    assert_eq!(lanes[7].name, gemot::moot::GEMOT_DIRECTORY_LANE);
     restarted.command(PlaceWorkerCommand::Reconnect {
         contact: None,
         session,
@@ -348,7 +346,7 @@ fn a_closed_live_bind_releases_the_store_lock_for_a_reopen() {
     let b = crate::place::worker::found_place(&host, &shared(&founder), "Hearth", &settings).unwrap();
     let (open, _) = open_cached_place(&host, &b, &shared(&founder), &settings).unwrap();
     let mut lanes = super::super::join_live(&open, &b, &founder, &[], None, None).unwrap();
-    assert_eq!(lanes.ops_received().len(), 10);
+    assert_eq!(lanes.ops_received().len(), 11);
 
     lanes.leave_and_wait();
     drop(lanes);

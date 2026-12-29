@@ -127,10 +127,25 @@ pub fn recompute_suggestions_with_limit(
         let origin = crate::gemini_identity::capsule_origin(&input.identity_url)
             .unwrap_or_else(|_| "this Gemini capsule".to_string());
         state.suggestions.push(Suggestion::Prompt(format!(
-            "Create a client identity for {origin} \u{00b7} {} \u{00b7} Enter to create",
-            input.prompt
+            "Client identity for {origin} \u{00b7} {}", input.prompt
         )));
-        state.selected = 0;
+        state.suggestions.extend([
+            Suggestion::Act {
+                label: "Use this capsule's login or create one".into(),
+                action: crate::action::Action::OmnibarCommit,
+            },
+            Suggestion::Act {
+                label: "Import a certificate and private key from another program…".into(),
+                action: crate::action::Action::ImportGeminiLogin,
+            },
+        ]);
+        state.selected = 1;
+        return;
+    }
+
+    if let OmnibarMode::GeminiLogin(input) = &state.mode {
+        state.suggestions = input.rows();
+        state.selected = state.suggestions.iter().position(|row| matches!(row, Suggestion::Act { .. })).unwrap_or(0);
         return;
     }
 

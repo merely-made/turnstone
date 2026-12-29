@@ -30,6 +30,10 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
         }
     }
     impl crate::place::lanes::PlaceIdentity for NoProjectionKeys {
+        fn machine_keys(&self) -> Box<dyn identity::DeviceKeyProvider + '_> {
+            self.0.machine_keys()
+        }
+
         fn carrier(&self, label: &str) -> Result<identity::DeviceKeypair, String> {
             self.0.carrier(label)
         }
@@ -178,7 +182,7 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
         projection_grant.is_none(),
         "a reader is admitted to the Moot and to no projection door"
     );
-    let mut group = PlaceGroup::open(&host, &shared(&host_identity), binding.moot.0).unwrap();
+    let mut group = PlaceGroup::open(&host, &shared(&host_identity), &moot).unwrap();
     let (invite, _) = author_invitation_with(
         &moot,
         &mut group,

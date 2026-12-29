@@ -113,12 +113,15 @@ mod tests {
         let truth = serde_json::to_value(app.graph_runtimes.graph().to_snapshot_at(0)).unwrap();
         let pane = app.default_graph_pane();
         let graph = app.graph_for_pane(pane).unwrap();
-        let positions: Vec<_> = app
-            .graph_runtimes
-            .graph()
-            .nodes()
-            .map(|(k, _)| app.graph_runtimes.world_position_of(k))
-            .collect();
+        let positions = |app: &App| {
+            assert!(app.graph_runtimes.physics_paused());
+            app.graph_runtimes
+                .graph()
+                .nodes()
+                .map(|(k, _)| app.graph_runtimes.world_position_of(k).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let before = positions(&app);
         let effects = app.update(Action::FoldSelection);
         assert!(
             effects
@@ -127,24 +130,52 @@ mod tests {
         );
         let records = app.graph_runtimes.fold_records().to_vec();
         assert_eq!(records.len(), 1);
+        assert_eq!(positions(&app), before);
         app.update(Action::UndoFold);
         assert!(app.graph_runtimes.fold_records().is_empty());
+        assert_eq!(positions(&app), before);
         app.update(Action::RedoFold);
         assert_eq!(app.graph_runtimes.fold_records(), records);
+        assert_eq!(positions(&app), before);
+
+        // Explicit expansion clears a corridor even with physics paused
+        // (shared view D8/D9). Undo restores the fold, not a second layout.
         app.update(Action::ExpandAllFolds);
         assert!(app.graph_runtimes.fold_records().is_empty());
+        let expanded = positions(&app);
         app.update(Action::UndoFold);
         assert_eq!(app.graph_runtimes.fold_records(), records);
         let after = serde_json::to_value(app.graph_runtimes.graph().to_snapshot_at(0)).unwrap();
         assert_eq!(truth, after);
-        assert_eq!(
-            positions,
-            app.graph_runtimes
-                .graph()
-                .nodes()
-                .map(|(k, _)| app.graph_runtimes.world_position_of(k))
-                .collect::<Vec<_>>()
-        );
+        assert_eq!(positions(&app), expanded);
+        app.update(Action::RedoFold);
+        assert!(app.graph_runtimes.fold_records().is_empty());
+        app.graph_runtimes.apply_strategy_to_view();
+        assert_eq!(positions(&app), expanded);
+    }
+
+    #[test]
+    fn paused_expansion_clears_overlapping_cards_without_moving_a_pin() {
+        let mut app = fixture();
+        let canvas = &mut *app.graph_runtimes;
+        let cards: Vec<_> = canvas.graph().nodes().map(|(k, n)| (k, n.id)).collect();
+        let [(a, first), (b, second)] = cards[..] else {
+            panic!("expected two cards");
+        };
+        assert!(canvas.set_member_role(first, Some(cartography::canvas::Role::Pinned)));
+        canvas.seed_cartography([(first, (80., 60.)), (second, (80., 60.))]);
+        let pin = canvas.world_position_of(a).unwrap();
+        assert_eq!(canvas.world_position_of(b), Some(pin));
+        app.update(Action::FoldSelection);
+        assert_eq!(app.graph_runtimes.fold_records().len(), 1);
+        app.update(Action::ExpandAllFolds);
+        let canvas = &mut *app.graph_runtimes;
+        assert!(canvas.fold_records().is_empty());
+        assert!(canvas.physics_paused());
+        canvas.apply_strategy_to_view();
+        assert_eq!(canvas.world_position_of(a), Some(pin));
+        let other = canvas.world_position_of(b).unwrap();
+        assert!((other - pin).length() >= (canvas.node_size(a) + canvas.node_size(b)) / 2.0);
     }
     #[test]
     fn unsupported_saved_state_refuses_edit_and_reports_it() {

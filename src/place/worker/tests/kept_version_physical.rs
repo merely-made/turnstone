@@ -223,7 +223,7 @@ fn publisher(boxes: &Mailbox<'_>) {
     let mut files = std::fs::read_dir(replacements).unwrap();
     let replacement = files.next().unwrap().unwrap().path();
     assert!(files.next().is_none());
-    let (_, delivery) = version_wire::read::<Delivery>(&replacement).unwrap();
+    let (_, delivery) = version_wire::read::<Delivery>(&replacement, &open).unwrap();
     assert_eq!(delivery.person, survivor);
     assert_ne!(delivery.ciphertext.epoch, original.epoch);
     eprintln!(
@@ -248,7 +248,7 @@ fn readers(boxes: &Mailbox<'_>) {
     for (role, identity) in ROLES.into_iter().zip(&identities) {
         let home = boxes.state.join(role);
         std::fs::create_dir(&home).unwrap();
-        let prekey = prepare_group_identity(&home, identity.as_ref(), binding.moot.0).unwrap();
+        let prekey = prepare_group_identity(&home, identity, binding.moot.0).unwrap();
         boxes.write(&format!("{role}.place-prekey"), &prekey);
     }
     let tickets: Vec<String> = boxes.read_json("tickets.json");
@@ -297,7 +297,7 @@ fn readers(boxes: &Mailbox<'_>) {
         let role = ROLES[i];
         let reader = [&survivor, &removed][i];
         let offer_path = boxes.incoming(&format!("{role}.offer"));
-        let (publisher, offer) = version_wire::read::<Offer>(&offer_path).unwrap();
+        let (publisher, offer) = version_wire::read::<Offer>(&offer_path, reader.open).unwrap();
         wait_for_cut(reader, offer.scope, publisher, &offer.authority);
         reader
             .prepare_reader(
@@ -331,7 +331,7 @@ fn readers(boxes: &Mailbox<'_>) {
     boxes.write("readers.opened", b"ok");
 
     let path = boxes.incoming("survivor.replacement");
-    let (publisher, new_copy) = version_wire::read::<Delivery>(&path).unwrap();
+    let (publisher, new_copy) = version_wire::read::<Delivery>(&path, survivor.open).unwrap();
     wait_for_cut(&survivor, scopes[0], publisher, &new_copy.authority);
     await_cut(&removed, scopes[1], &new_copy.authority);
     assert!(survivor.validate_open(scopes[0], old_digest).is_err());
@@ -391,10 +391,7 @@ fn admit_physical_reader(
     now_ms: u64,
 ) -> ([u8; 32], PlaceInviteV1) {
     let prekey = std::fs::read(boxes.incoming(&format!("{role}.place-prekey"))).unwrap();
-    let person = GroupPrekeyBundle::from_bytes(&prekey)
-        .unwrap()
-        .personae_root()
-        .unwrap();
+    let (_, person) = pollster::block_on(open.moot.machine_directory().take_offer(&prekey)).unwrap();
     admit_member(
         &open.moot,
         &open.binding,

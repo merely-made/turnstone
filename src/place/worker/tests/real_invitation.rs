@@ -55,13 +55,16 @@ pub(super) fn real_invitation(
         .unwrap()
         .membership
         .auth_heads;
+    let (joiner_prekey, _) = pollster::block_on(
+        moot.machine_directory().take_offer(&joiner_published_prekey)
+    ).unwrap();
+    let writers = pollster::block_on(moot.machine_directory().snapshot()).unwrap();
     drop(moot);
 
-    let joiner_prekey = GroupPrekeyBundle::from_bytes(&joiner_published_prekey).unwrap();
     let joiner_recipient = joiner_prekey.recipient;
     let (mut founder_group, founder_prekey) =
         GroupSession::new(GroupSessionId(binding.moot.0), founder).unwrap();
-    founder_group.register_prekey(&joiner_prekey).unwrap();
+    writers.register_seat(&mut founder_group, &joiner_prekey).unwrap();
     founder_group.create(&[]).unwrap();
     let dispatch = founder_group.add(joiner_recipient).unwrap();
     let direct = dispatch.direct_for(joiner_recipient).unwrap();

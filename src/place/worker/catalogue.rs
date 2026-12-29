@@ -11,6 +11,9 @@ use cache::{MODES, load, outgoing, retain, save, wire_bytes};
 #[path = "catalogue/publishing.rs"]
 mod publishing;
 pub(super) use publishing::{advertise, withdraw};
+#[path = "catalogue/listings.rs"]
+mod listings;
+pub(super) use listings::{choose, review};
 #[cfg(test)]
 #[path = "catalogue/tests.rs"]
 mod tests;
@@ -58,13 +61,13 @@ pub(super) fn snapshot(
 pub(super) fn admit_member(
     open: &OpenPlace,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     member: [u8; 32],
     access: crate::place::PlaceInviteAccess,
     now: u64,
     expires: Option<u64>,
 ) -> Result<AdmittedOps, String> {
-    let advertised = match outgoing(open, identity.master_public_key().to_bytes(), now) {
+    let advertised = match outgoing(open, identity.persona_public_key().to_bytes(), now) {
         Ok(hints) => hints,
         Err(e) => {
             tracing::warn!(%e,"catalogue grants unavailable during invitation");

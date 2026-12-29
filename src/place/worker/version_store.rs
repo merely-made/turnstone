@@ -47,7 +47,7 @@ impl StoredVersion {
         let record: Option<Self> = store.load_record(RECORD).map_err(err)?;
         if let Some(state) = &record {
             if state.scope != scope
-                || state.session()?.personae_root() != identity.master_public_key().to_bytes()
+                || state.session()?.personae_root() != identity.persona_public_key().to_bytes()
             {
                 return Err(
                     "Sealed version state does not belong to this recipient and scope".into(),
@@ -60,6 +60,7 @@ impl StoredVersion {
     pub fn seat(
         directory: &Path,
         identity: &dyn IdentityProvider,
+        writer: &stickleback::Writer,
         scope: KeptVersionScope,
         publisher: [u8; 32],
     ) -> Result<Self, String> {
@@ -70,7 +71,7 @@ impl StoredVersion {
             return Ok(state);
         }
         let (session, prekey) =
-            GroupSession::new(GroupSessionId(scope.group_id()), identity).map_err(err)?;
+            GroupSession::new_listed(GroupSessionId(scope.group_id()), writer).map_err(err)?;
         let state = Self {
             scope,
             publisher,

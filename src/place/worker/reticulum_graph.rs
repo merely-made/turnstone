@@ -159,8 +159,8 @@ fn authorize(
         let in_group = open
             .group
             .session
-            .recipient_for_root(root)
-            .is_some_and(|recipient| group.contains(&recipient));
+            .recipients_for_root(root)
+            .iter().any(|recipient| group.contains(recipient));
         if !can_read || !in_group {
             return Err("graph catch-up requires both roots to be enrolled readers".into());
         }

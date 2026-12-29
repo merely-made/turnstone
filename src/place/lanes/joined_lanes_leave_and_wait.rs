@@ -4,6 +4,7 @@ impl JoinedLanes {
     pub(super) async fn leave_and_wait(self) {
         let moot = self.moot;
         let left = [
+            tokio::spawn(moot.directory.leave_and_wait()),
             tokio::spawn(moot.constitution.leave_and_wait()),
             tokio::spawn(moot.delegation.leave_and_wait()),
             tokio::spawn(moot.membership.leave_and_wait()),

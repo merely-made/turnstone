@@ -309,7 +309,7 @@ fn a_live_place_reconnects_into_a_new_generation_in_one_process() {
             ..
         }) => {
             let sync = snapshot.sync.expect("the reconnected place binds lanes");
-            assert_eq!(sync.lanes.len(), 10);
+            assert_eq!(sync.lanes.len(), 11);
         },
         Ok(Update::PlaceOpened {
             result: Err(error), ..

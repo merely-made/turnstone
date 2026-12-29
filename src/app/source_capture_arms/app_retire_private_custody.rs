@@ -10,6 +10,7 @@ impl App {
         let catalogue_ui = matches!(
             self.omnibar.mode,
             crate::ui::OmnibarMode::CatalogueSites { .. }
+                | crate::ui::OmnibarMode::ReviewListings(_)
         ) || self.omnibar.suggestions.iter().any(|row| {
             matches!(
                 row,

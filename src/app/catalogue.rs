@@ -4,9 +4,9 @@ use crate::place::catalogue::CatalogueAction as SiteAction;
 use crate::place::catalogue::{CatalogueSiteDraft, CatalogueVisibility, subject_name};
 use crate::ui::{OmnibarMode, OmnibarState, PlacePrompt, Suggestion};
 impl App {
-    fn member_catalogue_visible(&self, snapshot: &crate::place::OfflinePlaceSnapshot) -> bool {
+    pub(super) fn member_catalogue_visible(&self, snapshot: &crate::place::OfflinePlaceSnapshot) -> bool {
         self.identity.as_ref().is_some_and(|id| {
-            ::identity::IdentityProvider::master_public_key(id.as_ref()).to_bytes()
+            ::identity::IdentityProvider::persona_public_key(id.as_ref()).to_bytes()
                 == snapshot.personae_root
         })
     }
@@ -166,6 +166,7 @@ impl App {
                 )));
             }
             let members_visible = self.member_catalogue_visible(snapshot);
+            let mut asked = std::collections::BTreeSet::new();
             for site in &snapshot.catalogues {
                 if site.visibility == CatalogueVisibility::Members && !members_visible {
                     continue;
@@ -191,6 +192,19 @@ impl App {
                         digest: site.digest,
                     }),
                 });
+                if site.visibility == CatalogueVisibility::Members
+                    && site.provider == snapshot.personae_root
+                    && asked.insert(&site.address)
+                    && snapshot.catalogues.iter().any(|other|
+                        other.provider == site.provider && other.visibility == site.visibility
+                        && other.collection != site.collection && other.address == site.address
+                        && other.expires_at_ms > now)
+                {
+                    rows.push(Suggestion::Act {
+                        label: format!("Choose which listing to keep: {}", site.address),
+                        action: Action::Catalogue(SiteAction::ReviewListings { digest: site.digest }),
+                    });
+                }
             }
         }
         if rows.len() == 1 {
@@ -207,6 +221,31 @@ impl App {
             .iter()
             .position(|s| matches!(s, Suggestion::Act { .. }))
             .unwrap_or(0);
+    }
+
+    pub(super) fn listing_choices(
+        &mut self, review: crate::place::catalogue::ListingReview, limit: usize,
+    ) {
+        let query = self.omnibar.text().trim().to_lowercase();
+        let mut rows = vec![
+            Suggestion::Prompt(format!("Which listing for {} should stay? History is kept.", review.address)),
+            Suggestion::Act { label: "Decide later · leave all listings alone".into(), action: Action::OmnibarClose },
+        ];
+        for (choice, site) in review.options {
+            let code: String = choice.keep[..6].iter().map(|byte| format!("{byte:02x}")).collect();
+            let title = site.map_or_else(|| "not currently advertised".into(),
+                |(title, sequence)| format!("{title} · revision {sequence}"));
+            let label = format!("Keep {code}, withdraw others · {title}");
+            if label.to_lowercase().contains(&query) {
+                rows.push(Suggestion::Act {
+                    label,
+                    action: Action::Catalogue(SiteAction::KeepListing(choice)),
+                });
+            }
+        }
+        rows.truncate(limit.max(2));
+        self.omnibar.suggestions = rows;
+        self.omnibar.selected = 1;
     }
 }
 
@@ -357,6 +396,35 @@ mod tests {
             })),
             Ring::HostOnly
         );
+    }
+    #[test]
+    fn catalogue_listing_review_dismisses_without_a_write_and_needs_an_explicit_choice() {
+        use crate::place::catalogue::{ListingChoice, ListingReview};
+        let mut app = fixture();
+        let choice = ListingChoice { address_hash: [1; 32], revision: [2; 32], keep: [3; 32] };
+        let review = ListingReview {
+            address: "gemini://garden.test/".into(),
+            options: vec![
+                (choice.clone(), Some(("Ferns".into(), 11))),
+                (ListingChoice { keep: [4; 32], ..choice.clone() }, Some(("Moss".into(), 3))),
+            ],
+        };
+        let show = |app: &mut App| {
+            app.omnibar = OmnibarState {
+                open: true, mode: OmnibarMode::ReviewListings(review.clone()), ..Default::default()
+            };
+            app.listing_choices(review.clone(), 6);
+        };
+        show(&mut app);
+        let effects = app.update(Action::OmnibarCommit);
+        assert!(!effects.iter().any(|e| matches!(e, Effect::RunPlaceCommand { .. })));
+        assert!(!app.omnibar.open);
+        show(&mut app);
+        app.omnibar.selected = 2;
+        let effects = app.update(Action::OmnibarCommit);
+        assert!(effects.iter().any(|e| matches!(e, Effect::RunPlaceCommand {
+            generation: 7, command: crate::place::worker::PlaceCommand::KeepListing(c), ..
+        } if *c == choice)));
     }
     #[test]
     fn protected_catalogue_rows_and_withdrawal_titles_hide_without_bound_identity() {

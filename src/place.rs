@@ -113,6 +113,7 @@ pub struct OfflinePlaceSnapshot {
     pub captured_selection: CapturedCollectionSelection,
     pub collection_choices: Vec<PlaceCollectionChoice>,
     pub catalogues: Vec<catalogue::DiscoveredSite>,
+    pub listing_review: Option<catalogue::ListingReview>,
     pub catalogue_error: Option<String>,
     pub catalogue_navigation: Option<String>,
     pub shared: projection::SharedGraph,

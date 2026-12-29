@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  heldThroughDevice, keepThroughDevice, reachDevice, readThroughDevice, signThroughDevice, unlockThroughDevice,
+  handOffFriends, heldThroughDevice, keepThroughDevice, reachDevice, readThroughDevice, signThroughDevice, unlockThroughDevice,
 } from "../extension-device.js";
 import { forgetPermissionsNotIn, keepPermission, readThroughFriend } from "../extension-friend.js";
 import { withDevice, withFriend } from "../extension-smolweb.js";
@@ -57,7 +57,7 @@ const admitted = (then) => (message, port) => {
 }
 
 for (const [answer, expected] of [
-  [(_, port) => port.onDisconnect.send(), /is not running or is not set up/],
+  [(_, port) => port.onDisconnect.send(), /Djinn is not running on this computer, or is not set up for this browser/],
   [admitted((_, port) => port.onDisconnect.send()), /connection to this computer closed/],
   [admitted((message, port) => port.onMessage.send({ type: "page_unread", id: message.id, problem: "busy" })), /^Error: busy$/],
   [admitted((message, port) => port.onMessage.send({ type: "page_part", id: message.id, bytes: base64("x".repeat(101)), last: true })), /over the size limit/],
@@ -178,7 +178,13 @@ await assert.rejects(readThroughDevice(request, 100, undefined, { runtime: {} })
     check_permission: (secret, file) => {
       used.push(secret);
       if (file.length === 0) throw new Error("not a permission");
-      return { id: "ab", from: "Bea", ends_at_ms: 5 };
+      return { id: "ab", from: "Bea", ends_at_ms: 5, persona: "12".repeat(32) };
+    },
+    friend_proof: () => "checked public proofs",
+    remember_friend: (secret, file, previous) => {
+      assert.equal(secret.length, 32);
+      assert.equal(new TextDecoder().decode(file), "file");
+      return JSON.stringify([...(previous ? JSON.parse(previous) : []), "machine"]);
     },
     read_through_friend: async (secret, file, request, maxBytes) => {
       used.push(secret);
@@ -196,9 +202,30 @@ await assert.rejects(readThroughDevice(request, 100, undefined, { runtime: {} })
   const waiting = readThroughFriend(question, 9, stop.signal, storage, stuck);
   stop.abort();
   await assert.rejects(waiting, /stopped/);
+  await keepPermission("file", storage, load);
+  const contacts = () => JSON.parse(storage.getItem("graphshell.friend.v1")).contacts;
+  assert.deepEqual(Object.keys(contacts()), ["12".repeat(32)]);
+  assert.deepEqual(JSON.parse(contacts()["12".repeat(32)]), ["machine", "machine"]);
+  const rejected = async () => ({ ...await load(), remember_friend() { throw new Error("wrong proof"); } });
+  await assert.rejects(keepPermission("file", storage, rejected), /wrong proof/);
+  assert.deepEqual(JSON.parse(contacts()["12".repeat(32)]), ["machine", "machine"]);
   forgetPermissionsNotIn("friend:ab", storage);
   assert.equal((await readThroughFriend(question, 9, undefined, storage, load)).length, 4);
   forgetPermissionsNotIn("", storage);
+  const denied = computer(admitted(() => assert.fail("sent without approval")));
+  assert.equal(await handOffFriends(storage, denied.api), 0);
+  assert.deepEqual(denied.sent.map(m => m.type), ["connect"]);
+  const deliver = (id) => computer((m, port) => {
+    if (!m) port.onMessage.send({ type: "challenge", challenge: { host_nonce: "h" } });
+    else if (m.type === "connect") port.onMessage.send({ type: "connected", friend_writes: true });
+    else port.onMessage.send({ type: "friend_written", id });
+  });
+  assert.equal(await handOffFriends(storage, deliver(2).api), 0, "wrong receipt");
+  const approved = deliver(1);
+  assert.equal(await handOffFriends(storage, approved.api), 1);
+  assert.deepEqual(approved.sent[1], { type: "write_friend", id: 1, proof: "checked public proofs" });
+  assert.equal(await handOffFriends(storage, approved.api), 0, "already acknowledged");
+  assert.deepEqual(Object.keys(contacts()), ["12".repeat(32)]);
   await assert.rejects(readThroughFriend(question, 9, undefined, storage, load), /no longer has/);
 }
 console.log("device read smoke passed");

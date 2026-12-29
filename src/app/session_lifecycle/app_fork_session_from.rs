@@ -256,6 +256,7 @@ impl App {
             return Vec::new();
         }
         let description = root.description();
+        self.gemini_identities.pass_on(&root);
         self.identity = Some(root);
         let sdir = self.session_dir();
         self.denizens = crate::denizen::rebuild(

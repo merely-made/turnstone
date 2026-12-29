@@ -22,17 +22,19 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     );
     let pane = SettingsPane::with_live_settings(data_root, Some(live));
     let dom = pane.dom_ref();
-    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 42);
-    assert_eq!(
-        dom.all_with_class(dom.document(), "setting-label").len(),
-        42
-    );
-    assert_eq!(
-        dom.all_with_class(dom.document(), "setting-apply").len(),
-        55
-    );
+    let rows = dom.all_with_class(dom.document(), "setting-row");
+    assert_eq!(rows.len(), 42);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), rows.len());
+    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 55);
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 3);
     assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 13);
+    let detail = taproot::matching_estimated_fixture(
+        &*dom,
+        &taproot::Selector::class("setting-row").with_attr("data-setting", "appearance.adaptive_map_detail"),
+    );
+    assert_eq!(detail.len(), 1);
+    assert_eq!(dom.all_with_class(detail[0], "toggle").len(), 1);
+    assert_eq!(dom.all_with_class(detail[0], "setting-apply").len(), 1);
     let choices: usize = pane
         .runner
         .state()

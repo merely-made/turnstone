@@ -1,4 +1,4 @@
-import { reachDevice } from "./extension-device.js";
+import { handOffFriends, reachDevice } from "./extension-device.js";
 import { forgetPermissionsNotIn, keepPermission, readingRequest } from "./extension-friend.js";
 
 const node = (id) => document.querySelector(id);
@@ -56,6 +56,7 @@ export async function prepareSmolweb() {
   const panel = node("#smolweb-panel");
   if (!panel) return;
   panel.hidden = false;
+  void handOffFriends();
   const text = node("#smolweb-services");
   const status = node("#smolweb-status");
   const device = node("#smolweb-device");
@@ -69,6 +70,7 @@ export async function prepareSmolweb() {
     if (ask !== asked) return;
     djinn.dataset.state = running ? "ready" : "failed";
     djinn.textContent = found;
+    if (running) void handOffFriends();
   };
   panel.addEventListener("toggle", lookForDjinn);
   const show = async () => {
@@ -131,6 +133,7 @@ export async function prepareSmolweb() {
     if (!file) return;
     try {
       const friend = await keepPermission(await file.text());
+      void handOffFriends();
       const until = new Date(friend.ends).toLocaleDateString();
       await save(withFriend(text.value, friend), `${friend.from} now reads Gemini pages for you, until ${until}.`);
     } catch (error) {

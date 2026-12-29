@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(test)]
 pub fn founder_signing_key<'a>(
     identity: &'a dyn IdentityProvider,
     moot: [u8; 32],

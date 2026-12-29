@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { createServer } from "node:tls";
 import { STATE, TEXT, clear, enter, launch, openWorkspace, shows, sleep, until } from "./browser-harness.mjs";
 
-const TEST = "friend_reading::tests::serves_a_browser_with_no_djinn";
+const TEST = "resident_mere::tests::joined_invitations::asked::reading::serves_a_browser_through_a_joined_machine";
 const [name, packagePath, outPath, fixture] = process.argv.slice(2);
 if (!["chromium", "firefox"].includes(name) || !fixture) {
   console.error("usage: qualify-friend-read.mjs chromium|firefox PACKAGE_DIR NEW_OUT_DIR MERE_RESIDENT_TESTS_EXE");
@@ -55,6 +55,19 @@ let graph;
 const shot = async (label) =>
   writeFileSync(join(out, `${label}.png`), Buffer.from(await browser.screenshot(graph), "base64"));
 const status = () => browser.evaluate(graph, `document.querySelector("#smolweb-status").textContent`);
+// Return counts only. In particular, never copy the browser's local key into a receipt.
+const contactCounts = () => browser.evaluate(graph, `(() => {
+  const saved = JSON.parse(localStorage.getItem("graphshell.friend.v1") ?? "{}");
+  const contacts = Object.values(saved.contacts ?? {}).map(text => JSON.parse(text));
+  const pending = Object.values(saved.pendingFriends ?? {}).map(text => JSON.parse(text));
+  return {
+    people: contacts.length,
+    machines: contacts.reduce((n, contact) => n + contact.attested.length, 0),
+    routes: Object.keys(saved.permissions ?? {}).length,
+    pending: pending.length,
+    proofs: pending.every(proof => proof.relays.length === 0 && !("secret" in proof))
+  };
+})()`);
 async function saying(words) {
   await until(`"${words}"`, async () => (await status()).includes(words), 30_000)
     .catch(async (error) => { throw new Error(`${error.message}; it said: ${await status()}`); });
@@ -96,14 +109,29 @@ try {
   renameSync(join(out, "request.part"), join(out, "request.json"));
   await until("the permission", () => existsSync(join(out, "permission.json")));
   const permission = readFileSync(join(out, "permission.json"), "utf8");
+  const direct = readFileSync(join(out, "direct.json"), "utf8");
+  const changed = JSON.parse(permission);
+  check(Boolean(changed.machine) && !JSON.parse(direct).machine, "the two files have different signing paths");
 
   await open(request);
   await saying("not a reading permission");
-  await open(permission.replace(/"path_prefix": "[^"]*"/, '"path_prefix": "/"'));
+  changed.machine.certificate.expires_at_ms += 1;
+  await open(JSON.stringify(changed));
   await saying("Not done");
-  check(true, "a wrong file and a changed permission are refused");
+  const refused = await contactCounts();
+  check(!refused.people && !refused.routes && !refused.pending, "a wrong file and a changed machine certificate leave nothing", refused);
+  await open(request);
+  await saying("not a reading permission");
+  const wider = JSON.parse(permission);
+  wider.grant.certificate.scope.path_prefix = "/";
+  await open(JSON.stringify(wider));
+  await saying("Not done");
+  check(!(await contactCounts()).routes, "a changed reading permission is refused");
   await open(permission);
   await saying("now reads Gemini pages for you, until");
+  const held = await contactCounts();
+  check(held.people === 1 && held.machines === 1 && held.pending === 1 && held.proofs && held.routes === 1,
+    "the verified machine is filed under one contact and its address-free proof waits for approval", held);
   await shot("01-permission");
   await browser.evaluate(graph, `document.querySelector("#smolweb-panel").open = false`);
 
@@ -118,12 +146,24 @@ try {
   check(true, "a page of half a megabyte arrives");
 
   writeFileSync(join(out, "withdraw"), "");
-  await sleep(1000);
+  await until("the signed-in friend to withdraw", () => existsSync(join(out, "withdrawn")));
   await enter(browser, graph, `${base}/ferns`, "Read here");
   await shows(browser, graph, "withdrawn");
   check(!asked.includes("/ferns"), "once withdrawn, the friend's computer reads nothing and the reason is shown", asked);
   await sleep(2000);
   await shot("03-withdrawn");
+  await browser.evaluate(graph, `document.querySelector("#smolweb-panel").open = true`);
+  await open(request);
+  await saying("not a reading permission");
+  await open(direct);
+  await saying("now reads Gemini pages for you, until");
+  const both = await contactCounts();
+  check(both.people === 1 && both.machines === 1 && both.routes === 2 && both.pending === 2 && both.proofs,
+    "a direct file from the same person keeps one contact with the machine proof", both);
+  await browser.evaluate(graph, `document.querySelector("#smolweb-panel").open = false`);
+  await enter(browser, graph, `${base}/ferns`, "Read here");
+  await shows(browser, graph, "Fronds uncurl");
+  check(asked.filter(path => path === "/ferns").length === 1, "only the direct route can fetch after withdrawal", asked);
   const { errors } = await browser.evaluate(graph, STATE);
   check(errors.length === 0, "every page was drawn", errors);
   receipt.result = receipt.checks.every((entry) => entry.ok) ? "pass" : "fail";
@@ -142,7 +182,7 @@ try {
   await Promise.race([ended, sleep(20_000)]);
   friend.kill();
   site.close();
-  for (const left of ["stop", "withdraw", "site.key", "site.crt", "permission.json"]) rmSync(join(out, left), { force: true });
+  for (const left of ["stop", "withdraw", "withdrawn", "site.key", "site.crt", "request.json", "direct.json", "permission.json"]) rmSync(join(out, left), { force: true });
   receipt.friend = said.slice(-2000);
   writeFileSync(join(out, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);
   await sleep(1000);

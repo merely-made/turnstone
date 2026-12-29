@@ -20,7 +20,8 @@ pub fn found_place(
     .map_err(|error| format!("place binding: {error}"))?;
 
     let now_ms = settings.authority_clock.now_ms();
-    let root = identity.master_public_key().to_bytes();
+    let root = identity.persona_public_key().to_bytes();
+    identity.make_shared_key(&founding_salt(moot_id))?;
     let founding = founding_key(identity, moot_id)?;
     let founder_id = stickleback::WriterKey::public_key(&founding);
     let mut rules = place_rules(founder_id, root, moot_id, now_ms, None);
@@ -35,25 +36,27 @@ pub fn found_place(
         settings.retention.clone(),
     ))
     .map_err(|error| format!("open Gemot store: {error}"))?;
+    let writer = crate::place::lanes::present(&moot, identity)?;
     pollster::block_on(moot.found_as(&founding, None, None, rules.clone(), now_ms))
         .map_err(|error| format!("found Gemot constitution: {error}"))?;
-    pollster::block_on(moot.membership_store().author_for_identity(
-        identity,
+    pollster::block_on(moot.membership_store().author_listed(
+        &writer,
         MootMembershipAction::Create {
             initial_members: vec![MootMember {
                 member: root,
                 access: MootAccessLevel::Manage,
             }],
         },
+        None,
     ))
     .map_err(|error| format!("create Gemot membership: {error}"))?;
-    pollster::block_on(moot.delegation_store().author_issue(
-        &founder_signing_key(identity, moot_id)?,
+    pollster::block_on(moot.delegation_store().author_listed(
+        root,
+        &writer,
         &rules,
-        place_delegation(identity, moot_id, root, now_ms, now_ms, None)?,
+        place_delegation::grant(&writer, moot_id, root, now_ms, None)?,
     ))
     .map_err(|error| format!("issue founder delegation: {error}"))?;
-    drop(moot);
 
     found_place_group(directory, identity, moot_id)?;
     let group = load_group_session(directory, identity, moot_id)?;
@@ -65,7 +68,9 @@ pub fn found_place(
     .map_err(|error| format!("decode group data epochs: {error}"))?;
     let chat_backend = RedbBackend::open(stores.join("commons-chat.redb"))
         .map_err(|error| format!("open Commons chat cache: {error}"))?;
-    let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, provider(identity), keyring)
+    let mut chat = ChatReplica::for_listed(
+        chat_backend, binding.chat.0, writer, keyring, moot_id, super::place_group_open::machine_check(&moot),
+    )
         .map_err(|error| format!("bind Commons chat writer: {error}"))?;
     pollster::block_on(
         chat.author(commons::chat::ChatEvent::Channel(commons::chat::Channel {

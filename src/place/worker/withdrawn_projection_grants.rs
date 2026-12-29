@@ -5,7 +5,7 @@ pub(crate) fn withdrawn_projection_grants(
     identity: &dyn IdentityProvider,
 ) -> Result<Vec<SignedDelegationRevocation>, String> {
     let moot_id = open.binding.moot.0;
-    let local = identity.master_public_key().to_bytes();
+    let local = identity.persona_public_key().to_bytes();
     let snapshot = pollster::block_on(open.moot.snapshot())
         .map_err(|error| format!("materialize Gemot: {error}"))?;
     let delegations = pollster::block_on(open.moot.delegations())

@@ -131,6 +131,10 @@ impl LiveLink {
 
     /// Keeps the invitation under `kept` and gives the name to open it by.
     pub(crate) fn keep(&self, kept: &Path) -> Result<uuid::Uuid, String> {
+        // A replay must not erase newer knowledge kept under this graph id.
+        if let Some(data_root) = kept.parent() {
+            super::known_lists::heard_here(data_root, &self.invitation, &self.contact, None)?;
+        }
         let graph = self.invitation.session;
         let visit = Visit::kept_in(kept, graph);
         let folder = kept.join(graph.to_string());
