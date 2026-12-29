@@ -25,6 +25,8 @@ bench = false
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)', 'cfg(llvm_pgo)'] }
 
 [features]
+gemini = ["dep:pelt-desktop", "pelt-desktop/gemini", "dep:fetch", "dep:mere-lanes", "mere-lanes/gemtext", "dep:netrender"]
+markdown = ["mere-lanes?/markdown"]
 default = ["livery", "reader", "netfetch", "image-decode"]
 image-decode = ["pelt-desktop?/image-decode"]
 viewer-engine = ["dep:pelt-desktop"]
@@ -42,12 +44,24 @@ windows-present = ["viewer-engine", "pelt-desktop/windows-present"]
 macos-present = ["viewer-engine", "pelt-desktop/macos-present"]
 linux-present = ["viewer-engine", "pelt-desktop/linux-present"]
 [dependencies]
+fetch = { package = "mere-fetch-gemini", git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
+mere-lanes = { git = "https://github.com/merely-made/inker.git", branch = "main", default-features = false, optional = true }
+netrender = { workspace = true, optional = true }
 cfg-if = "1.0.4"
 genet-host-api = { workspace = true }
 inker = { workspace = true }
 pelt-core = { workspace = true }
 pelt-desktop = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Graphics_Gdi", "Win32_System_Console"] }
+
+[dev-dependencies]
+gemini-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main", features = ["server"] }
+rcgen = "0.14"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }
+document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 
 [lints.clippy]
 missing_errors_doc = "warn"

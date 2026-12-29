@@ -73,14 +73,19 @@ Engine-aware pool, repeated placement geometry, Reader appearance lifetime and t
 
 ### O7. Host loading in Pelt
 
-**Planned 2026-12-28.** [Q6, Gemini Pelt](2026-08-03_turnstone_engine_adoption_plan.md#q6-gemini-pelt)
+**Pelt implementation 2026-12-28.** [Q6, Gemini Pelt](2026-08-03_turnstone_engine_adoption_plan.md#q6-gemini-pelt)
 is the first build to exercise the host loading work deferred at L1575-1577.
 Cambium owns `PeltWorkspace` and the desktop handoff. Graphshell owns
-`mere-fetch`. Preserve O6's request identities and apply the effective
+`mere-fetch-gemini` alongside `mere-fetch`. Preserve O6's request identities and apply the effective
 protocol setting again on every redirect. A reader change can reuse the
 response already held by the host. The wider S1, S2 and S3 checks still
 apply to Turnstone. The general `DocumentSession::replace_body` proposal
 remains separate Genet work.
+
+The [Pelt tests](../ports/pelt/tests/gemini.rs) pass in both Linux builds.
+Each native check presented the start page. Input, history, trust change,
+Stop, replacement and the two refusals were exercised through the host.
+The same-fixture comparison with Turnstone's pack settings remains open.
 
 **Done when** a stopped or superseded load cannot replace the current page,
 a disallowed redirect never connects, and the admitted response reaches

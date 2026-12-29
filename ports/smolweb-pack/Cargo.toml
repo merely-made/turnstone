@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 inker.workspace = true
-nematic = { git = "https://github.com/merely-made/inker.git", branch = "main", default-features = false }
+nematic = { git = "https://github.com/merely-made/inker.git", branch = "main", default-features = false, features = ["gemtext", "markdown"] }
 serde_json.workspace = true
 
 [lints]

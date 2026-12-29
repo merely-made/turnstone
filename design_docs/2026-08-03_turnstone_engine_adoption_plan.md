@@ -2,8 +2,8 @@
 
 **Date:** 2026-08-03
 
-**Status 2026-12-28.** [Gemini Pelt](#q6-gemini-pelt) is the next document
-contract proof after link activation and heading inspection. Planned.
+**Status 2026-12-28.** [Gemini Pelt](#q6-gemini-pelt) combines link activation
+and heading inspection in two opt-in native builds.
 The [pack checks](#local-gemini-pack-proof) exercise a broader executable.
 
 **Status:** in progress, rechecked 2026-10-07; the current browser consumer sequence is
@@ -209,6 +209,49 @@ nothing about Turnstone's graph, persistence or distribution. Q6 covers only the
 first pair. The other rows are candidates.
 
 ### Q6. Gemini Pelt
+
+**Implementation 2026-12-28.** The [Gemini host](../ports/pelt/gemini.rs)
+uses Cambium's Pelt controller and desktop window. Graphshell's
+`mere-fetch-gemini` checks each hop and uses Errand's Gemini TLS client.
+Inker routes the held response before a reader creates a session.
+`Browser::observation` keeps the request ID, originating Cue scope and
+sequence when applicable, resolved address, admissions, success code
+and media type, reader decision and actual outcome. The window reports
+a missing transport, absent reader or disabled reader separately.
+
+From the workspace root, run either build with a capsule address.
+
+```sh
+cargo run -p pelt --no-default-features --features gemini -- gemini://example.org/
+cargo run -p pelt --no-default-features --features gemini,markdown -- gemini://example.org/
+```
+
+Replace the example address with your capsule. The first visit records
+the certificate in `$XDG_DATA_HOME/pelt/gemini-pins` (by default,
+`$HOME/.local/share/pelt/gemini-pins`). Pass `--pins FILE` before the
+address to isolate a profile. A changed certificate requires a choice
+in the window. Use Tab and Enter to follow links. The second build has
+a Markdown button and Ctrl+M or Command+M to toggle the reader. Enabling
+it after a refusal opens the held response without contacting the server.
+
+Run [the TLS fixture](../ports/pelt/tests/gemini.rs) with
+`cargo test -p pelt --no-default-features --features gemini --test gemini`.
+Repeat with `gemini,markdown`. Add `-- --ignored` for the native window
+check on a desktop. To exercise the production build itself, set
+`PELT_TEST_BINARY` to the matching saved executable. Run
+[`ports/pelt/tests/check-gemini.sh`](../ports/pelt/tests/check-gemini.sh)
+after building to compare the two production trees. Supply an output
+directory to keep the reports.
+
+**Linux evidence 2026-12-28.** Both production executables presented
+two frames from one local TLS request. Both passed the four host tests.
+Each denied direct and redirected HTTPS before a connection. The narrow
+build reported the missing Markdown reader. The extended build followed
+the Markdown Home link, distinguished a disabled reader and re-opened
+the held body without a second fetch. The dependency reports show
+`gemini-protocol/client-tls` in both and `pulldown-cmark` only in the
+second. Input and semantic actions were driven in the tests. Human
+assistive technology, other platforms and Turnstone pack parity remain open.
 
 **Finding, 2026-12-28.** [Pelt's manifest](../ports/pelt/Cargo.toml)
 enables Livery through `smolweb` even with default features off.
@@ -724,10 +767,8 @@ degradation is visible in the observation snapshot.
 
 ## Ordering
 
-[Q6](#q6-gemini-pelt) is next for the shared document contract. First
-check the narrow client and reader independently. Then join them through
-host loading in the Pelt window. Keep the broader Turnstone picker and
-pack work on its own sequence.
+[Q6](#q6-gemini-pelt) tests the shared document contract in Pelt.
+Keep the broader Turnstone picker and pack work on its own sequence.
 
 E0 then E1 are small and unblock the design-to-shape ask immediately. E2 is
 the heavy item and is independent of E1. E3 and E4 ride on E0's picker and
