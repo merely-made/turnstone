@@ -56,4 +56,5 @@ pub(super) fn visit_dial(
         .as_bytes(),
     );
     crate::place::lanes::holder_dial(lanes, &ticket, &grant, identity, nonce)
+        .map(|dial| dial.for_holder(holder_root))
 }

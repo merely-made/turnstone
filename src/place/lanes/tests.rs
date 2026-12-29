@@ -111,6 +111,8 @@ use expect_authored::expect_authored;
 #[path = "tests/converge_until.rs"]
 mod converge_until;
 use converge_until::converge_until;
+#[path = "tests/other_machine.rs"]
+mod other_machine;
 #[path = "tests/found_and_invite.rs"]
 mod found_and_invite;
 use found_and_invite::found_and_invite;

@@ -8,8 +8,7 @@ use graphshell_host::network_carrier::{
     CarrierRuntime, NetworkCarrier, dial_projection_session, projection_binding,
 };
 use identity::IdentityProvider;
-use identity::delegation::Issue;
-use insigne::delegation::{DelegationCertificate, DelegationParent, SignedDelegationCertificate};
+use insigne::delegation::{DelegationCertificate, DelegationParent};
 use notochord::{HandshakeLimits, NetworkId, TrafficClass};
 use stickleback::GroupKeyExt;
 use murm_sync::overlay::MdnsDiscoveryMode;
@@ -21,7 +20,7 @@ use crate::place::projection_host::{
     ProjectionServing, ProjectionSetup, ProjectionWatchCounters, projection_profile,
     projection_scope,
 };
-use crate::place::worker::{OpenPlace, ProviderRef};
+use crate::place::worker::{OpenPlace, PlaceSigner};
 
 const WATCH_TICK: std::time::Duration = std::time::Duration::from_millis(250);
 
@@ -36,6 +35,7 @@ pub(crate) struct LiveLanes {
     joined: Option<JoinedLanes>,
     moot: [u8; 32],
     projection: Option<ProjectionServing>,
+    directory: SessionDirectory,
     _transport: Arc<IrohOverlay>,
     _runtime: Option<tokio::runtime::Runtime>,
 }
@@ -58,12 +58,16 @@ struct LaneCounters {
 #[path = "lanes/tests.rs"]
 mod tests;
 
-pub(crate) type PlaceProjectionCarrier = NetworkCarrier<IrohStream>;
+#[path = "lanes/visit_proof.rs"]
+mod visit_proof;
+pub(crate) use visit_proof::{PlaceProjectionCarrier, SessionDirectory, VisitProof};
 
 pub(crate) struct HolderDial {
     transport: Arc<IrohOverlay>,
     handle: tokio::runtime::Handle,
     hello: notochord::SessionHello,
+    proof: VisitProof,
+    holder: Option<[u8; 32]>,
     ticket: String,
 }
 

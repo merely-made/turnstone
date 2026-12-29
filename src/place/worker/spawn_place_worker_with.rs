@@ -166,7 +166,7 @@ pub(super) fn spawn_place_worker_with(
                                     &binding,
                                     identity.as_ref(),
                                     &[],
-                                    settings.projection_setup(&binding, identity.as_ref()),
+                                    settings.projection_setup(&binding, identity.as_ref())?,
                                     Some((out.clone(), session, generation)),
                                 )?);
                                 place_snapshot(&opened, binding.moot.0, &settings)
@@ -241,7 +241,15 @@ pub(super) fn spawn_place_worker_with(
                                 pollster::block_on(open.moot.machine_directory().take_offer(&prekey))
                                     .map_err(|error| format!("verify offered pre-key: {error}"))
                                     .and_then(|(_, joiner_root)| {
-                                        catalogue::admit_member(
+                                        if joiner_root == open.subject {
+                                            if lifetime_ms.is_some() {
+                                                return Err("another machine keeps the existing end date".into());
+                                            }
+                                            return welcome_machine(
+                                                open, identity.as_ref(), &prekey, now_ms, rendezvous,
+                                            );
+                                        }
+                                        let authored = catalogue::admit_member(
                                             open,
                                             &binding,
                                             identity.as_ref(),
@@ -249,9 +257,7 @@ pub(super) fn spawn_place_worker_with(
                                             access,
                                             now_ms,
                                             expires_at_ms,
-                                        )
-                                    })
-                                    .and_then(|authored| {
+                                        )?;
                                         let projection = authored.projection;
                                         if let Some(lanes) = &open.lanes {
                                             if let Some(operation) = authored.membership {

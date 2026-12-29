@@ -83,6 +83,7 @@ pub(crate) fn author_invitation_with(
         membership_heads: snapshot.membership.auth_heads,
         not_after_ms,
         rendezvous,
+        private_welcome: None,
         projection_grant: projection_grant
             .as_ref()
             .map(crate::place::projection_host::encode_grant)

@@ -41,6 +41,9 @@ use crate::place::{
 
 const GROUP_SESSION_RECORD: &str = "group.session";
 const GROUP_PREKEY_RECORD: &str = "group.prekey";
+const MACHINE_INBOX_RECORD: &str = "group.private-inbox";
+mod welcome_machine;
+pub(crate) use welcome_machine::welcome_machine;
 
 pub(crate) const NO_GROUP_RECIPIENT: &str = "that member has no group recipient to remove";
 
@@ -111,6 +114,7 @@ pub struct AdmittedPlace {
     pub binding: PlaceBindingV1,
     pub moot: MootCache,
     pub group_members: usize,
+    contacts: Vec<crate::place::invite::RendezvousV1>,
 }
 
 pub(crate) const RECONNECT_REOPEN_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
@@ -190,6 +194,7 @@ pub use founder_signing_key::founder_signing_key;
 use founder_signing_key::provider;
 #[path = "worker/place_delegation.rs"]
 mod place_delegation;
+pub(crate) use place_delegation::PlaceSigner;
 #[cfg(test)]
 pub use place_delegation::place_delegation;
 #[path = "worker/impl_identity_provider_for_provider_ref.rs"]

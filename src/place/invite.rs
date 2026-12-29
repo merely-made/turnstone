@@ -9,7 +9,7 @@ pub const P2PANDA_ENDPOINT_TICKET: &str = "p2panda.endpoint-ticket.v1";
 const MAX_INLINE_ARTIFACT_BYTES: usize = 1024 * 1024;
 const MAX_MEDIA_TYPE_LEN: usize = 128;
 const MAX_ADDRESS_LEN: usize = 2048;
-const MAX_RENDEZVOUS: usize = 16;
+pub(crate) const MAX_RENDEZVOUS: usize = 16;
 const MAX_MEMBERSHIP_HEADS: usize = 256;
 const MAX_CARRIER_LEN: usize = 128;
 const MAX_HINT_LEN: usize = 4096;
@@ -115,6 +115,10 @@ pub struct PlaceInviteV1 {
     pub rendezvous: Vec<RendezvousV1>,
     #[serde(default)]
     pub projection_grant: Option<ArtifactRefV1>,
+    /// A second machine of the member receives the original permission
+    /// in its own private inbox. This is not a newly issued grant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub private_welcome: Option<ArtifactRefV1>,
 }
 
 impl PlaceInviteV1 {
@@ -169,7 +173,8 @@ impl PlaceInviteV1 {
             self.projection_grant
                 .as_ref()
                 .map(|artifact| (artifact, "projection grant artifact")),
-        ) {
+        )
+        .chain(self.private_welcome.as_ref().map(|artifact| (artifact, "private welcome"))) {
             match artifact.verified_bytes(field) {
                 Ok(_) | Err(InviteError::UnfetchedArtifact { .. }) => {},
                 Err(error) => return Err(error),
@@ -285,6 +290,7 @@ mod tests {
             membership_heads: vec![[5; 32]],
             not_after_ms: 1_000,
             projection_grant: None,
+            private_welcome: None,
             rendezvous: vec![RendezvousV1 {
                 carrier: P2PANDA_ENDPOINT_TICKET.into(),
                 hint: "ticket".into(),

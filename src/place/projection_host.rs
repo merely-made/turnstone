@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use ostiary::route::ResidentEndpointRoute;
 use graphshell_host::admission::{CONNECT_ACTION, GRAPHSHELL_DOMAIN, PROJECTION_SERVICE};
-use graphshell_host::carrier::{admit_accepted_session, projection_alpn, projection_policy};
+use graphshell_host::carrier::{admit_place_stream, projection_alpn, projection_policy};
 use graphshell_host::endpoint_catalog::ResidentEndpointCatalog;
 use graphshell_host::projection_host::ResidentProjectionHost;
-use identity::IdentityProvider;
-use identity::delegation::Issue;
+use gemot::moot::delegation::MootDelegationEvent;
+use stickleback::WriterKey;
+use crate::place::lanes::{PlaceIdentity, SessionDirectory, VisitProof};
 use insigne::delegation::{
     CapabilityScope, DelegationCertificate, DelegationParent, DelegationRevocation,
     SignedDelegationCertificate, SignedDelegationRevocation,
@@ -18,7 +19,7 @@ use notochord::{NetworkId, ProfileRef, RevocationLedger, TrustedRoot};
 use transport::{IrohTransport, Transport};
 
 use crate::place::PlaceProjectionSnapshot;
-use crate::place::worker::{AuthorityClock, ProviderRef, place_tag, root_grant_id};
+use crate::place::worker::{AuthorityClock, PlaceSigner, place_tag, root_grant_id};
 
 pub(crate) const PROJECTION_ROUTE: &str = "knot";
 
@@ -33,6 +34,7 @@ pub(crate) struct ProjectionSetup {
     pub(crate) moot: [u8; 32],
     pub(crate) authority: [u8; 32],
     pub(crate) issuer: [u8; 32],
+    pub(crate) holder: [u8; 32],
     pub(crate) clock: AuthorityClock,
 }
 
@@ -67,23 +69,28 @@ pub(crate) fn projection_scope(moot: [u8; 32]) -> CapabilityScope {
 }
 
 pub(crate) fn issue_projection_grant(
-    issuer: &dyn IdentityProvider,
+    issuer: &dyn PlaceIdentity,
     moot: [u8; 32],
     subject: [u8; 32],
     now_ms: u64,
     expires_at_ms: Option<u64>,
 ) -> Result<SignedDelegationCertificate, String> {
-    SignedDelegationCertificate::issue(
-        &ProviderRef(issuer),
+    let signer = PlaceSigner::new(issuer, moot)?;
+    let event = MootDelegationEvent::issue_as(
+        &signer,
         projection_grant_certificate(
-            issuer.master_public_key().to_bytes(),
+            signer.public_key(),
             moot,
             subject,
             now_ms,
             expires_at_ms,
         ),
     )
-    .map_err(|error| format!("issue projection grant: {error}"))
+    .map_err(|error| format!("issue projection grant: {error}"))?;
+    match event {
+        MootDelegationEvent::Issued(grant) => Ok(grant),
+        _ => Err("issuer did not return a projection grant".into()),
+    }
 }
 
 fn projection_grant_certificate(
@@ -114,23 +121,24 @@ fn projection_grant_certificate(
 }
 
 pub(crate) fn projection_grant_revocation(
-    issuer: &dyn IdentityProvider,
+    issuer: &dyn PlaceIdentity,
     moot: [u8; 32],
     subject: [u8; 32],
     not_before_ms: u64,
     expires_at_ms: Option<u64>,
     at_ms: u64,
 ) -> Result<SignedDelegationRevocation, String> {
+    let signer = PlaceSigner::new(issuer, moot)?;
     let grant = projection_grant_certificate(
-        issuer.master_public_key().to_bytes(),
+        signer.public_key(),
         moot,
         subject,
         not_before_ms,
         expires_at_ms,
     );
     let id = grant.id();
-    SignedDelegationRevocation::issue(
-        &ProviderRef(issuer),
+    let event = MootDelegationEvent::revoke_as(
+        &signer,
         DelegationRevocation::new(
             id,
             grant.issuer,
@@ -139,7 +147,11 @@ pub(crate) fn projection_grant_revocation(
             place_tag(b"turnstone.place.projection-revocation.v1/", id.0),
         ),
     )
-    .map_err(|error| format!("revoke projection grant: {error}"))
+    .map_err(|error| format!("revoke projection grant: {error}"))?;
+    match event {
+        MootDelegationEvent::Revoked(statement) => Ok(statement),
+        _ => Err("issuer did not return a projection withdrawal".into()),
+    }
 }
 
 pub(crate) fn encode_grant(grant: &SignedDelegationCertificate) -> Result<Vec<u8>, String> {
@@ -163,6 +175,7 @@ impl ProjectionServing {
         transport: Arc<IrohTransport>,
         handle: &tokio::runtime::Handle,
         setup: &ProjectionSetup,
+        directory: SessionDirectory,
         withdrawn: &[SignedDelegationRevocation],
     ) -> Result<Self, String> {
         let root = setup.root.clone();
@@ -190,6 +203,8 @@ impl ProjectionServing {
         let refused = Arc::new(AtomicU64::new(0));
         let admitted = Arc::new(AtomicU64::new(0));
         let clock = setup.clock;
+        let (moot, holder, issuer) = (setup.moot, setup.holder, setup.issuer);
+        let serving = transport.local_peer_id().to_bytes();
         let task_live = Arc::clone(&live);
         let task_refused = Arc::clone(&refused);
         let task_admitted = Arc::clone(&admitted);
@@ -209,17 +224,40 @@ impl ProjectionServing {
                     .expect("the revocation ledger lock is never poisoned by this host")
                     .clone();
                 let live_sessions = host.live_sessions();
-                let outcome = admit_accepted_session(
-                    accepted,
+                let (stream, facts) = accepted.into_session();
+                let writers = directory.live_snapshot().await.ok();
+                let link = writers.as_ref().and_then(|writers| {
+                    let local = writers.endpoint(moot, serving).ok()?;
+                    if local.master() != &holder
+                        || local.key(insigne::document::Role::Author) != Some(&issuer)
+                    {
+                        return None;
+                    }
+                    let guest = writers.endpoint(moot, facts.authenticated_initiator?).ok()?;
+                    insigne::delegation::PlaceLink::listed(moot, guest)
+                });
+                let outcome = admit_place_stream(
+                    stream,
+                    &facts,
                     &policy,
                     &ledger_snapshot,
                     now_ms,
                     live_sessions,
+                    link,
                 )
                 .await;
                 match outcome {
                     Ok(Ok(admitted)) => {
-                        match host.serve_admitted(admitted, move || clock.now_ms()) {
+                        let [grant, leaf] = admitted.claims.delegations.as_slice() else {
+                            task_refused.fetch_add(1, Ordering::SeqCst);
+                            continue;
+                        };
+                        let proof = VisitProof::new(
+                            directory.clone(), moot, &grant.certificate, &leaf.certificate,
+                        );
+                        match host.serve_admitted_checked(
+                            admitted, move || clock.now_ms(), move || proof.current(serving, Some(holder)),
+                        ) {
                             Ok(served) => {
                                 task_admitted.fetch_add(1, Ordering::SeqCst);
                                 task_live.fetch_add(1, Ordering::SeqCst);
@@ -235,8 +273,8 @@ impl ProjectionServing {
                                 });
                             },
                             Err(error) => {
-                                tracing::debug!(%error, "place projection accept loop ended");
-                                break;
+                                task_refused.fetch_add(1, Ordering::SeqCst);
+                                tracing::debug!(%error, "place projection declined");
                             },
                         }
                     },
@@ -325,7 +363,7 @@ impl ProjectionWatchCounters {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use identity::InMemoryProvider;
+    use identity::{IdentityProvider, InMemoryProvider, delegation::Issue};
 
     #[test]
     fn projection_revocation_checks_before_folding_and_keeps_the_issuer_boundary() {

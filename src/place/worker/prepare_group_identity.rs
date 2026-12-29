@@ -14,10 +14,13 @@ pub fn prepare_group_identity(
     }
     let writer = identity.writer(moot)?;
     let (list, device) = identity.documents(&crate::place::lanes::transport_label(moot))?;
-    let (session, bundle) = pollster::block_on(gemot::moot::directory::prepare_seat(
+    let (session, inbox, bundle) = pollster::block_on(gemot::moot::directory::prepare_with_delivery(
         moot, &writer, list, device,
     )).map_err(|error| format!("create group session: {error}"))?;
     save_group_session(directory, identity, &session)?;
+    storage
+        .save_record(MACHINE_INBOX_RECORD, &inbox.to_bytes().map_err(|e| e.to_string())?)
+        .map_err(|e| format!("seal private welcome inbox: {e}"))?;
     storage
         .save_record(GROUP_PREKEY_RECORD, &bundle)
         .map_err(|error| format!("seal group pre-key: {error}"))?;

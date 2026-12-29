@@ -3,7 +3,19 @@ use super::*;
 pub(super) fn found_and_invite_with(
     tag: &str,
     seed: u8,
-    joiner: &InMemoryProvider,
+    joiner: &dyn super::super::SeatSigner,
+    access: crate::place::PlaceInviteAccess,
+    clock: crate::place::worker::PlaceWorkerSettings,
+    lifetime_ms: Option<u64>,
+) -> ServedFounder {
+    let founder = Arc::new(RootIdentity::from_seed([seed; 32]));
+    with_host(tag, founder, joiner, access, clock, lifetime_ms)
+}
+
+pub(super) fn with_host(
+    tag: &str,
+    founder: Arc<RootIdentity>,
+    joiner: &dyn super::super::SeatSigner,
     access: crate::place::PlaceInviteAccess,
     clock: crate::place::worker::PlaceWorkerSettings,
     lifetime_ms: Option<u64>,
@@ -22,12 +34,11 @@ pub(super) fn found_and_invite_with(
     let document = vault.join("field.djot");
     std::fs::write(&document, "# Field\n").unwrap();
 
-    let founder = RootIdentity::from_seed([seed; 32]);
     let host_settings = crate::place::worker::PlaceWorkerSettings {
         knot_root: Some(vault.clone()),
         ..clock
     };
-    let (worker, updates) = spawn_place_worker(Arc::new(|| {}), Arc::new(founder), host_settings);
+    let (worker, updates) = spawn_place_worker(Arc::new(|| {}), founder, host_settings);
     let session = SessionId::new();
     worker.command(PlaceWorkerCommand::Found {
         session,

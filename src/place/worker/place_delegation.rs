@@ -2,7 +2,7 @@ use super::*;
 use gemot::moot::delegation::MootDelegationEvent;
 use stickleback::{SigningRefusal, WriterKey};
 
-pub(super) struct PlaceSigner<'a> {
+pub(crate) struct PlaceSigner<'a> {
     identity: &'a dyn crate::place::lanes::PlaceIdentity,
     persona: identity::PersonaId,
     label: String,
@@ -10,7 +10,7 @@ pub(super) struct PlaceSigner<'a> {
 }
 
 impl<'a> PlaceSigner<'a> {
-    pub(super) fn new(
+    pub(crate) fn new(
         identity: &'a dyn crate::place::lanes::PlaceIdentity,
         moot: [u8; 32],
     ) -> Result<Self, String> {

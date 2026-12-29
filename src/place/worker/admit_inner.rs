@@ -118,8 +118,11 @@ pub(super) fn admit_inner(
         return Err("invitation pins membership heads that Gemot did not converge to".to_string());
     }
 
-    save_group_session(directory, identity, &group)?;
-    if let Some(artifact) = &invite.projection_grant {
+    let (projection, contacts) = if invite.private_welcome.is_some() || invite.inviter == local_root {
+        welcome_machine::receive(
+            directory, identity, &moot, &writers, &inviter_prekey, invite, now_ms,
+        )?
+    } else if let Some(artifact) = &invite.projection_grant {
         let bytes = artifact
             .verified_bytes("projection grant artifact")
             .map_err(|error| format!("place invitation: {error}"))?;
@@ -130,11 +133,29 @@ pub(super) fn admit_inner(
         if grant.certificate.subject != local_root {
             return Err("projection grant names another subject".to_string());
         }
-        crate::place::rendezvous::save_projection_grant(directory, bytes)?;
+        let cert = &grant.certificate;
+        let place = binding.moot.0;
+        if writers.author(invite.inviter, cert.issuer).is_err()
+            || cert.parent != DelegationParent::Root(root_grant_id(place))
+            || cert.scope != crate::place::projection_host::projection_scope(place)
+            || cert.remaining_delegation_depth != 1
+            || now_ms < cert.not_before_ms
+            || cert.expires_at_ms.is_some_and(|end| now_ms >= end)
+        {
+            return Err("projection grant does not authorize this visit".into());
+        }
+        (Some(bytes.to_vec()), invite.rendezvous.clone())
+    } else {
+        (None, invite.rendezvous.clone())
+    };
+    save_group_session(directory, identity, &group)?;
+    if let Some(bytes) = projection {
+        crate::place::rendezvous::save_projection_grant(directory, &bytes)?;
     }
     crate::session::save_place_binding(directory, binding)
         .map_err(|error| format!("persist place binding: {error}"))?;
     Ok(AdmittedPlace {
+        contacts,
         binding: binding.clone(),
         moot: MootCache {
             membership_epoch: receipt.snapshot.membership.epoch,

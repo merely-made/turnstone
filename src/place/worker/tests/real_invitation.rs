@@ -84,6 +84,7 @@ pub(super) fn real_invitation(
         membership_heads,
         not_after_ms: AUTHORITY_AT_MS + 1_000,
         rendezvous: Vec::new(),
+        private_welcome: None,
         projection_grant: None,
     }
 }

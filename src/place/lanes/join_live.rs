@@ -195,6 +195,7 @@ fn join_live_with(
         }),
         moot: binding.moot.0,
         projection: None,
+        directory: open.moot.machine_directory().clone(),
         _transport: Arc::new(transport),
         _runtime: Some(runtime),
     };
@@ -211,6 +212,7 @@ fn join_live_with(
             Arc::clone(lanes._transport.carrier()),
             &handle,
             &setup,
+            lanes.directory.clone(),
             &withdrawn,
         )?);
     }

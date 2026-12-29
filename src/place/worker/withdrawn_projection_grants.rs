@@ -2,7 +2,7 @@ use super::*;
 
 pub(crate) fn withdrawn_projection_grants(
     open: &OpenPlace,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
 ) -> Result<Vec<SignedDelegationRevocation>, String> {
     let moot_id = open.binding.moot.0;
     let local = identity.persona_public_key().to_bytes();

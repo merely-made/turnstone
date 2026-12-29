@@ -260,6 +260,7 @@ fn a_refused_invitation_leaves_no_binding_in_app_state() {
         membership_heads: vec![[0x77; 32]],
         not_after_ms: u64::MAX,
         rendezvous: Vec::new(),
+        private_welcome: None,
         projection_grant: None,
     });
 

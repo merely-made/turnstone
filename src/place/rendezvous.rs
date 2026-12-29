@@ -157,6 +157,14 @@ pub(crate) fn load_rendezvous(
     binding: &PlaceBindingV1,
     now_ms: u64,
 ) -> Result<Vec<String>, String> {
+    checked_contacts(directory, binding, now_ms).map(|(tickets, _)| tickets)
+}
+
+pub(crate) fn checked_contacts(
+    directory: &Path,
+    binding: &PlaceBindingV1,
+    now_ms: u64,
+) -> Result<(Vec<String>, u64), String> {
     let admitted = crate::session::load_place_binding(directory)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "place is no longer locally joined".to_string())?;
@@ -177,7 +185,7 @@ pub(crate) fn load_rendezvous(
     }
     let saved: PlaceRendezvousV1 =
         serde_json::from_slice(&bytes).map_err(|error| format!("decode rendezvous: {error}"))?;
-    saved.tickets(binding, now_ms)
+    Ok((saved.tickets(binding, now_ms)?, saved.not_after_ms))
 }
 
 pub(crate) const PROJECTION_GRANT_FILE: &str = "place-projection-grant.json";
@@ -197,10 +205,21 @@ pub(crate) fn save_projection_grant(directory: &Path, bytes: &[u8]) -> Result<()
 }
 
 pub(crate) fn load_projection_grant(directory: &Path) -> Option<Vec<u8>> {
-    let file = std::fs::File::open(directory.join(PROJECTION_GRANT_FILE)).ok()?;
+    read_projection_grant(directory).ok().flatten()
+}
+
+pub(crate) fn read_projection_grant(directory: &Path) -> Result<Option<Vec<u8>>, String> {
+    let file = match std::fs::File::open(directory.join(PROJECTION_GRANT_FILE)) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("open the original permission: {e}")),
+    };
     let mut bytes = Vec::new();
-    file.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
-    (bytes.len() as u64 <= MAX_BYTES).then_some(bytes)
+    file.take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("projection grant exceeds the byte limit".into());
+    }
+    Ok(Some(bytes))
 }
 
 #[cfg(test)]

@@ -29,9 +29,42 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
             self.0.attest_derived_key(salt)
         }
     }
+    // The projection is now issued by the listed place author. Refuse
+    // the same scope there, without taking away ordinary place signatures.
+    struct GraphKeys<'a>(Box<dyn identity::DeviceKeyProvider + 'a>);
+    impl identity::DeviceKeyProvider for GraphKeys<'_> {
+        fn carrier_keypair(
+            &self, persona: identity::PersonaId, label: &[u8],
+        ) -> Result<identity::Ed25519Keypair, identity::IdentityError> {
+            self.0.carrier_keypair(persona, label)
+        }
+        fn agreement_key(
+            &self, persona: identity::PersonaId, label: &[u8],
+        ) -> Result<identity::DeviceAgreement, identity::IdentityError> {
+            self.0.agreement_key(persona, label)
+        }
+        fn author_public_key(
+            &self, persona: identity::PersonaId, label: &[u8],
+        ) -> Result<identity::Ed25519PublicKey, identity::IdentityError> {
+            self.0.author_public_key(persona, label)
+        }
+        fn author_sign(
+            &self, persona: identity::PersonaId, label: &[u8], bytes: &[u8],
+        ) -> Result<identity::Ed25519Signature, identity::IdentityError> {
+            let prefix = insigne::delegation::delegation_signing_prefix(
+                graphshell_host::admission::GRAPHSHELL_DOMAIN,
+            );
+            if bytes.windows(prefix.len()).any(|field| field == prefix) {
+                return Err(identity::IdentityError::Backend(
+                    "projection signing is not offered".into(),
+                ));
+            }
+            self.0.author_sign(persona, label, bytes)
+        }
+    }
     impl crate::place::lanes::PlaceIdentity for NoProjectionKeys {
         fn machine_keys(&self) -> Box<dyn identity::DeviceKeyProvider + '_> {
-            self.0.machine_keys()
+            Box::new(GraphKeys(self.0.machine_keys()))
         }
 
         fn carrier(&self, label: &str) -> Result<identity::DeviceKeypair, String> {
@@ -68,6 +101,7 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
     .err()
     .expect("an offered projection still needs its signing authority");
     assert!(refused.contains("issue projection grant"), "{refused}");
+    assert!(refused.contains("projection signing is not offered"), "{refused}");
     assert_eq!(
         pollster::block_on(open.moot.snapshot())
             .unwrap()

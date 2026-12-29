@@ -44,7 +44,7 @@ pub(super) fn reopen_connected_place(
         binding,
         identity,
         &tickets,
-        settings.projection_setup(binding, identity),
+        settings.projection_setup(binding, identity)?,
         Some(watch),
     )?);
     if let Some(card) = contact {
