@@ -41,6 +41,47 @@ context.globalThis = context;
 for (const file of ["capture-model.js", "page-capture.js", "page-worker.js", "background.js"]) {
   vm.runInContext(fs.readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context);
 }
+// Exercise the function injected into a page, rather than just its queue.
+{
+  const { snapshotDocument, LIMITS } = context.GraphshellPageCapture;
+  context.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
+  const element = (localName, attrs, children = []) => ({
+    localName, nodeType: 1, getAttribute: (key) => attrs[key] ?? null,
+    closest: () => attrs.hidden ?? null,
+    lastChild: children.reduce((previousSibling, node) => ({ ...node, previousSibling }), null),
+  });
+  context.location = { href: "https://garden.example/notes" };
+  context.document = {
+    contentType: "text/html", baseURI: context.location.href,
+    documentElement: element("html", { prefix: "ex: https://garden.example/ns/", lang: "en" }),
+    head: { querySelectorAll: () => [
+      element("meta", { property: "ex:name", content: 'Garden & "pond"' }),
+      element("meta", { property: "ex:private", content: "secret", hidden: true }),
+      element("meta", { property: "ex:note", content: "see (https://private.example/s)" }),
+      element("link", { property: "ex:link", href: "https://private.example/links" }),
+    ] },
+    body: element("body", { about: "/garden" }, [
+      element("article", { itemscope: "", itemtype: "https://schema.org/Place", itemid: "/place" }, [
+        element("data", { itemprop: "name", value: "Rose  garden", onclick: "secret" }),
+        element("a", { property: "ex:page", href: "/page?secret#top" }),
+        element("input", { itemprop: "name", value: "secret" }),
+      ]),
+    ]),
+  };
+  const { html, coverage } = snapshotDocument({
+    limits: LIMITS, excluded_origins: ["https://private.example"], strip_query: true,
+  });
+  assert.match(html, /prefix="ex: https:\/\/garden.example\/ns\/"/);
+  assert.match(html, /about="\/garden"/);
+  assert.match(html, /content="Garden &amp; &quot;pond&quot;"/);
+  assert.match(html, /itemscope="" itemtype="https:\/\/schema.org\/Place" itemid="\/place"/);
+  assert.match(html, /itemprop="name" value="Rose  garden"/);
+  assert.match(html, /href="\/page#top"/);
+  assert.doesNotMatch(html, /secret|private|onclick/);
+  assert.equal(coverage.fields, 1);
+  assert.equal(coverage.hidden, 1);
+  assert.equal(coverage.withheld_links, 2);
+}
 const PAGE = { id: "graphshell", url: "chrome-extension://graphshell/graph.html" };
 const send = (message) => new Promise((resolve) => messages.listeners[0](message, PAGE, resolve))
   .then((answer) => { if (answer?.error) throw new Error(answer.error); return answer; });

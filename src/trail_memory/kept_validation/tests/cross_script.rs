@@ -59,7 +59,10 @@ fn checked_report(report: &Report, score_value: &oxrdf::Literal) -> serde_json::
         None
     } else {
         assert!(!report.conforms);
-        let [finding] = report.projection.report().findings.as_slice() else {
+        let Projection::Shacl(validation) = &report.projection else {
+            panic!("expected the pinned SHACL report");
+        };
+        let [finding] = validation.report().findings.as_slice() else {
             panic!("expected one SHACL finding");
         };
         let [visible] = report.findings.as_slice() else {

@@ -10,100 +10,10 @@ pub(crate) use source_block::{SchemaBlock, diagnostic, place_name};
 
 const MAX_PREVIEW_CLAIMS: usize = 16;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Intent {
-    Keep(SourceCaptureTarget),
-    Validate(KeptSource),
-    ValidateWithPack(KeptSource),
-    ValidateWithSchema(KeptSource, Vec<KeptSource>, bool),
-    Reopen(KeptSource),
-    SelectRevision(KeptSource, Uuid),
-    FollowLive(KeptSource),
-    OpenEvidence(EvidenceTarget),
-    CheckSignature(crate::kept_signature::Target, crate::kept_signature::Choice),
-}
-
-impl Intent {
-    pub(crate) fn into_action(self, pane: crate::panes::PaneId) -> crate::action::Action {
-        use crate::action::Action;
-        match self {
-            Self::Keep(target) => Action::CaptureSourceDocument { target },
-            Self::Validate(source) => Action::ValidateKeptSource {
-                pane,
-                source,
-                shapes: Shapes::Choose,
-            },
-            Self::ValidateWithPack(source) => Action::ValidateKeptSource {
-                pane,
-                source,
-                shapes: Shapes::ChoosePack,
-            },
-            Self::ValidateWithSchema(source, kept, files) => Action::ValidateKeptSource {
-                pane,
-                source,
-                shapes: Shapes::ChoosePackWithSchema { kept, files },
-            },
-            Self::Reopen(source) => Action::ValidateKeptSource {
-                pane,
-                source,
-                shapes: Shapes::Reopen,
-            },
-            Self::SelectRevision(source, id) => Action::ValidateKeptSource {
-                pane,
-                source,
-                shapes: Shapes::SelectRevision(id),
-            },
-            Self::FollowLive(source) => Action::ValidateKeptSource {
-                pane,
-                source,
-                shapes: Shapes::FollowLive,
-            },
-            Self::OpenEvidence(target) => Action::RevealValidationEvidence { pane, target },
-            Self::CheckSignature(target, choice) => Action::CheckKeptSignature { pane, target, choice },
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Shapes {
-    Choose,
-    ChoosePack,
-    ChoosePackWithSchema {
-        kept: Vec<KeptSource>,
-        files: bool,
-    },
-    File(std::path::PathBuf),
-    Pack(std::path::PathBuf),
-    PackWithSchema {
-        path: std::path::PathBuf,
-        files: Vec<std::path::PathBuf>,
-        kept: Vec<KeptSchema>,
-    },
-    Reopen,
-    SelectRevision(Uuid),
-    FollowLive,
-}
-
-impl Shapes {
-    pub(crate) fn changes_shapes(&self) -> bool {
-        matches!(
-            self,
-            Self::Choose
-                | Self::ChoosePack
-                | Self::ChoosePackWithSchema { .. }
-                | Self::File(_)
-                | Self::Pack(_)
-                | Self::PackWithSchema { .. }
-        )
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct KeptSchema {
-    pub source: KeptSource,
-    pub capture: crate::source_capture::CaptureRequest,
-    pub stored: crate::action::StoredSourceDocument,
-}
+mod selection;
+pub use selection::{Intent, KeptSchema, Shapes};
+mod projection;
+pub use projection::Projection;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EvidenceTarget {
@@ -219,7 +129,7 @@ pub struct Report {
     /// The parts of the page that the findings rest on.
     pub blocks: Vec<SourceBlock>,
     pub conforms: bool,
-    pub projection: graphshell_host::pinned_shacl::PinnedValidation,
+    pub projection: Projection,
     pub historical: Option<Uuid>,
     pub revisions: Vec<RevisionChoice>,
     pub pack_label: Option<String>,
@@ -298,11 +208,15 @@ impl State {
             self.schema_selected.clear();
             self.show_schema_choices = false;
         }
-        self.data.sync(page.and_then(|page| page.data.as_ref()), address);
+        self.data
+            .sync(page.and_then(|page| page.data.as_ref()), address);
         self.member = member;
         self.kept = kept;
         if let Some(page) = page
-            && self.kept.as_ref().is_some_and(|kept| kept.capture_hash == page.capture_hash)
+            && self
+                .kept
+                .as_ref()
+                .is_some_and(|kept| kept.capture_hash == page.capture_hash)
         {
             self.signature.scripts.clone_from(&page.scripts);
         } else {
@@ -382,7 +296,11 @@ fn button(label: impl Into<String>, intent: Intent) -> SwatchView {
     keyed_button(label, None, intent)
 }
 
-pub(super) fn keyed_button(label: impl Into<String>, key: Option<String>, intent: Intent) -> SwatchView {
+pub(super) fn keyed_button(
+    label: impl Into<String>,
+    key: Option<String>,
+    intent: Intent,
+) -> SwatchView {
     let mut control = cambium::el::<_, SwatchState, ()>("button", label.into())
         .attr("type", "button")
         .attr("class", "shell-control")
@@ -477,6 +395,10 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
             Intent::Validate(source.clone()),
         ));
         rows.push(button(
+            "Validate with ShEx and a shape map…",
+            Intent::ValidateShEx(source.clone()),
+        ));
+        rows.push(button(
             "Validate with shape pack…",
             if state.schema_selected.is_empty() {
                 Intent::ValidateWithPack(source.clone())
@@ -519,6 +441,28 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
                     "Live"
                 },
             )));
+            match &report.projection {
+                Projection::Shacl(validation) => {
+                    use mere_shacl::Recursion::{Greatest, Least};
+                    let (mode, other, next) = match validation.report().recursion {
+                        Least => ("least", "greatest", Greatest),
+                        Greatest => ("greatest", "least", Least),
+                    };
+                    rows.push(note(format!("SHACL · {mode} fixed point")));
+                    if report.historical.is_none() && state.pending.is_none() {
+                        rows.push(button(
+                            format!("Recheck with the {other} fixed point"),
+                            Intent::ChangeRecursion(source.clone(), next),
+                        ));
+                    }
+                },
+                Projection::ShEx { report, .. } => {
+                    rows.push(note(format!(
+                        "ShEx · Node and shape pairs checked: {}",
+                        report.checked
+                    )));
+                },
+            }
             if report.historical.is_some() {
                 rows.push(note("Revalidated with the shapes saved for this revision."));
                 rows.push(button(

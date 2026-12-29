@@ -16,7 +16,16 @@ const MAX_SHAPES_BYTES: u64 = 128 * 1024;
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 pub(super) enum StoredShapes {
+    ShEx {
+        shex: String,
+        json: bool,
+        base: String,
+        map: String,
+        map_base: String,
+    },
     Pack {
+        #[serde(default)]
+        greatest: bool,
         canonical_pack: String,
         selection: String,
         shape: String,
@@ -24,12 +33,15 @@ pub(super) enum StoredShapes {
         interpretation: Option<Interpretation>,
     },
     Turtle {
+        #[serde(default)]
+        greatest: bool,
         text: String,
         base: String,
     },
 }
 
 pub(super) struct CheckedShapes {
+    pub shex: Option<(mere_shex::CompiledSchema, mere_shex::ShapeMap)>,
     pub graph: Graph,
     pub pack_label: Option<String>,
     pub rules: Option<ValidatedRuleSet>,
@@ -48,7 +60,8 @@ pub(super) enum Interpretation {
 
 impl StoredShapes {
     pub(super) fn label(&self) -> String {
-        match self {
+        let label: String = match self {
+            Self::ShEx { json, .. } => if *json { "ShExJ + map" } else { "ShExC + map" }.into(),
             Self::Turtle { base, .. } => {
                 let name = url::Url::parse(base).ok().and_then(|url| {
                     url.path_segments()
@@ -62,7 +75,56 @@ impl StoredShapes {
                 )
             },
             Self::Pack { shape, .. } => format!("Shape {shape}"),
+        };
+        if self.recursion() == mere_shacl::Recursion::Greatest {
+            format!("{label} · greatest fixed point")
+        } else {
+            label
         }
+    }
+
+    pub(super) fn recursion(&self) -> mere_shacl::Recursion {
+        match self {
+            Self::Pack { greatest: true, .. } | Self::Turtle { greatest: true, .. } => {
+                mere_shacl::Recursion::Greatest
+            },
+            _ => mere_shacl::Recursion::Least,
+        }
+    }
+
+    pub(super) fn set_recursion(&mut self, mode: mere_shacl::Recursion) -> Result<(), String> {
+        match self {
+            Self::Pack { greatest, .. } | Self::Turtle { greatest, .. } => {
+                *greatest = mode == mere_shacl::Recursion::Greatest;
+                Ok(())
+            },
+            Self::ShEx { .. } => Err("ShEx has its own recursion semantics.".into()),
+        }
+    }
+
+    pub(super) fn read_shex(schema: &Path, map: &Path) -> Result<(Self, CheckedShapes), String> {
+        let read = |path: &Path, description: &str| -> Result<(String, String), String> {
+            let bytes = read_file(path, MAX_SHAPES_BYTES, description)?;
+            let text =
+                String::from_utf8(bytes).map_err(|_| format!("{description} is not UTF-8."))?;
+            let base = url::Url::from_file_path(path).map_err(|_| "Choose an absolute path.")?;
+            Ok((text, base.to_string()))
+        };
+        let json = schema
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|v| v.eq_ignore_ascii_case("shexj") || v.eq_ignore_ascii_case("json"));
+        let (shex, base) = read(schema, "ShEx schema")?;
+        let (map, map_base) = read(map, "ShEx shape map")?;
+        let shapes = Self::ShEx {
+            shex,
+            base,
+            json,
+            map,
+            map_base,
+        };
+        let checked = shapes.check()?;
+        Ok((shapes, checked))
     }
 
     pub(super) fn read_turtle(path: &Path) -> Result<(Self, CheckedShapes), String> {
@@ -71,7 +133,11 @@ impl StoredShapes {
         let base = url::Url::from_file_path(path)
             .map_err(|_| "The shapes file needs an absolute path.")?
             .to_string();
-        let shapes = Self::Turtle { text, base };
+        let shapes = Self::Turtle {
+            text,
+            base,
+            greatest: false,
+        };
         let checked = shapes.check()?;
         Ok((shapes, checked))
     }
@@ -95,6 +161,7 @@ impl StoredShapes {
         }
         Ok((
             Self::Pack {
+                greatest: false,
                 canonical_pack: STANDARD.encode(&bytes),
                 selection: selection_identity(profile.selection())?,
                 shape: selected.iri().to_owned(),
@@ -109,13 +176,46 @@ impl StoredShapes {
 
     pub(super) fn check(&self) -> Result<CheckedShapes, String> {
         match self {
-            Self::Turtle { text, base } => {
+            Self::ShEx {
+                shex,
+                base,
+                json,
+                map,
+                map_base,
+            } => {
+                use mere_shex::{CompiledSchema, Parts, Schema, SchemaFormat};
+                if shex.len().max(map.len()) as u64 > MAX_SHAPES_BYTES {
+                    return Err("The schema or shape map exceeds 128 KiB.".into());
+                }
+                let format = if *json {
+                    SchemaFormat::ShExJ
+                } else {
+                    SchemaFormat::ShExC
+                };
+                let address = |iri: &str| oxrdf::NamedNode::new(iri).map_err(|e| e.to_string());
+                let schema =
+                    Schema::parse(shex, format, address(base)?).map_err(|e| e.to_string())?;
+                let compiled =
+                    CompiledSchema::new(&schema, Parts::default()).map_err(|e| e.to_string())?;
+                let map = compiled
+                    .shape_map(map, &[], Some(&address(map_base)?))
+                    .map_err(|e| e.to_string())?;
+                Ok(CheckedShapes {
+                    shex: Some((compiled, map)),
+                    graph: Graph::new(),
+                    rules: None,
+                    pack_label: Some(self.label()),
+                    schema: Vec::new(),
+                })
+            },
+            Self::Turtle { text, base, .. } => {
                 if text.len() as u64 > MAX_SHAPES_BYTES {
                     return Err("The shapes file exceeds the 128 KiB limit.".into());
                 }
                 let shapes = parse_turtle(text, Some(base))
                     .map_err(|error| format!("Could not interpret the Turtle shapes: {error}"))?;
                 Ok(CheckedShapes {
+                    shex: None,
                     graph: shapes
                         .quads(View::Live)
                         .map(|quad| Triple::new(quad.subject, quad.predicate, quad.object))
@@ -130,6 +230,7 @@ impl StoredShapes {
                 selection,
                 shape,
                 interpretation,
+                ..
             } => {
                 let limits = Limits::default();
                 if canonical_pack.len() > 4 * limits.max_pack_bytes.div_ceil(3) {
@@ -138,19 +239,43 @@ impl StoredShapes {
                 let bytes = STANDARD
                     .decode(canonical_pack)
                     .map_err(|_| "The saved shape pack encoding is invalid.")?;
-                let (profile, rules, schema) = match interpretation {
-                    None => (load_pack(&bytes, &limits)?, None, Vec::new()),
+                // The selected RDFS version may be implicit in the original lens.
+                // Re-admit the whole saved record, including its earlier embedded pin.
+                if selection.len() > 4 * limits.max_pack_bytes.div_ceil(3) {
+                    return Err("The saved shape pack selection exceeds its size limit.".into());
+                }
+                let expected = STANDARD
+                    .decode(selection)
+                    .map_err(|_| "The saved shape pack selection encoding is invalid.")?;
+                let selected = mere::profile::load::reopen_local_selection(
+                    &bytes,
+                    &expected,
+                    interpretation.is_some(),
+                    &limits,
+                )
+                .map_err(|error| match error {
+                    mere::profile::load::LoadRefusal::DigestMismatch { .. } => {
+                        "The shapes or rules do not match the saved version.".to_owned()
+                    },
+                    other => mere_shacl::ShapeLoadError::Load(other).to_string(),
+                })?;
+                let loaded = mere_shacl::RuleShapeProfile::try_from(selected).map_err(|error| {
+                    format!("Could not interpret the saved shape pack: {error}")
+                })?;
+                let profile = loaded.shapes;
+                let (rules, schema) = match interpretation {
+                    None => (None, Vec::new()),
                     Some(Interpretation::Rdfs { digest, schema }) => {
-                        let (profile, rules) = load_rule_pack(&bytes, &limits)?;
-                        let rules = rules
+                        let rules = loaded
+                            .rules
+                            .into_iter()
+                            .find(|set| set.iri == mere::profile::rdfs::RDFS_RULE_SET)
+                            .map(|set| set.set)
                             .filter(|rules| rule_identity(rules) == *digest)
                             .ok_or("The saved RDFS rule digest has changed.")?;
-                        (profile, Some(rules), schema.clone())
+                        (Some(rules), schema.clone())
                     },
                 };
-                if selection_identity(profile.selection())? != *selection {
-                    return Err("The saved shape pack selection has changed.".into());
-                }
                 profile
                     .shape(shape)
                     .map(|shape| checked_pack(&profile, shape, rules, schema))
@@ -175,6 +300,7 @@ fn checked_pack(
 ) -> CheckedShapes {
     let pin = &profile.selection().lens;
     CheckedShapes {
+        shex: None,
         graph: shape.graph().clone(),
         pack_label: Some(format!(
             "Shape pack {} {}{}",

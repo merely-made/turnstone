@@ -103,7 +103,7 @@ set.
 ## Current implementation plans and product direction
 
 - [HTML link actions, graph history, and record forms](2026-12-02_browser_graph_actions_plan.md) covers Genet page links, historical graph selection, native Inspect submissions, and their combined desktop verification.
-- [Inspect linked data in kept sources](2026-12-02_kept_source_interpretation_plan.md) covers capture-scoped RDFS, DID and WebID inspection, signed JSON-LD blocks, and native offline reopening.
+- [Inspect linked data in kept sources](2026-12-02_kept_source_interpretation_plan.md) covers capture-scoped RDFS, DID and WebID inspection, signed JSON-LD blocks and offline reopening. The standards extension covers mixed markup, saved queries and kept validation settings.
 
 - [Turnstone and Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md): the authored reference browser, one Graphshell runner, stock project and personal overrides, with the [Memory lifecycle](2026-12-01_graphshell_synthesis_plan.md#memory-and-the-eidetic-lifecycle-d55), shared query results, native, web and Companion delivery, migration, performance, code quality and reference app retirement.
 - [Browsing sessions in the `browsing` domain](2026-12-23_browsing_domain_plan.md): in progress. Sessions that follow a person to every paired device through Djinn: what moves, what stays on one device, combining two devices and the validator.

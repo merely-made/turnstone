@@ -392,6 +392,7 @@ fn legacy_validation_without_history_reopens_and_registers_its_current_revision(
 
 mod cross_script;
 mod inference;
+mod languages;
 mod markup;
 
 fn append_independent_source(

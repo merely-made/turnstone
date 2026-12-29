@@ -1,8 +1,20 @@
 # Inspect linked data in kept sources
 
-**Status (2026-12-02)** Implemented and verified in a combined Windows native run, including fresh offline reopen. D1–D8 govern the inputs, ownership and retention.
+**Status (2026-12-29)** D1–D8 and the kept-data extensions are implemented.
+Native offline reopening and saved queries in Firefox are verified.
 
 ## Phases and done-conditions
+
+### Kept data, 2026-12-29
+
+Applying [Mere standards-scale](https://github.com/merely-made/mere/blob/main/design_docs/mere_docs/implementation_strategy/2026-12-22_standards_scale_plan.md) D3, D4, D8, D9 and D10. Done when saved queries
+read RDFa and microdata as well as JSON-LD, extension capture retains the
+corresponding markup within its disclosure rules, and identity inspection
+still reads only JSON-LD. A host sends each request after a grant. Show and
+revoke grants per SPARQL endpoint and separately name any shared variables.
+Keep a ShEx schema and shape map with a validation, or record the chosen
+SHACL recursion mode. Reopen the same inputs and findings offline.
+Re-admit the exact RDFS pack pinned by older saved selections.
 
 ### RDFS in kept-source validation
 
@@ -27,6 +39,22 @@ Done when the ordinary browser action verifies both W3C Appendix B examples. Alt
 Assemble one Turnstone build that uses the supplier APIs above. Record its resolved dependency set through the existing hooks. Exercise the actions with public inputs, close the application, stop the origin, and reopen the same kept evidence from a fresh process. Confirm the selected inputs, results and original blocks. Capture the visible result and keep run outputs under the workspace testing directory within the 100 MB budget for this task.
 
 ## Findings
+
+- 2026-12-29. [Saved query permissions](../ports/graphshell/src/web_tree/query_view/service.rs)
+  belong to an open editor, a source session and a revision. Saving or
+  sharing a definition conveys neither permission nor an answer. Changing
+  permissions cancels the outstanding request and discards the prior result.
+  Freezing a granted result uses the displayed members without another POST.
+- 2026-12-29. [Stored shapes](../src/trail_memory/kept_validation/shapes.rs)
+  reopen the exact pack selection, including an implicit older RDFS version.
+  A SHACL record without a recursion choice means the least fixed point.
+  A ShEx record keeps the schema, format, compact shape map and both bases.
+  Its shape failures cite the capture rather than borrowing SHACL inference.
+- 2026-12-29. [Kept-page queries](../src/trail_memory/linked_query.rs) read the
+  three markup syntaxes with the annotation vocabulary. In an HTML WebID
+  profile, [identity inspection](../src/identity_inspection.rs) still limits
+  evidence to JSON-LD scripts. An authenticated saver is not necessarily the
+  author of statements on the saved page.
 
 - 2026-12-02. At the initial review, the [kept-source worker](../src/trail_memory/kept_validation.rs) called Graphshell's pinned SHACL projection for a named source graph. The [shape pack reader](../src/trail_memory/kept_validation/shapes.rs) retained the pack and selection and passed checked shapes into that path. Mere's RDFS evaluator then operated on the default graph. This established the need for explicit inference scope.
 - 2026-12-02. Turnstone's published dependency resolution at `a7f5d1ab` includes Mere `b94c73ef`. The same resolution uses Oxigraph `ba9a2ae3`. Appendix B.2 passed upstream on `83775129` after the parser retained successive type-scoped contexts. A dry run of the Turnstone resolver moved just the ten packages from that fork to `83775129`. The browser baseline did not request `data-integrity`.
@@ -95,3 +123,13 @@ Links: area linked data · amends kept_source_interpretation D1 · plans RDFS in
 - 2026-12-02. The validation panel showed Alice's missing `reviewNote`, the inferred `reviewableSkill` statement, rule `rdfs7`, and the pinned schema file digest. A matching note in the independently kept page did not satisfy the selected capture's shape. The fresh process selected saved revision 2 and reopened the same source block read-only after the origin stopped and the picker inputs were removed. Separate native controls verified a changed schema premise, an asserted-only lens and a kept-page schema block. A focused regression covers the asserted-only legacy record format.
 - 2026-12-02. Headed captures, public accessibility trees, transport traces, lock and verification results are under `Code/testing/turnstone/mere-feature-adoption`. The runner uses Turnstone's composed-frame controls and passes fixture paths at the picker boundary. It keeps the same synthetic custodian available across the two app processes.
 - 2026-12-24. The signature check uses `mere::identity::proof::verify` (Mere's [standards plan](https://github.com/merely-made/mere/blob/main/design_docs/mere_docs/implementation_strategy/2026-12-22_standards_scale_plan.md), S9). It reads four cryptosuites instead of one, several signatures on one block, signatures made over earlier ones, and keys or signatures that have an end. The panel names the suite and says what "verified" leaves open: a credential that has expired or is not valid yet, a status that was not asked for, and signatures that were not checked. A signed block has no base address (Data Integrity 2.4.3), so one with relative addresses is refused, where it used to be read against the page. Knot files every receipt under the name `eddsa-rdfc-2022`, so a check of another suite leaves none until Knot's receipts can name theirs. W3C's published examples are in the repository, so the tests that need them always run.
+- 2026-12-29. In the native panel, a recursive SHACL shape failed under the
+  least fixed point and passed under the greatest. The ShEx check identified
+  the offending value in the selected source. With the origin stopped and
+  the picker inputs removed, a fresh process reopened the same finding and
+  source from the saved revision. The run used a test custodian.
+- 2026-12-29. In Firefox, a saved query could not contact the local test
+  server before a grant or after revocation. The server received the local
+  `?member` value only while its separate grant was on. Freezing kept the
+  displayed member, sent nothing further and cleared the grants on the new
+  revision.

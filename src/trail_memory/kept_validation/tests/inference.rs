@@ -292,3 +292,47 @@ fn rdfs_schema_files_retain_document_blank_identity() {
     assert_eq!(labels(&files[0]), labels(&files[0]));
     assert_ne!(labels(&files[0]), labels(&files[1]));
 }
+
+#[test]
+fn implicit_rdfs_reopens_only_with_the_rule_digest_from_its_saved_selection() {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use mere::profile::load::{Limits, reopen_local_selection};
+    use mere::profile::pack::decode;
+    use mere::profile::rdfs::{RDFS_PACK_01, RDFS_PACK_ID, RDFS_RULE_SET};
+
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("implicit.pack");
+    pack(&file, true);
+    let bytes = std::fs::read(&file).unwrap();
+    let limits = Limits::default();
+    let (stored, current) = StoredShapes::read_pack(&file, vec![]).unwrap();
+    let profile = mere_shacl::load_local_shape_pack(&bytes, &limits).unwrap();
+    let mut earlier = profile.selection().clone();
+    earlier
+        .pins
+        .iter_mut()
+        .find(|p| p.pin.id == RDFS_PACK_ID)
+        .unwrap()
+        .pin = decode(RDFS_PACK_ID, RDFS_PACK_01, &limits).unwrap().pin;
+    let expected = earlier.to_canonical().unwrap();
+    let admitted = reopen_local_selection(&bytes, &expected, true, &limits).unwrap();
+    let legacy = mere_shacl::RuleShapeProfile::try_from(admitted).unwrap();
+    let digest = legacy
+        .rules
+        .iter()
+        .find(|r| r.iri == RDFS_RULE_SET)
+        .unwrap()
+        .set
+        .digest();
+    assert_ne!(digest, current.rules.unwrap().digest());
+
+    let mut value = serde_json::to_value(stored).unwrap();
+    value["selection"] = STANDARD.encode(expected).into();
+    value.as_object_mut().unwrap().remove("greatest");
+    let mismatched: StoredShapes = serde_json::from_value(value.clone()).unwrap();
+    assert!(mismatched.check().is_err());
+    value["interpretation"]["digest"] = STANDARD.encode(digest.0.to_multihash_bytes()).into();
+    let saved: StoredShapes = serde_json::from_value(value).unwrap();
+    assert_eq!(saved.recursion(), mere_shacl::Recursion::Least);
+    assert_eq!(saved.check().unwrap().rules.unwrap().digest(), digest);
+}

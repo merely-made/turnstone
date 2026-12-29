@@ -346,3 +346,38 @@ fn linked_query_reopens_and_rebinds_only_disclosed_revision() {
         .is_err()
     );
 }
+
+#[test]
+fn kept_queries_read_all_three_syntaxes_with_the_document_base() {
+    let html = format!(
+        r#"<html><head><base href="https://example.org/">
+       <script type="application/ld+json">{{"@id":"json","{CITES}":{{"@id":"work"}}}}</script>
+       </head><body>
+       <div about="rdfa"><a property="{CITES}" href="work">paper</a></div>
+       <div itemscope itemid="micro" itemtype="https://schema.org/Article">
+         <a itemprop="{CITES}" href="work">paper</a>
+       </div></body></html>"#
+    );
+    let address = url::Url::parse("https://other.example/from").unwrap();
+    let claims = query_claims(&html, &address).unwrap();
+    let mut subjects: Vec<_> = claims
+        .blocks
+        .iter()
+        .flat_map(|b| &b.quads)
+        .filter(|q| {
+            q.predicate.as_str() == CITES
+                && q.object == Term::NamedNode(oxrdf::NamedNode::new(TARGET).unwrap())
+        })
+        .map(|q| q.subject.to_string())
+        .collect();
+    subjects.sort();
+    assert_eq!(
+        subjects,
+        [
+            "<https://example.org/json>",
+            "<https://example.org/micro>",
+            "<https://example.org/rdfa>"
+        ]
+    );
+    assert!(query_claims("<p>plain</p>", &address).is_err());
+}

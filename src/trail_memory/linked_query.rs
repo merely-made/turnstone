@@ -228,22 +228,7 @@ fn index(
         .as_ref()
         .ok_or("Missing acquisition context.")?;
     let address = url::Url::parse(&evidence.final_source).map_err(|e| e.to_string())?;
-    let dom = genet_static_dom::StaticDocument::parse(html);
-    let base = crate::swatch_pane::document_base(&dom, &address);
-    let blocks = gather::extract_json_ld_blocks(&dom);
-    if blocks.is_empty() {
-        return Err("This kept HTML contains no JSON-LD blocks.".into());
-    }
-    let claims = mere::acquire::page_claims::interpret(
-        &turnstone_ontology::linked_context(),
-        base.as_str(),
-        blocks
-            .iter()
-            .map(|b| (b.document_order, b.dom_text.as_str())),
-    );
-    if !claims.diagnostics.is_empty() {
-        return Err("A captured JSON-LD block could not be read.".into());
-    }
+    let claims = query_claims(html, &address)?;
     let statements = claims.blocks.iter().flat_map(|b| &b.quads).filter_map(|q| {
         if !q.graph_name.is_default_graph() {
             return None;
@@ -263,4 +248,25 @@ fn index(
         RecordIndex::new(selected_profile().map_err(str::to_owned)?, statements),
         target,
     ))
+}
+
+fn query_claims(
+    html: &str,
+    address: &url::Url,
+) -> Result<mere::acquire::page_claims::PageClaims, String> {
+    let dom = genet_static_dom::StaticDocument::parse(html);
+    // Keep the annotation vocabulary previously available to JSON-LD queries.
+    let claims = mere::acquire::markup::read(
+        &graphshell_host::page_markup::PageTree(&dom),
+        address.as_str(),
+        &turnstone_ontology::linked_context(),
+        &Default::default(),
+    );
+    if !claims.diagnostics.is_empty() {
+        return Err("Some of the kept page's linked data could not be read.".into());
+    }
+    if claims.blocks.is_empty() {
+        return Err("This kept HTML contains no linked data.".into());
+    }
+    Ok(claims)
 }

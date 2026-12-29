@@ -73,12 +73,12 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let backend = muniment::DirectoryBackend::open(root.path()).unwrap();
         let mut history = History {
-            live_shapes: Some(StoredShapes::Turtle { text: "old".into(), base: "file:///old.ttl".into() }),
+            live_shapes: Some(StoredShapes::Turtle { greatest: false, text: "old".into(), base: "file:///old.ttl".into() }),
             ..History::default()
         };
         pollster::block_on(history.save(&backend, 4096)).unwrap();
         let before = pollster::block_on(backend.get(KEY)).unwrap().unwrap();
-        history.live_shapes = Some(StoredShapes::Turtle { text: "new".into(), base: "file:///new.ttl".into() });
+        history.live_shapes = Some(StoredShapes::Turtle { greatest: false, text: "new".into(), base: "file:///new.ttl".into() });
         assert!(pollster::block_on(history.save(&backend, 1)).is_err());
         assert_eq!(pollster::block_on(backend.get(KEY)).unwrap().unwrap(), before);
     }

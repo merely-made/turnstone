@@ -99,7 +99,27 @@ impl SavedProduct {
         if !projection.is_current(app.host.graph()) {
             return Err("Refresh the query view before freezing".into());
         }
-        let frozen = graphshell::query_views::freeze(app, projection.owner, Uuid::new_v4())?;
+        let nonce = Uuid::new_v4();
+        let frozen = if projection.spec.services()?.is_empty() {
+            graphshell::query_views::freeze(app, projection.owner, nonce)?
+        } else {
+            // The displayed granted answer is the selection. Freezing must not
+            // run SERVICE again or attach any of the editor's permissions.
+            if !projection.missing_resources.is_empty() {
+                return Err("Cannot freeze unavailable query members".into());
+            }
+            let definition =
+                serde_json::to_value(&projection.spec.definition).map_err(|e| e.to_string())?;
+            app.host
+                .mutate_product_graph(|graph| {
+                    graph.freeze_resource_selection_with_nonce(
+                        definition,
+                        projection.members.clone(),
+                        nonce,
+                    )
+                })
+                .map_err(|e| e.to_string())??
+        };
         let correlation = QueryFreezeCorrelation {
             scope: scope.clone(),
             frozen,

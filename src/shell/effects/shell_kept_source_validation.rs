@@ -27,6 +27,42 @@ impl Shell {
         {
             return;
         }
+        if matches!(shapes, Shapes::ChooseShEx) {
+            let pick = |key: &str, title: &str, kind: &str, suffixes: &[&str]| {
+                std::env::var_os("TURNSTONE_SCENARIO")
+                    .and_then(|_| std::env::var_os(key))
+                    .filter(|path| !path.is_empty())
+                    .map(std::path::PathBuf::from)
+                    .or_else(|| {
+                        rfd::FileDialog::new()
+                            .set_title(title)
+                            .add_filter(kind, suffixes)
+                            .pick_file()
+                    })
+            };
+            let Some(schema) = pick(
+                "TURNSTONE_SCENARIO_SHEX_FILE",
+                "Choose a ShEx schema",
+                "ShExC or ShExJ",
+                &["shex", "shexc", "shexj", "json"],
+            ) else {
+                return;
+            };
+            let Some(map) = pick(
+                "TURNSTONE_SCENARIO_SHAPE_MAP",
+                "Choose a compact shape map",
+                "Shape map",
+                &["map", "smap", "shapemap", "txt"],
+            ) else {
+                return;
+            };
+            self.act(Action::ValidateKeptSource {
+                pane,
+                source,
+                shapes: Shapes::ShEx { schema, map },
+            });
+            return;
+        }
         if matches!(
             shapes,
             Shapes::Choose | Shapes::ChoosePack | Shapes::ChoosePackWithSchema { .. }

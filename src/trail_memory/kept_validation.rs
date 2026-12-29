@@ -19,8 +19,8 @@ use crate::panes::PaneId;
 use crate::research_storage::StorageLimits;
 use crate::swatch_pane::read_statements;
 use crate::swatch_pane::validation::{
-    FindingView, Reply, Report, Response, Shapes, SourceBlock, claim_preview, diagnostic,
-    place_name,
+    FindingView, Projection, Reply, Report, Response, Shapes, SourceBlock, claim_preview,
+    diagnostic, place_name,
 };
 
 const SHAPES_KEY: &str = "validation-shapes.json";
@@ -151,7 +151,7 @@ async fn validate_capture(
 
     if matches!(
         request.shapes,
-        Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_)
+        Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_) | Shapes::Recursion(_)
     ) && !journal_path.is_dir()
     {
         return Err("This kept source has no saved validation.".into());
@@ -179,6 +179,16 @@ async fn validate_capture(
         _ => None,
     };
     let (shapes, checked_shapes) = match &request.shapes {
+        Shapes::ShEx { schema, map } => StoredShapes::read_shex(schema, map)?,
+        Shapes::Recursion(mode) => {
+            let mut shapes = history
+                .live_shapes
+                .clone()
+                .ok_or("Choose SHACL shapes first.")?;
+            shapes.set_recursion(*mode)?;
+            let checked = shapes.check()?;
+            (shapes, checked)
+        },
         Shapes::File(path) => StoredShapes::read_turtle(path)?,
         Shapes::Pack(path) => StoredShapes::read_pack(path, Vec::new())?,
         Shapes::PackWithSchema { path, files, kept } => {
@@ -209,7 +219,10 @@ async fn validate_capture(
             let checked = shapes.check()?;
             (shapes, checked)
         },
-        Shapes::Choose | Shapes::ChoosePack | Shapes::ChoosePackWithSchema { .. } => {
+        Shapes::Choose
+        | Shapes::ChooseShEx
+        | Shapes::ChoosePack
+        | Shapes::ChoosePackWithSchema { .. } => {
             return Err("Choose a shapes file first.".into());
         },
         Shapes::SelectRevision(_) => unreachable!("selection is present"),
@@ -227,7 +240,7 @@ async fn validate_capture(
             .map_err(|error| error.to_string())?,
         None if matches!(
             request.shapes,
-            Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_)
+            Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_) | Shapes::Recursion(_)
         ) =>
         {
             return Err("The saved validation journal is unavailable.".into());
@@ -249,7 +262,7 @@ async fn validate_capture(
     {
         return Err("Choose distinct schema sources for this validation.".into());
     }
-    if request.shapes.changes_shapes() {
+    if request.shapes.changes_shapes() && !matches!(request.shapes, Shapes::Recursion(_)) {
         session
             .admit_page_claims(author.clone(), &source, &claims, SystemTime::now())
             .await
@@ -286,18 +299,54 @@ async fn validate_capture(
         }
     }
     let schema_evidence: Vec<_> = schemas.into_iter().map(|schema| schema.evidence).collect();
-    let projection = match &checked_shapes.rules {
-        Some(rules) => PinnedValidation::validate_with_rules(
-            pin,
-            &source,
-            &checked_shapes.graph,
-            rules,
-            &schema_inputs,
-            &mere::rules::EvalOptions::default(),
-        ),
-        None => PinnedValidation::validate(pin, &source, &checked_shapes.graph),
-    }
-    .map_err(|error| format!("SHACL validation failed: {error}"))?;
+    let projection = if let Some((compiled, map)) = checked_shapes.shex {
+        let revision = pin.revision_identity();
+        let kept = pin
+            .kept_page_claims(&source)
+            .map_err(|e| e.to_string())?
+            .ok_or("The kept page is absent at this revision.")?;
+        let report = compiled
+            .validate(
+                mere::dataset::IndexedRead::asserted(kept.dataset(), mere::dataset::View::Live),
+                mere_shex::GraphSelector::Named(source.clone().into()),
+                &map,
+                &Default::default(),
+            )
+            .map_err(|error| format!("ShEx validation failed: {error}"))?;
+        if report.ended != mere::query::Ended::Complete {
+            return Err(format!("ShEx validation incomplete: {:?}", report.ended));
+        }
+        Projection::ShEx {
+            pin: Box::new(pin),
+            revision,
+            kept: Box::new(kept),
+            report,
+        }
+    } else {
+        let options = mere_shacl::ValidationOptions {
+            recursion: shapes.recursion(),
+            ..Default::default()
+        };
+        let checked = match &checked_shapes.rules {
+            Some(rules) => PinnedValidation::validate_with_rules_options(
+                pin,
+                &source,
+                &checked_shapes.graph,
+                rules,
+                &schema_inputs,
+                &mere::rules::EvalOptions::default(),
+                &options,
+            ),
+            None => PinnedValidation::validate_with_options(
+                pin,
+                &source,
+                &checked_shapes.graph,
+                &options,
+            ),
+        }
+        .map_err(|error| format!("SHACL validation failed: {error}"))?;
+        Projection::Shacl(Box::new(checked))
+    };
     if !custody.remains_current(epoch) {
         return Err("Profile custody changed during validation.".into());
     }
@@ -356,7 +405,7 @@ async fn validate_capture(
 
 struct ReportInput<'a> {
     id: Uuid,
-    projection: PinnedValidation,
+    projection: Projection,
     pack_label: Option<String>,
     origin: &'a str,
     capture: &'a str,
@@ -400,23 +449,68 @@ fn report_view(input: ReportInput<'_>) -> Report {
         shapes,
         schemas,
     } = input;
-    let report = projection.report();
+    let (conforms, entries): (_, Vec<_>) = match &projection {
+        Projection::Shacl(validation) => {
+            let report = validation.report();
+            (
+                report.conforms,
+                report
+                    .findings
+                    .iter()
+                    .map(|finding| {
+                        (
+                            &finding.focus_node,
+                            Some((validation.as_ref(), finding)),
+                            ValidationFinding {
+                                focus_node: finding.focus_node.to_string(),
+                                path: finding.path.as_ref().map(ToString::to_string),
+                                severity: finding.severity.clone(),
+                                message: finding.message.clone(),
+                            },
+                        )
+                    })
+                    .collect(),
+            )
+        },
+        Projection::ShEx { report, .. } => (
+            report.conforms,
+            report
+                .findings
+                .iter()
+                .map(|finding| {
+                    let mut reasons: Vec<_> =
+                        finding.reasons.iter().map(ToString::to_string).collect();
+                    if finding.more {
+                        reasons.push("Additional reasons omitted".into());
+                    }
+                    (
+                        &finding.node,
+                        None,
+                        ValidationFinding {
+                            focus_node: finding.node.to_string(),
+                            path: None,
+                            severity: "ShEx".into(),
+                            message: Some(format!("{}: {}", finding.shape, reasons.join("; "))),
+                        },
+                    )
+                })
+                .collect(),
+        ),
+    };
     let kept = projection.kept();
     let mut sources = inference_evidence::Sources::new(&kept.claims, schemas);
     let mut orders = BTreeSet::new();
-    let findings = report
-        .findings
-        .iter()
-        .map(|finding| {
-            let path = finding.path.as_ref().and_then(|path| path.predicate());
+    let findings = entries
+        .into_iter()
+        .map(|(focus, shacl, finding)| {
+            let path = shacl.and_then(|(_, item)| item.path.as_ref()?.predicate());
             let mut evidence: Vec<ValidationEvidence<u64>> = Vec::new();
-            for block in kept.evidence_for(&finding.focus_node, path) {
+            for block in kept.evidence_for(focus, path) {
                 let statements = block
                     .quads
                     .iter()
                     .filter(|quad| {
-                        quad.object == finding.focus_node
-                            || oxrdf::Term::from(quad.subject.clone()) == finding.focus_node
+                        quad.object == *focus || oxrdf::Term::from(quad.subject.clone()) == *focus
                     })
                     .take(8)
                     .map(|quad| DetailRow::new("Claim", quad.to_string()));
@@ -439,17 +533,11 @@ fn report_view(input: ReportInput<'_>) -> Report {
                     detail: DetailSection::new(name_at(&kept.claims, block.order), rows),
                 });
             }
-            inference_evidence::attach(&mut evidence, &projection, finding, shapes, &mut sources);
-            orders.extend(evidence.iter().map(|item| item.id));
-            FindingView {
-                finding: ValidationFinding {
-                    focus_node: finding.focus_node.to_string(),
-                    path: finding.path.as_ref().map(ToString::to_string),
-                    severity: finding.severity.clone(),
-                    message: finding.message.clone(),
-                },
-                evidence,
+            if let Some((validation, item)) = shacl {
+                inference_evidence::attach(&mut evidence, validation, item, shapes, &mut sources);
             }
+            orders.extend(evidence.iter().map(|item| item.id));
+            FindingView { finding, evidence }
         })
         .collect();
     let claims = claim_preview(&kept.claims);
@@ -460,7 +548,7 @@ fn report_view(input: ReportInput<'_>) -> Report {
         id,
         origin: origin.into(),
         blocks,
-        conforms: report.conforms,
+        conforms,
         projection,
         historical,
         revisions,

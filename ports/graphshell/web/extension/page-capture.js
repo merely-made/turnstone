@@ -30,8 +30,7 @@
     const room = (text) => length + text.length <= limits.html_chars;
     const push = (text) => { parts.push(text); length += text.length; };
 
-    const href = (element) => {
-      const written = element.getAttribute("href");
+    const address = (written) => {
       if (written === null) return null;
       let target;
       try {
@@ -50,6 +49,49 @@
         return null;
       }
       return stripQuery ? written.replace(/\?[^#]*/, "") : written;
+    };
+    // Keep the meaning of visible markup without copying arbitrary attributes.
+    // URI-bearing attributes follow exactly the same exclusions as links.
+    const dataAttributes = ["property", "typeof", "datatype", "rel", "rev", "vocab", "prefix",
+      "itemscope", "itemprop", "itemtype", "itemref", "itemid", "resource", "about", "inlist"];
+    const attributes = (element, name) => {
+      let out = "";
+      const add = (attr, value) => {
+        if (value !== null) out += ' ' + attr + '="' + escapeValue(value) + '"';
+      };
+      const linked = dataAttributes.some((attr) => element.getAttribute(attr) !== null);
+      const keys = ["id", "lang", "xml:lang", "dir", "alt", ...dataAttributes];
+      if (linked) {
+        keys.push("content", "datetime");
+        if (name === "data" || name === "meter") keys.push("value");
+      }
+      for (const attr of keys) {
+        let value = element.getAttribute(attr);
+        if (value === null) continue;
+        if (value.length > 512) { coverage.truncated = true; continue; }
+        if (attr === "content" || attr === "value") {
+          // Literal values can include an address in prose. Omitting the
+          // attribute is safer than changing the value it asserts.
+          const links = value.match(/(?:https?:|\/\/)[^\s"'<>]+/gi) ?? [];
+          if (links.some((link) => address(link) !== link)) continue;
+          if (/^(?:javascript|data|file|blob|vbscript):/i.test(value.trim())) continue;
+        } else if (["itemid", "vocab"].includes(attr)) value = address(value);
+        else if (["resource", "about", "property", "typeof", "datatype", "rel", "rev",
+          "itemtype", "itemprop", "prefix"].includes(attr)) {
+          const terms = value.split(/\s+/).map((term) => {
+            if (/^(https?:|\/\/|\.|\/|#|\?)/i.test(term)) return address(term);
+            if (/^(javascript|data|file|blob|vbscript):/i.test(term)) return null;
+            if ((attr === "resource" || attr === "about") && !term.includes(":")) return address(term);
+            return term;
+          });
+          if (terms.includes(null)) continue;
+          value = terms.join(" ");
+        }
+        add(attr, value);
+      }
+      if (linked || name === "a") add("href", address(element.getAttribute("href")));
+      if (linked) add("src", address(element.getAttribute("src")));
+      return out;
     };
     const shown = (element) => {
       if (element.hidden || element.getAttribute("aria-hidden") === "true") return false;
@@ -75,24 +117,21 @@
       }
       if (frames.has(name)) { coverage.frames += 1; return; }
       if (fields.has(name) || element.isContentEditable) { coverage.fields += 1; return; }
+      if ((name === "link" || name === "meta") &&
+          ["property", "itemprop", "about", "typeof", "rev"].some((a) => element.getAttribute(a) !== null)) {
+        if (element.closest("[hidden],[aria-hidden='true']")) { coverage.hidden += 1; return; }
+        const block = "<" + name + attributes(element, name) + ">";
+        if (room(block)) push(block);
+        else coverage.truncated = true;
+        return;
+      }
       if (skip.has(name)) return;
       if (!shown(element)) { coverage.hidden += 1; return; }
       if (element.shadowRoot) coverage.shadow_roots += 1;
       else if (name.includes("-")) coverage.closed_components += 1;
       if (depth > limits.depth) { coverage.truncated = true; return; }
       const tag = raw.has(name) ? "pre" : /^[a-z][a-z0-9]*$/.test(name) ? name : "span";
-      let open = `<${tag}`;
-      for (const attribute of ["id", "lang", "dir", "alt"]) {
-        const value = element.getAttribute(attribute);
-        if (value !== null && value.length <= 512) open += ` ${attribute}="${escapeValue(value)}"`;
-      }
-      if (name === "a") {
-        const target = href(element);
-        if (target !== null) open += ` href="${escapeValue(target)}"`;
-        const rel = element.getAttribute("rel");
-        if (rel !== null && rel.length <= 512) open += ` rel="${escapeValue(rel)}"`;
-      }
-      open += ">";
+      const open = "<" + tag + attributes(element, name) + ">";
       const close = empty.has(tag) ? "" : `</${tag}>`;
       if (!room(open + close)) { coverage.truncated = true; return; }
       push(open);
@@ -105,8 +144,11 @@
       }
     };
 
-    for (const block of doc.head?.querySelectorAll("script") ?? []) {
-      if (block.type.trim().toLowerCase() === "application/ld+json") enter(block, 0);
+    const root = "<html" + attributes(doc.documentElement, "html") + ">";
+    if (room(root + "</html>")) { push(root); length += 7; stack.push({ close: "</html>" }); }
+    for (const block of doc.head?.querySelectorAll("script,meta,link") ?? []) {
+      if (++nodes > limits.nodes) { coverage.truncated = true; break; }
+      enter(block, 0);
     }
     if (doc.body) enter(doc.body, 0);
     while (stack.length) {
@@ -149,7 +191,9 @@
       }, Math.max(quiet_ms, last + least_ms - Date.now()));
     });
     observer.observe(document, { subtree: true, childList: true, characterData: true,
-      attributes: true, attributeFilter: ["href"] });
+      attributes: true, attributeFilter: ["href", "src", "property", "typeof", "datatype", "rel", "rev",
+        "vocab", "prefix", "itemscope", "itemprop", "itemtype", "itemref", "itemid", "resource", "about",
+        "inlist", "content", "datetime", "value", "id", "lang", "xml:lang", "dir", "hidden", "aria-hidden"] });
   }
 
   function siteOf(address) {

@@ -444,4 +444,36 @@ mod transport_tests {
         assert!(result.is_err());
         assert_eq!(wire.count.load(Ordering::SeqCst), 1);
     }
+
+    #[test]
+    fn html_profiles_accept_json_ld_but_not_markup_from_the_same_page() {
+        let pair = Pair {
+            did: "did:web:alice.example".into(),
+            webid: "https://alice.example/profile#me".into(),
+        };
+        let url = "https://alice.example/profile";
+        let profile = |body: &str| AcquiredDocument {
+            source_capture_hash: "capture-hash".into(),
+            kind: DocumentKind::WebIdProfile,
+            subject: pair.webid.clone(),
+            requested_url: url.into(),
+            response_url: url.into(),
+            content_type: Some("text/html; charset=utf-8".into()),
+            acquired_at_ms: 0,
+            body_hash: blake3::hash(body.as_bytes()).to_hex().to_string(),
+            body: body.as_bytes().to_vec(),
+        };
+        let markup = r#"<p about="https://alice.example/profile#me" property="urn:rdfa">RDFa</p>
+            <div itemscope itemid="https://alice.example/profile#me" itemtype="https://example.org/Person">
+                <span itemprop="name">Microdata</span>
+            </div>"#;
+        assert!(parse_profile(&profile(markup), &pair).is_err());
+        let script = r#"<script type="application/ld+json">
+            {"@id":"https://alice.example/profile#me","urn:script":"JSON-LD"}
+            </script>"#;
+        let (dataset, _) = parse_profile(&profile(&format!("{markup}{script}")), &pair).unwrap();
+        let mut claims = dataset.quads(mere::dataset::View::Live);
+        assert_eq!(claims.next().unwrap().predicate.as_str(), "urn:script");
+        assert!(claims.next().is_none());
+    }
 }

@@ -392,7 +392,9 @@ and works with remembering visits and page text both off.
 
 `page-worker.js` runs `GraphshellPageCapture.snapshotDocument` in the page. It
 copies the document as it is shown: text, links, headings, ids, languages and
-embedded `ld+json` blocks. It leaves out form fields, editable and hidden parts,
+embedded `ld+json` blocks. It preserves RDFa and microdata attributes and
+linked `meta` and `link` elements, subject to the same address exclusions.
+It leaves out form fields, editable and hidden parts,
 scripts, styles, frames and the inside of shadow roots, and it withholds the
 address of a link that leads to an excluded origin or carries a sign-in. A
 snapshot holds at most 384 Ki characters, 60,000 nodes and 160 levels. Each
