@@ -44,6 +44,7 @@ fn held(secret: &[u8], file: &[u8]) -> Result<(SecretKey, Permission), JsError> 
 #[wasm_bindgen]
 pub struct Held {
     id: String,
+    persona: String,
     from: String,
     ends_at_ms: f64,
 }
@@ -53,6 +54,11 @@ impl Held {
     #[wasm_bindgen(getter)]
     pub fn id(&self) -> String {
         self.id.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn persona(&self) -> String {
+        self.persona.clone()
     }
 
     #[wasm_bindgen(getter)]
@@ -66,6 +72,23 @@ impl Held {
     }
 }
 
+/// Incorporate a verified machine proof into the existing contact, never into
+/// another friend with the same name. The browser's secret stays in the reader.
+#[wasm_bindgen]
+pub fn remember_friend(secret: &[u8], file: &[u8], previous: Option<String>) -> Result<String, JsError> {
+    let (_, permission) = held(secret, file)?;
+    let known = previous.as_deref().map(serde_json::from_str).transpose().map_err(js)?;
+    let contact = permission.contact(known).map_err(js)?;
+    serde_json::to_string(&contact).map_err(js)
+}
+
+/// The public proofs for a verified friend, without relay addresses.
+#[wasm_bindgen]
+pub fn friend_proof(secret: &[u8], file: &[u8]) -> Result<String, JsError> {
+    let (_, permission) = held(secret, file)?;
+    permission.contact_proof().map_err(js)
+}
+
 /// Checks a file from a friend before it is kept.
 #[wasm_bindgen]
 pub fn check_permission(secret: &[u8], file: &[u8]) -> Result<Held, JsError> {
@@ -73,6 +96,7 @@ pub fn check_permission(secret: &[u8], file: &[u8]) -> Result<Held, JsError> {
     let id = permission.id();
     Ok(Held {
         id: id.iter().map(|byte| format!("{byte:02x}")).collect(),
+        persona: permission.persona().map_err(js)?.iter().map(|b| format!("{b:02x}")).collect(),
         from: permission.from.clone(),
         ends_at_ms: permission.ends_at_ms() as f64,
     })

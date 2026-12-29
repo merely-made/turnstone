@@ -191,6 +191,7 @@ impl App {
                     }
                 }
                 let failed = result.as_ref().err().cloned();
+                let (failed_none, asked_of) = (failed.is_none(), url.clone());
                 let mut effects =
                     browse::apply_page(&mut self.graph_runtimes, node, url.clone(), result);
                 match failed {
@@ -213,6 +214,9 @@ impl App {
                         effects.push(Effect::SpawnContent { node, url });
                     },
                     _ => {},
+                }
+                if failed_none {
+                    self.ask_which_gemini_login(&asked_of);
                 }
                 effects
             },
@@ -398,6 +402,7 @@ impl App {
                 self.omnibar = crate::ui::OmnibarState {
                     open: true,
                     mode: crate::ui::OmnibarMode::GeminiIdentity(crate::ui::GeminiIdentityPrompt {
+                        persona: self.gemini_persona(),
                         node,
                         requested_url: url,
                         identity_url,

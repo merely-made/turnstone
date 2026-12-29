@@ -6,6 +6,7 @@ pub enum OmnibarMode {
     Address,
     CapturedPages,
     CatalogueSites {subject:Option<u8>},
+    ReviewListings(crate::place::catalogue::ListingReview),
     Collections {
         question: crate::app::collections::Question,
         back_to: crate::surface::FocusTarget,
@@ -17,4 +18,5 @@ pub enum OmnibarMode {
     SmolwebSubmissionResult(SmolwebSubmissionResult),
     GeminiIdentity(GeminiIdentityPrompt),
     GeminiTrust(GeminiTrustPrompt),
+    GeminiLogin(GeminiLoginPrompt),
 }

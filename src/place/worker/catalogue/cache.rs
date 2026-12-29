@@ -32,17 +32,20 @@ pub(super) fn load(
     if bytes.len() > protected::MAX_CACHE_BYTES {
         return Err("catalogue journal byte ceiling".into());
     }
+    let writers = pollster::block_on(open.moot.machine_directory().snapshot())
+        .map_err(|error| error.to_string())?;
     match mode {
         CatalogueVisibility::Public => {
-            let d = CatalogueDirectory::decode(&bytes, MAX_ENTRIES)?;
+            let d = CatalogueDirectory::decode_in(&bytes, MAX_ENTRIES, Some(&writers))?;
             d.require_audience(None)?;
             Ok(d)
         },
-        CatalogueVisibility::Members => protected::open_cache(
+        CatalogueVisibility::Members => protected::open_cache_in(
             open.binding.moot.0,
             &open.group.keys.current(),
             &bytes,
             MAX_ENTRIES,
+            Some(&writers),
         )
         .map_err(|_| "protected catalogue journal could not be opened".to_string()),
     }

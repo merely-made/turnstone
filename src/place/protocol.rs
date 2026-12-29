@@ -112,6 +112,8 @@ pub enum PlaceWorkerCommand {
 pub enum PlaceCommand {
     AdvertiseSite(super::catalogue::CatalogueSiteDraft),
     WithdrawSite { collection: [u8;32] },
+    ReviewListings { digest: [u8; 32] },
+    KeepListing(super::catalogue::ListingChoice),
     OpenCatalogue { digest: [u8;32] },
     SendMessage {
         channel: String,

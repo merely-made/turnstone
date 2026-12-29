@@ -62,21 +62,21 @@ fn native_window(protected: bool) {
         "catalogue-hints.cbor"
     });
     let bytes = std::fs::read(&path).expect("advertisement journal");
+    let moot = shell.app.place.binding().expect("retained place binding").moot.0;
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    shell.place_handle.command(crate::place::worker::PlaceWorkerCommand::Release(tx));
+    rx.recv_timeout(std::time::Duration::from_secs(10)).expect("release test place");
+    let stores = crate::place::worker::place_store_dir(&session);
+    let machines = gemot::moot::directory::PlaceDirectory::open(&stores.join("gemot"), moot).unwrap();
+    let writers = pollster::block_on(machines.snapshot()).unwrap();
     let directory = if protected {
-        let moot = shell
-            .app
-            .place
-            .binding()
-            .expect("retained place binding")
-            .moot
-            .0;
         let identity = crate::identity::RootIdentity::from_seed([71; 32]);
         let group = crate::place::worker::load_group_session(&session, &identity, moot).unwrap();
         let keys =
             stickleback::DataKeyring::from_bytes(&group.data_keyring_state().unwrap()).unwrap();
-        gemot::moot::workflow::discovery::protected::open_cache(moot, &keys, &bytes, 128).unwrap()
+        gemot::moot::workflow::discovery::protected::open_cache_in(moot, &keys, &bytes, 128, Some(&writers)).unwrap()
     } else {
-        gemot::moot::workflow::discovery::CatalogueDirectory::decode(&bytes, 128).unwrap()
+        gemot::moot::workflow::discovery::CatalogueDirectory::decode_in(&bytes, 128, Some(&writers)).unwrap()
     };
     let provider = identity::InMemoryProvider::from_seed([71; 32])
         .master_public_key()

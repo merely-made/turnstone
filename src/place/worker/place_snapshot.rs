@@ -175,7 +175,8 @@ pub(super) fn place_snapshot(
         founder: moot_snapshot.governance.founder,
         name: chat_projection
             .channels
-            .get(&open.binding.default_channel)
+            .iter()
+            .find(|channel| channel.id == open.binding.default_channel)
             .map(|channel| channel.title.clone())
             .unwrap_or_default(),
         graph_digest: projection_digest(b"turnstone.place.graph-digest.v1", &shared),
@@ -220,6 +221,7 @@ pub(super) fn place_snapshot(
         collection_choices,
         catalogues,
         catalogue_error,
+        listing_review: None,
         catalogue_navigation: None,
         shared,
         #[cfg(feature = "place-reticulum")]

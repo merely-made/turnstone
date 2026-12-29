@@ -54,6 +54,10 @@ impl App {
         );
         let context_rows = self.omnibar.context.as_ref().map(|_| chrome.omnibar.context_rows);
         let row_limit = context_rows.map_or(row_limit, |rows| row_limit.min(rows));
+        if let OmnibarMode::ReviewListings(review) = self.omnibar.mode.clone() {
+            self.listing_choices(review, row_limit);
+            return;
+        }
         if let OmnibarMode::CatalogueSites {subject}=self.omnibar.mode {
             self.recompute_catalogue_suggestions(subject,row_limit);return;
         }

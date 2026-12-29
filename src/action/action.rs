@@ -444,4 +444,9 @@ pub enum Action {
         path: Vec<usize>,
         fractions: Vec<f32>,
     },
+    ImportGeminiLogin,
+    KeepGeminiLogin {
+        origin: String,
+        public_key: [u8; 32],
+    },
 }

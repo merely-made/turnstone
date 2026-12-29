@@ -7,6 +7,7 @@ pub(super) fn guest_worker(
     send: impl Fn(Update) -> bool,
 ) {
     let mut identity = None;
+    let mut held = None;
     let mut guest = None;
     let mut offline_scope = None;
     let mut reconnect = true;
@@ -19,6 +20,7 @@ pub(super) fn guest_worker(
             web = None;
             reconnect = false;
             offline_scope = None;
+            held = None;
             identity = None;
             let connected = (|| {
                 let binding = connect_identity(&data_root)?;
@@ -36,13 +38,15 @@ pub(super) fn guest_worker(
                     owner: invitation.owner.root(),
                     recipient,
                 };
-                let result = network::Guest::connect(runtime, &binding, invitation, contact);
+                check_visit(&data_root, &binding, &invitation, &contact)?;
+                let result = network::Guest::connect(runtime, &binding, invitation.clone(), contact.clone());
                 if result.as_ref().err().is_none_or(|reason| {
                     reason.contains("timed out")
                         || reason.contains("could not reach")
                         || reason.contains("disconnected")
                         || reason.contains("unavailable")
                 }) {
+                    held = Some((invitation, contact));
                     identity = Some(binding);
                     offline_scope = Some(scope);
                 }
@@ -67,14 +71,19 @@ pub(super) fn guest_worker(
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(_) => None,
         };
-        if identity.as_ref().is_some_and(CustodyIdentity::is_locked) {
+        let mut browser = None;
+        if let (Some(key), Some((invite, card))) = (&identity, &held)
+            && let Err(reason) = check_visit(&data_root, key, invite, card)
+        {
             identity = None;
             guest = None;
             offline_scope = None;
-            status = "Identity locked".into();
+            held = None;
+            web = None;
+            browser = Some(String::new());
+            status = format!("Unavailable: {reason}");
         }
         let mut reading = None;
-        let mut browser = None;
         let mut authorized = None;
         let outcome = match (&mut guest, command) {
             (_, Some(Command::Stop)) => break,
@@ -172,4 +181,23 @@ pub(super) fn guest_worker(
             }
         }
     }
+}
+
+fn check_visit(
+    root: &Path,
+    identity: &CustodyIdentity,
+    invitation: &coop::Invitation,
+    contact: &coop::Card,
+) -> Result<(), String> {
+    use identity::IdentityProvider;
+    if identity.is_locked() {
+        return Err("Identity locked".into());
+    }
+    if identity.persona_public_key().to_bytes() != invitation.guest.persona_key() {
+        return Err("Invitation belongs to another persona".into());
+    }
+    invitation.guest_access(invitation.guest.peer(), false, false, coop::now_ms())?;
+    let own = identity.documents(None).map_err(|error| error.to_string())?;
+    let list = own.persona.ok_or("The current device list is unavailable")?;
+    super::super::known_lists::heard_here(root, invitation, contact, Some(list))
 }

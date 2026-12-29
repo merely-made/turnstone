@@ -37,12 +37,39 @@ export async function readingRequest(name, storage = localStorage, load = reader
 
 /** Checks and keeps a file from a friend. Answers who it is from and when it ends. */
 export async function keepPermission(file, storage = localStorage, load = reader) {
-  const { check_permission: check } = await load();
-  const { id, from, ends_at_ms: ends } = check(secret(storage), new TextEncoder().encode(file));
+  const { check_permission: check, remember_friend: remember, friend_proof: proof } = await load();
+  const bytes = new TextEncoder().encode(file);
+  const key = secret(storage);
+  const { id, from, ends_at_ms: ends, persona } = check(key, bytes);
+  if (!/^[0-9a-f]{64}$/.test(persona)) throw new Error("the friend's identity is missing");
   const all = kept(storage);
+  all.contacts ??= {};
+  all.contacts[persona] = remember(key, bytes, all.contacts[persona]);
   all.permissions[id] = file;
+  all.pendingFriends ??= {};
+  all.pendingFriends[id] = proof(key, bytes);
   storage.setItem(KEPT, JSON.stringify(all));
   return { id, from, ends };
+}
+
+/** Queue separately from usable page permissions. Deleting a route does not
+ * forget a contact. A reply acknowledges only the exact proof delivered. */
+export async function deliverFriends(send, storage = localStorage) {
+  let written = 0;
+  for (const [id, proof] of Object.entries(kept(storage).pendingFriends ?? {})) {
+    try {
+      if (await send(proof) !== true) break;
+    } catch {
+      break; // A closed, unavailable or unapproved Djinn leaves the queue intact.
+    }
+    const latest = kept(storage);
+    if (latest.pendingFriends?.[id] === proof) {
+      delete latest.pendingFriends[id];
+      storage.setItem(KEPT, JSON.stringify(latest));
+      written++;
+    }
+  }
+  return written;
 }
 
 /** Forgets the permissions that the list no longer names. */

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use castellan_client::custody::{SharedKeyAct, SharedKeyState};
 use castellan_client::custody_identity::CustodyIdentity;
 #[cfg(feature = "authoring")]
 use identity::PersonaId;
@@ -9,6 +10,13 @@ use insigne::DerivedKeyAttestation;
 use insigne::delegation::{DelegationCertificate, SignedDelegationCertificate};
 
 pub const CUSTODY_APP: &str = "turnstone";
+
+/// These two stores belong to this device. Shared keys and public signatures never use this path.
+fn local_place_store(salt: &[u8]) -> bool {
+    [b"turnstone.place.secrets.v1/".as_slice(), b"turnstone.place.kept-version.store/v1\0"]
+        .iter()
+        .any(|prefix| salt.strip_prefix(*prefix).is_some_and(|id| id.len() == 32))
+}
 
 const CLIP_EDITION_SALT_TEXT: &str = "turnstone.clip-edition.v1";
 
@@ -61,10 +69,12 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
             ],
             secrets: vec![
                 prefix("turnstone.place.secrets.v1/"),
+                prefix("turnstone.place.kept-version.store/v1"),
                 prefix("personae/gemini-client-identity/v1/"),
             ],
             acts: vec![
                 prefix("turnstone.place.founding.v1/"),
+                prefix("turnstone.kept-version.artifact/v1"),
                 prefix("turnstone.place.protected-catalogue-id.v1/"),
                 prefix("mere.gemot.membership.v1/"),
                 prefix("mere.gemot.objects.v1/"),
@@ -125,6 +135,24 @@ impl RootIdentity {
             RootIdentity::Local(provider) => provider,
         }
     }
+
+    /// Looks at, makes, brings in or chooses a key that every machine of the persona
+    /// uses, such as a site's login (machine joining D18 and D25).
+    pub fn shared_key(
+        &self,
+        salt: &[u8],
+        act: SharedKeyAct,
+    ) -> Result<SharedKeyState, IdentityError> {
+        match self {
+            RootIdentity::Custody(custody) => custody.shared_key(salt, act),
+            #[cfg(test)]
+            RootIdentity::Local(provider) => {
+                let public_key = Some(provider.derived_public_key(salt)?.to_bytes());
+                let _ = act;
+                Ok(SharedKeyState { public_key, rivals: Vec::new(), login: None })
+            },
+        }
+    }
 }
 
 impl IdentityProvider for RootIdentity {
@@ -157,7 +185,22 @@ impl IdentityProvider for RootIdentity {
     }
 
     fn derive_secret(&self, salt: &[u8]) -> Result<zeroize::Zeroizing<[u8; 32]>, IdentityError> {
-        self.provider().derive_secret(salt)
+        match self.provider().derive_secret(salt) {
+            Err(IdentityError::NoMaster) if local_place_store(salt) => {
+                let custody = match self {
+                    Self::Custody(custody) => custody,
+                    #[cfg(test)]
+                    Self::Local(_) => return Err(IdentityError::NoMaster),
+                };
+                use identity::DeviceKeyProvider as _;
+                let persona = identity::PersonaId::for_master(&custody.persona_public_key().to_bytes());
+                let label = format!("place-store-{}", blake3::hash(salt).to_hex());
+                custody.device_keys(custody.device_label())
+                    .agreement_key(persona, label.as_bytes())
+                    .map(|key| key.secret())
+            },
+            result => result,
+        }
     }
 }
 
@@ -331,6 +374,18 @@ mod tests {
             INFERENCE_ASK_ROUTE,
             distillery::inference_protocol::INFERENCE_ASK_ROUTE
         );
+    }
+
+    #[test]
+    fn only_device_local_place_stores_may_use_the_machine_secret() {
+        for name in [b"turnstone.place.secrets.v1/".as_slice(), b"turnstone.place.kept-version.store/v1\0"] {
+            assert!(local_place_store(&[name, &[1; 32]].concat()));
+            assert!(!local_place_store(&[name, &[1; 31]].concat()));
+        }
+        for name in [b"turnstone.place.founding.v1/".as_slice(), b"turnstone.place.protected-catalogue-id.v1/",
+            b"personae/gemini-client-identity/v1/", b"turnstone.kept-version.artifact/v1\0"] {
+            assert!(!local_place_store(&[name, &[1; 32]].concat()));
+        }
     }
 
     #[test]

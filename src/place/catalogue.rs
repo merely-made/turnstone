@@ -36,6 +36,19 @@ pub fn subject_name(class: u8) -> &'static str {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListingChoice {
+    pub address_hash: [u8; 32],
+    pub revision: [u8; 32],
+    pub keep: [u8; 32],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListingReview {
+    pub address: String,
+    pub options: Vec<(ListingChoice, Option<(String, u64)>)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CatalogueAction {
     BeginProtectedSite {
         subject: u8,
@@ -58,6 +71,8 @@ pub enum CatalogueAction {
     WithdrawSite {
         collection: [u8; 32],
     },
+    ReviewListings { digest: [u8; 32] },
+    KeepListing(ListingChoice),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

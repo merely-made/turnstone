@@ -286,7 +286,7 @@ fn kept_version_exchange_uses_current_signed_moot_and_holds_only_scoped_epochs()
     let mut replacement_files = std::fs::read_dir(replacement_dir).unwrap();
     let replacement_file = replacement_files.next().unwrap().unwrap().path();
     assert!(replacement_files.next().is_none());
-    let (_, replacement) = version_wire::read::<Delivery>(&replacement_file).unwrap();
+    let (_, replacement) = version_wire::read::<Delivery>(&replacement_file, &host).unwrap();
     assert_ne!(replacement.ciphertext.epoch, original.epoch);
     assert!(removed_session.open(&replacement.ciphertext).is_err());
     assert!(removed.receive(&replacement_file, None).is_err());

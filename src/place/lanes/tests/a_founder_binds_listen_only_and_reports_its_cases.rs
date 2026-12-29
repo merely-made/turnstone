@@ -27,7 +27,7 @@ fn a_founder_binds_listen_only_and_reports_its_own_rendezvous() {
             ..
         }) => {
             let sync = snapshot.sync.clone().expect("a founded place binds lanes");
-            assert_eq!(sync.lanes.len(), 10);
+            assert_eq!(sync.lanes.len(), 11);
             assert_eq!(sync.dialed_rendezvous, 0, "a founder dials nobody");
             assert!(
                 !sync.local_rendezvous.is_empty(),
@@ -103,7 +103,7 @@ fn a_founder_reconnects_through_an_empty_descriptor() {
             ..
         }) => {
             let sync = snapshot.sync.expect("a founder reconnect binds lanes");
-            assert_eq!(sync.lanes.len(), 10);
+            assert_eq!(sync.lanes.len(), 11);
             assert_eq!(sync.dialed_rendezvous, 0, "there was nothing to dial");
             assert!(!sync.local_rendezvous.is_empty());
         },

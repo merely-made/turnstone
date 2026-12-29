@@ -134,15 +134,23 @@ fn until_catalogue(
             session,
             generation: 1,
         });
-        if let Ok(Update::PlaceOpened {
-            result: Ok(snapshot),
-            ..
-        }) = updates.recv_timeout(Duration::from_millis(500))
-        {
-            if done(&snapshot) {
-                return snapshot;
+        // A resync materializes the signed directory and every lane. Wait
+        // for the member's reply before queuing another round, or our own
+        // resync backlog can starve the subsequent OpenCatalogue command.
+        loop {
+            let time = deadline.saturating_duration_since(Instant::now());
+            match updates.recv_timeout(time) {
+                Ok(Update::PlaceOpened { session: got, generation: 1, result }) if got == session => {
+                    let snapshot = result.expect("member resync");
+                    if done(&snapshot) {
+                        return snapshot;
+                    }
+                    last = Some(snapshot);
+                    break;
+                }
+                Ok(_) if Instant::now() < deadline => continue,
+                _ => panic!("member stopped answering catalogue resync: {last:?}"),
             }
-            last = Some(snapshot);
         }
         std::thread::sleep(Duration::from_millis(100));
     }

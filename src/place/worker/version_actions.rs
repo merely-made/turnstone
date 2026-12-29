@@ -259,7 +259,7 @@ impl Transfer<'_> {
         if !state.awaiting.is_empty() {
             std::fs::create_dir(destination).map_err(err)?;
             for &seat in &state.awaiting {
-                let packet = SignedArtifact::sign(state.delivery(seat)?, self.identity)?;
+                let packet = SignedArtifact::sign(state.delivery(seat)?, self.open)?;
                 let name = format!(
                     "{}.version-delivery",
                     blake3::Hash::from_bytes(seat.0).to_hex()

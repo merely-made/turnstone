@@ -299,7 +299,7 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
         projection_grant.is_some(),
         "a writer is admitted at the projection door as well as the Moot"
     );
-    let mut group = PlaceGroup::open(&host, &shared(&host_identity), binding.moot.0).unwrap();
+    let mut group = PlaceGroup::open(&host, &shared(&host_identity), &moot).unwrap();
     let (invite, _) = author_invitation_with(
         &moot,
         &mut group,

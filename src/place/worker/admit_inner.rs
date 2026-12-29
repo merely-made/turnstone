@@ -10,7 +10,7 @@ pub(super) fn admit_inner(
         .validate()
         .map_err(|error| format!("place invitation: {error}"))?;
     let binding = &invite.binding;
-    let local_root = identity.master_public_key().to_bytes();
+    let local_root = identity.persona_public_key().to_bytes();
 
     let now_ms = settings.authority_clock.now_ms();
     if now_ms > invite.not_after_ms {
@@ -83,7 +83,7 @@ pub(super) fn admit_inner(
         return Err("group welcome is addressed to another recipient".to_string());
     }
 
-    let inviter_prekey = GroupPrekeyBundle::from_bytes(
+    let inviter_prekey = gemot::moot::directory::offered_prekey(
         invite
             .inviter_prekey
             .verified_bytes("inviter pre-key artifact")
@@ -93,14 +93,14 @@ pub(super) fn admit_inner(
     if inviter_prekey.group != group_id {
         return Err("inviter pre-key belongs to another group".to_string());
     }
-    let attested = inviter_prekey
-        .personae_root()
+    let writers = pollster::block_on(moot.machine_directory().snapshot()).map_err(|e| e.to_string())?;
+    let attested = writers.seat(&inviter_prekey)
         .map_err(|error| format!("verify inviter pre-key: {error}"))?;
     if attested != invite.inviter {
         return Err("inviter pre-key attests a different Personae root".to_string());
     }
-    group
-        .register_prekey(&inviter_prekey)
+    writers
+        .register_seat(&mut group, &inviter_prekey)
         .map_err(|error| format!("register inviter pre-key: {error}"))?;
     group
         .process(invite.inviter, &control, Some(&direct))

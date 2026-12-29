@@ -36,7 +36,7 @@ impl App {
             .is_some_and(|canvas| {
                 crate::browse::still_current(canvas, input.node, &input.requested_url)
             });
-        if !current {
+        if !current || !self.omnibar.open || input.persona != self.gemini_persona() {
             self.omnibar = OmnibarState::default();
             self.shell.close_omnibar();
             self.focus = FocusTarget::Graph(self.default_graph_pane());

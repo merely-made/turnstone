@@ -157,6 +157,13 @@ impl AppEvent {
             AppEvent::GeminiIdentityBound { node, origin } => {
                 format!("gemini-identity-bound {node} {origin}")
             },
+            AppEvent::GeminiLoginChoiceAsked { origin, logins } => {
+                format!("gemini-login-choice-asked {origin} logins={logins}")
+            },
+            AppEvent::GeminiLoginKept { origin } => format!("gemini-login-kept {origin}"),
+            AppEvent::GeminiLoginNotKept { origin, reason } => {
+                format!("gemini-login-not-kept {origin} {reason}")
+            },
             AppEvent::GeminiCertificateChanged {
                 node,
                 target,

@@ -3,20 +3,23 @@ use super::*;
 pub(super) fn author_into_place(
     open: &mut OpenPlace,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     command: &PlaceCommand,
     settings: &PlaceWorkerSettings,
 ) -> Result<(), String> {
     let at_ms = settings.authority_clock.now_ms();
-    let subject = identity.master_public_key().to_bytes();
+    let subject = identity.persona_public_key().to_bytes();
     match command {
         PlaceCommand::AdvertiseSite(draft)=>return catalogue::advertise(open,identity,draft,at_ms),
         PlaceCommand::WithdrawSite {collection}=>return catalogue::withdraw(open,identity,*collection,at_ms),
+        PlaceCommand::KeepListing(choice) => return catalogue::choose(open, identity, choice, at_ms),
+        PlaceCommand::ReviewListings { .. } => return Err("site review requires a snapshot".into()),
         PlaceCommand::OpenCatalogue {digest}=>return catalogue::open_address(open,*digest,at_ms).map(|_|()),
         _=>{}
     }
     let needed = match command {
-        PlaceCommand::AdvertiseSite(..) | PlaceCommand::WithdrawSite {..} | PlaceCommand::OpenCatalogue {..}=>unreachable!("handled above"),
+        PlaceCommand::ReviewListings {..} | PlaceCommand::KeepListing(..)
+        | PlaceCommand::AdvertiseSite(..) | PlaceCommand::WithdrawSite {..} | PlaceCommand::OpenCatalogue {..}=>unreachable!("handled above"),
         PlaceCommand::SendMessage { .. } => commons::chat::chat_write_capability(binding.chat.0),
         PlaceCommand::ShareNode { .. } => commons::commons_write_capability(binding.root.0),
         PlaceCommand::RevokeMember { member } => {
@@ -103,7 +106,8 @@ pub(super) fn author_into_place(
                 sync.edited();
             }
         },
-        PlaceCommand::AdvertiseSite(..) | PlaceCommand::WithdrawSite {..} | PlaceCommand::OpenCatalogue {..}=>unreachable!("handled above"),
+        PlaceCommand::ReviewListings {..} | PlaceCommand::KeepListing(..)
+        | PlaceCommand::AdvertiseSite(..) | PlaceCommand::WithdrawSite {..} | PlaceCommand::OpenCatalogue {..}=>unreachable!("handled above"),
         PlaceCommand::RevokeMember { .. } => unreachable!("returned above"),
     }
     Ok(())

@@ -195,7 +195,7 @@ pub(super) fn spawn_place_worker_with(
                         directory,
                         moot,
                     } => {
-                        let result = prepare_group_identity(&directory, identity.as_ref(), moot);
+                        let result = prepare_group_identity(&directory, &identity, moot);
                         out.emit(Update::PlacePrekeyOffered {
                             session,
                             generation,
@@ -238,14 +238,9 @@ pub(super) fn spawn_place_worker_with(
                                         hint,
                                     })
                                     .collect();
-                                GroupPrekeyBundle::from_bytes(&prekey)
-                                    .map_err(|error| format!("decode offered pre-key: {error}"))
-                                    .and_then(|bundle| {
-                                        bundle.personae_root().map_err(|error| {
-                                            format!("verify offered pre-key: {error}")
-                                        })
-                                    })
-                                    .and_then(|joiner_root| {
+                                pollster::block_on(open.moot.machine_directory().take_offer(&prekey))
+                                    .map_err(|error| format!("verify offered pre-key: {error}"))
+                                    .and_then(|(_, joiner_root)| {
                                         catalogue::admit_member(
                                             open,
                                             &binding,
@@ -482,14 +477,19 @@ pub(super) fn spawn_place_worker_with(
                             ),
                             Some(open) => {
                                 let binding = open.binding.clone();
-                                author_into_place(
+                                catalogue::review(open, identity.as_ref(), &command, &settings)
+                                .and_then(|review| if let Some(snapshot) = review {
+                                    Ok(snapshot)
+                                } else {
+                                    author_into_place(
                                     open,
                                     &binding,
                                     identity.as_ref(),
                                     &command,
                                     &settings,
-                                )
-                                .and_then(|()| catalogue::snapshot(open,&command,&settings))
+                                    )
+                                    .and_then(|()| catalogue::snapshot(open,&command,&settings))
+                                })
                             },
                             None => Err("no open place to author into".to_string()),
                         };

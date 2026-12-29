@@ -1,4 +1,4 @@
-import { readThroughFriend } from "./extension-friend.js";
+import { deliverFriends, readThroughFriend } from "./extension-friend.js";
 
 const HOST = "org.mere.graphshell";
 const CONNECT_SCHEMA = "mere.graphshell/browser-connect/v1";
@@ -60,6 +60,14 @@ export function heldThroughDevice(address, maxBytes, signal, api = browserApi())
   return converse({ type: "read_clip", id: 1, address }, maxBytes, signal, api, OWN_COMPUTERS_WAIT_MS);
 }
 
+/** The native end must advertise a separate write-only approval before any
+ * proof leaves this browser. It checks the approval again when writing. */
+export function handOffFriends(storage = localStorage, api = browserApi()) {
+  return deliverFriends((proof) => converse(
+    { type: "write_friend", id: 1, proof }, 0, undefined, api, OWN_COMPUTERS_WAIT_MS,
+  ), storage);
+}
+
 function converse(question, maxBytes, signal, api, waitMs = 0) {
   return new Promise((resolve, reject) => {
     if (!api?.runtime?.connectNative) {
@@ -109,7 +117,17 @@ function converse(question, maxBytes, signal, api, waitMs = 0) {
             end(resolve, message.computer ?? null);
             return;
           }
+          if (question.type === "write_friend" && message.friend_writes !== true) {
+            end(resolve, false);
+            return;
+          }
           port.postMessage(question);
+          break;
+        case "friend_written":
+          end(resolve, connected && question?.type === "write_friend" && message.id === question.id);
+          break;
+        case "friend_not_written":
+          end(resolve, false);
           break;
         case "page_part": {
           const part = decode(message.bytes);

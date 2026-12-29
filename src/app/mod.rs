@@ -202,6 +202,7 @@ pub struct App {
 
 mod denizen_arms;
 mod feed_arms;
+mod gemini_login;
 mod fixtures;
 mod node_arms;
 

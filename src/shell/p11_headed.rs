@@ -226,7 +226,7 @@ fn start_observer(output: &Path, window: &dyn winit::window::Window, broken: boo
     Observer(command.spawn().expect("start owned Windows UIA observer"))
 }
 
-fn pump_until(
+pub(super) fn pump_until(
     event_loop: &mut EventLoop,
     shell: &mut Shell,
     mut ready: impl FnMut(&Shell) -> bool,

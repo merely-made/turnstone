@@ -50,7 +50,7 @@ impl LiveLanes {
         }
     }
 
-    pub(crate) fn ops_received(&self) -> [u64; 10] {
+    pub(crate) fn ops_received(&self) -> [u64; 11] {
         let joined = self.joined();
         let gemot = joined.moot.sync_status();
         [
@@ -61,6 +61,7 @@ impl LiveLanes {
             gemot[4].ops_received,
             gemot[5].ops_received,
             gemot[6].ops_received,
+            gemot[7].ops_received,
             joined.graph.sync_status().ops_received,
             joined.chat.sync_status().ops_received,
             joined.group_keys.sync_status().ops_received,
@@ -76,7 +77,7 @@ impl LiveLanes {
     }
 
     pub(crate) fn sync_snapshot(&self) -> Vec<crate::place::PlaceLaneSnapshot> {
-        const NAMES: [&str; 10] = [
+        const NAMES: [&str; 11] = [
             "gemot/constitution/v1",
             "gemot/delegation/v1",
             "gemot/membership/v1",
@@ -84,6 +85,7 @@ impl LiveLanes {
             "gemot/standing/v1",
             "gemot/tulpa/v1",
             "gemot/flora/v1",
+            gemot::moot::GEMOT_DIRECTORY_LANE,
             COMMONS_ENCRYPTED_GRAPH_LANE,
             "commons/chat/v1",
             stickleback::GROUP_KEY_LANE,

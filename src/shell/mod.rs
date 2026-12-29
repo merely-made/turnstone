@@ -344,3 +344,6 @@ mod silhouette_headed;
 
 #[cfg(all(test, windows))]
 mod p11_headed;
+
+#[cfg(all(test, windows))]
+mod gemini_headed;

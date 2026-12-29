@@ -63,6 +63,8 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::InviteToPlace { .. }
         | Action::InviteToPlaceWithPrekey { .. }
         | Action::RevokePlaceMember { .. }
+        | Action::ImportGeminiLogin
+        | Action::KeepGeminiLogin { .. }
         | Action::Site(Site::Forget(..) | Site::Profile(..))
         | Action::ClearSiteData
         | Action::FilterLists(
@@ -98,6 +100,8 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::ShareFocusedNode
         | Action::Catalogue(SiteAction::CommitSiteAdvertisement { .. })
         | Action::Catalogue(SiteAction::WithdrawSite { .. })
+        | Action::Catalogue(SiteAction::ReviewListings { .. })
+        | Action::Catalogue(SiteAction::KeepListing(..))
         | Action::Catalogue(SiteAction::OpenDiscoveredSite { .. })
         | Action::ResyncPlace
         | Action::ToggleNodeContent

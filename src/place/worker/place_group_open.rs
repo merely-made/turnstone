@@ -1,23 +1,46 @@
 use super::*;
 
+pub(super) fn machine_check(place: &MootFile) -> stickleback::PlaceWriterCheck {
+    let moot = place.moot_id().0;
+    let directory = place.machine_directory().clone();
+    stickleback::PlaceWriterCheck::new(move |group, persona, author, _hash| {
+        use gemot::moot::directory::Unlisted;
+        use stickleback::PlaceWriterStatus::*;
+        if group != moot {
+            return Refused;
+        }
+        let Ok(writers) = pollster::block_on(directory.snapshot()) else {
+            return AwaitingDocuments;
+        };
+        match writers.author(persona, author) {
+            Ok(_) => Accepted,
+            Err(Unlisted::Pending) => AwaitingDocuments,
+            Err(_) => Refused,
+        }
+    })
+}
+
 impl PlaceGroup {
     pub(super) fn open(
         directory: &Path,
         identity: &Arc<dyn crate::place::lanes::PlaceIdentity>,
-        moot: [u8; 32],
+        place: &MootFile,
     ) -> Result<Self, String> {
+        let moot = place.moot_id().0;
         let session = load_group_session(directory, identity, moot)?;
         if session.group() != GroupSessionId(moot) {
             return Err("sealed group session addresses another Moot".to_string());
         }
-        if session.personae_root() != identity.master_public_key().to_bytes() {
+        if session.personae_root() != identity.persona_public_key().to_bytes() {
             return Err("sealed group session belongs to another Personae root".to_string());
         }
         let keys = GroupKeys::from_bytes(&keyring_state(&session)?)
             .map_err(|error| format!("decode group data epochs: {error}"))?;
         let backend = RedbBackend::open(place_store_dir(directory).join(GROUP_KEY_STORE))
             .map_err(|error| format!("open group-key lane: {error}"))?;
-        let lane = GroupKeyLane::for_identity(backend, GroupSessionId(moot), provider(identity))
+        let writer = crate::place::lanes::present(place, identity)?;
+        let check = machine_check(place);
+        let lane = GroupKeyLane::for_listed(backend, GroupSessionId(moot), writer, check)
             .map_err(|error| format!("bind group-key writer: {error}"))?;
         Ok(Self {
             session,

@@ -2,7 +2,7 @@ use super::*;
 
 pub fn prepare_group_identity(
     directory: &Path,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::SeatSigner,
     moot: [u8; 32],
 ) -> Result<Vec<u8>, String> {
     let storage = sealed_group_store(directory, identity, moot)?;
@@ -12,11 +12,11 @@ pub fn prepare_group_identity(
     {
         return Ok(bundle);
     }
-    let (session, prekey) = GroupSession::new(GroupSessionId(moot), identity)
-        .map_err(|error| format!("create group session: {error}"))?;
-    let bundle = prekey
-        .to_bytes()
-        .map_err(|error| format!("encode group pre-key: {error}"))?;
+    let writer = identity.writer(moot)?;
+    let (list, device) = identity.documents(&crate::place::lanes::transport_label(moot))?;
+    let (session, bundle) = pollster::block_on(gemot::moot::directory::prepare_seat(
+        moot, &writer, list, device,
+    )).map_err(|error| format!("create group session: {error}"))?;
     save_group_session(directory, identity, &session)?;
     storage
         .save_record(GROUP_PREKEY_RECORD, &bundle)

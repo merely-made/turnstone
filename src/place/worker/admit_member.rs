@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn admit_member(
     moot: &MootFile,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     joiner_root: [u8; 32],
     access: crate::place::PlaceInviteAccess,
     now_ms: u64,
@@ -36,8 +36,9 @@ pub(super) fn admit_member(
         .any(|member| member.member == joiner_root)
     {
         authored.membership = Some(
-            pollster::block_on(moot.membership_store().author_for_identity(
-                identity,
+            pollster::block_on(moot.membership_store().author_with_device(
+                identity.persona_public_key().to_bytes(),
+                identity.machine_keys().as_ref(),
                 MootMembershipAction::Add {
                     member: joiner_root,
                     access: match access {
@@ -50,18 +51,13 @@ pub(super) fn admit_member(
         );
     }
     if matches!(access, PlaceInviteAccess::Writer) {
+        let writer = place_delegation::PlaceSigner::new(identity, moot_id)?;
         authored.delegation = Some(
-            pollster::block_on(moot.delegation_store().author_issue(
-                &founder_signing_key(identity, moot_id)?,
+            pollster::block_on(moot.delegation_store().author_listed(
+                identity.persona_public_key().to_bytes(),
+                &writer,
                 &snapshot.governance.rules,
-                place_delegation(
-                    identity,
-                    moot_id,
-                    joiner_root,
-                    now_ms,
-                    now_ms,
-                    expires_at_ms,
-                )?,
+                place_delegation::grant(&writer, moot_id, joiner_root, now_ms, expires_at_ms)?,
             ))
             .map_err(|error| format!("delegate the Commons domains: {error}"))?,
         );

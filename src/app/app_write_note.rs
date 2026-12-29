@@ -81,6 +81,8 @@ impl App {
         match action {
             Action::Reading(action) => self.read_action(action),
             Action::OpenThemeWorkshop => vec![Effect::OpenThemeWorkshop],
+            Action::ImportGeminiLogin => self.import_gemini_login(),
+            Action::KeepGeminiLogin { origin, public_key } => self.keep_gemini_login(origin, public_key),
             Action::OpenAlembicWorkshop => vec![Effect::OpenAlembicWorkshop],
             Action::OpenAddress(url) => self.open_address(url),
             Action::FollowContentLink {
@@ -365,6 +367,10 @@ impl App {
             },
             Action::Catalogue(SiteAction::WithdrawSite { collection }) => self
                 .run_place_command(crate::place::worker::PlaceCommand::WithdrawSite { collection }),
+            Action::Catalogue(SiteAction::ReviewListings { digest }) => self
+                .run_place_command(crate::place::worker::PlaceCommand::ReviewListings { digest }),
+            Action::Catalogue(SiteAction::KeepListing(choice)) => self
+                .run_place_command(crate::place::worker::PlaceCommand::KeepListing(choice)),
             Action::ResyncPlace => self.resync_place(),
             Action::SetPlaceCollection(selection) => self.set_place_collection(selection),
             Action::SearchCapturedPages => self.open_captured_pages(),

@@ -21,7 +21,7 @@ pub(super) struct Transfer<'a> {
 
 impl Transfer<'_> {
     pub fn local(&self) -> [u8; 32] {
-        self.identity.master_public_key().to_bytes()
+        self.identity.persona_public_key().to_bytes()
     }
 
     pub fn snapshot(&self, scope: KeptVersionScope) -> Result<gemot::moot::MootSnapshot, String> {
@@ -50,7 +50,7 @@ impl Transfer<'_> {
         destination: &Path,
     ) -> Result<(), String> {
         let authority = self.current(scope, [self.local(), person])?;
-        StoredVersion::seat(&self.open.directory, self.identity, scope, self.local())?;
+        StoredVersion::seat(&self.open.directory, self.identity, &self.open.writer, scope, self.local())?;
         if self.current(scope, [self.local(), person])? != authority {
             return Err("Moot authority changed while preparing the offer".into());
         }
@@ -60,7 +60,7 @@ impl Transfer<'_> {
                 person,
                 authority,
             },
-            self.identity,
+            self.open,
         )?;
         version_wire::write(destination, &artifact)
     }
@@ -70,7 +70,7 @@ impl Transfer<'_> {
         path: &Path,
         person: [u8; 32],
     ) -> Result<(KeptVersionScope, proofs::Digest), String> {
-        let (publisher, offer) = version_wire::read::<Offer>(path)?;
+        let (publisher, offer) = version_wire::read::<Offer>(path, self.open)?;
         if publisher != self.local() || offer.person != person {
             return Err("Use your own signed offer for this exact reader".into());
         }
@@ -86,20 +86,20 @@ impl Transfer<'_> {
     }
 
     pub fn prepare_reader(&self, offer: &Path, destination: &Path) -> Result<(), String> {
-        let (publisher, offer) = version_wire::read::<Offer>(offer)?;
+        let (publisher, offer) = version_wire::read::<Offer>(offer, self.open)?;
         if offer.person != self.local()
             || self.current(offer.scope, [publisher, offer.person])? != offer.authority
         {
             return Err("The offer does not match this reader's current authority".into());
         }
         let state =
-            StoredVersion::seat(&self.open.directory, self.identity, offer.scope, publisher)?;
+            StoredVersion::seat(&self.open.directory, self.identity, &self.open.writer, offer.scope, publisher)?;
         let prekey = ReaderPrekey {
             scope: offer.scope,
             publisher,
             prekey: state.prekey,
         };
-        version_wire::write(destination, &SignedArtifact::sign(prekey, self.identity)?)
+        version_wire::write(destination, &SignedArtifact::sign(prekey, self.open)?)
     }
 
     pub fn share(
@@ -110,11 +110,10 @@ impl Transfer<'_> {
         prekey: &Path,
         destination: &Path,
     ) -> Result<(), String> {
-        let (actor, request) = version_wire::read::<ReaderPrekey>(prekey)?;
+        let (actor, request) = version_wire::read::<ReaderPrekey>(prekey, self.open)?;
         if actor != person
             || request.publisher != self.local()
             || request.scope != scope
-            || request.prekey.personae_root().map_err(err)? != person
         {
             return Err(
                 "The reader prekey does not match the reviewed Place, person and version".into(),
@@ -123,7 +122,7 @@ impl Transfer<'_> {
         self.current(scope, [self.local(), person])?;
         open_group_copy(archive, scope.capture)?;
         let mut state =
-            StoredVersion::seat(&self.open.directory, self.identity, scope, self.local())?;
+            StoredVersion::seat(&self.open.directory, self.identity, &self.open.writer, scope, self.local())?;
         let current = self.current(
             scope,
             state
@@ -136,7 +135,7 @@ impl Transfer<'_> {
         if session.current_epoch().is_none() {
             state.frames.push(session.create(&[]).map_err(err)?);
         }
-        session.register_prekey(&request.prekey).map_err(err)?;
+        session.register_listed_prekey(&request.prekey, person).map_err(err)?;
         let recipient = request.prekey.recipient;
         if let std::collections::btree_map::Entry::Vacant(reader) = state.readers.entry(recipient) {
             let first_frame = state.frames.len();
@@ -151,7 +150,7 @@ impl Transfer<'_> {
         }
         state.session = session.to_bytes().map_err(err)?;
         state.authority = Some(current.clone());
-        let artifact = SignedArtifact::sign(state.delivery(recipient)?, self.identity)?;
+        let artifact = SignedArtifact::sign(state.delivery(recipient)?, self.open)?;
         if self.current(
             scope,
             state
@@ -172,10 +171,9 @@ impl Transfer<'_> {
         delivery: &Path,
         receipt: Option<&Path>,
     ) -> Result<(KeptVersionScope, Hash, Capture), String> {
-        let (publisher, delivery) = version_wire::read::<Delivery>(delivery)?;
+        let (publisher, delivery) = version_wire::read::<Delivery>(delivery, self.open)?;
         let scope = delivery.scope;
         if self.local() != delivery.person
-            || delivery.publisher.personae_root().map_err(err)? != publisher
         {
             return Err("The version delivery is addressed to someone else".into());
         }
@@ -188,7 +186,7 @@ impl Transfer<'_> {
             return Err("The delivery is addressed to another version seat".into());
         }
         let mut session = state.session()?;
-        session.register_prekey(&delivery.publisher).map_err(err)?;
+        session.register_listed_prekey(&delivery.publisher, publisher).map_err(err)?;
         for frame in &delivery.frames {
             let fingerprint = eidetic::Hash::of(&to_canonical(frame).map_err(err)?);
             match state.received.entry(frame.control.id) {
@@ -234,7 +232,7 @@ impl Transfer<'_> {
                 recipient: delivery.recipient,
                 copy_digest: digest,
             };
-            version_wire::write(path, &SignedArtifact::sign(proof, self.identity)?)?;
+            version_wire::write(path, &SignedArtifact::sign(proof, self.open)?)?;
         }
         Ok((scope, digest, capture))
     }
@@ -259,7 +257,7 @@ impl Transfer<'_> {
     }
 
     pub fn acknowledge(&self, path: &Path) -> Result<(), String> {
-        let (person, receipt) = version_wire::read::<Receipt>(path)?;
+        let (person, receipt) = version_wire::read::<Receipt>(path, self.open)?;
         let mut state = StoredVersion::load(&self.open.directory, self.identity, receipt.scope)?
             .ok_or("There is no retained copy for this receipt")?;
         if self.local() != state.publisher

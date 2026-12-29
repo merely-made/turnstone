@@ -1,7 +1,15 @@
 use super::*;
+
+fn sign(open: &OpenPlace, ad: CatalogueAdvertisement) -> Result<SignedCatalogueAdvertisement, String> {
+    let writer = open.moot.object_store().place_writer().ok_or("no listed catalogue writer")?;
+    let writers = pollster::block_on(open.moot.machine_directory().snapshot())
+        .map_err(|e| e.to_string())?;
+    SignedCatalogueAdvertisement::sign_listed(writer, &writers, ad)
+}
+
 pub(crate) fn advertise(
     open: &OpenPlace,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     draft: &CatalogueSiteDraft,
     now: u64,
 ) -> Result<(), String> {
@@ -19,7 +27,10 @@ pub(crate) fn advertise(
         .checked_add(lifetime()?)
         .ok_or("catalogue clock overflow")?;
     let moot = open.binding.moot.0;
-    let provider = identity.master_public_key().to_bytes();
+    let provider = identity.persona_public_key().to_bytes();
+    if provider != open.subject {
+        return Err("site provider changed".into());
+    }
     let mut directory = load(open, draft.visibility)?;
     let mut seed = b"turnstone/public-site-collection/v1/".to_vec();
     seed.extend(moot);
@@ -28,11 +39,12 @@ pub(crate) fn advertise(
     let id = match draft.visibility {
         CatalogueVisibility::Public => *blake3::hash(&seed).as_bytes(),
         CatalogueVisibility::Members => {
-            let mut salt = b"turnstone.place.protected-catalogue-id.v1/".to_vec();
-            salt.extend(moot);
-            salt.extend(blake3::hash(draft.address.as_bytes()).as_bytes());
-            let key = identity.derived_public_key(&salt).map_err(|e| e.to_string())?;
-            *blake3::hash(&key.to_bytes()).as_bytes()
+            let salt = listings::salt(moot, *blake3::hash(draft.address.as_bytes()).as_bytes());
+            let state = identity.site_key(&salt, castellan_client::custody::SharedKeyAct::Make)?;
+            if !state.rivals.is_empty() {
+                return Err("choose a members-only listing before publishing".into());
+            }
+            listings::id(state.public_key.ok_or("missing site key")?)
         },
     };
     let collection = CollectionRef {
@@ -176,8 +188,8 @@ pub(crate) fn advertise(
     .ok_or("missing collection")?
     .version;
 
-    let hint = SignedCatalogueAdvertisement::sign(
-        identity,
+    let hint = sign(
+        open,
         CatalogueAdvertisement {
             version: if draft.visibility == CatalogueVisibility::Public {
                 1
@@ -211,7 +223,10 @@ pub(crate) fn withdraw(
     collection: [u8; 32],
     now: u64,
 ) -> Result<(), String> {
-    let provider = identity.master_public_key().to_bytes();
+    let provider = identity.persona_public_key().to_bytes();
+    if provider != open.subject {
+        return Err("site provider changed".into());
+    }
     let mut candidates = Vec::new();
     for visibility in MODES {
         let directory = load(open, visibility)?;
@@ -227,16 +242,26 @@ pub(crate) fn withdraw(
         return Err("no unambiguous owned advertisement".into());
     }
     let (visibility, mut directory, old) = candidates.pop().unwrap();
-    let mut ad = old.advertisement;
-    ad.sequence = directory.next_sequence(provider, collection)?;
-    ad.description = None;
-    ad.issued_at_ms = now;
-    ad.expires_at_ms = now.checked_add(lifetime()?).ok_or("clock overflow")?;
-    let hint = SignedCatalogueAdvertisement::sign(identity, ad)?;
-    retain(open, &mut directory, &hint, now)?;
+    let hint = prepare_withdrawal(open, &mut directory, old, now)?;
     save(open, visibility, &directory)?;
     if let Some(lanes) = &open.lanes {
         lanes.publish_catalogue(wire_bytes(open, &hint)?)?;
     }
     Ok(())
+}
+
+pub(super) fn prepare_withdrawal(
+    open: &OpenPlace,
+    directory: &mut CatalogueDirectory,
+    old: SignedCatalogueAdvertisement,
+    now: u64,
+) -> Result<SignedCatalogueAdvertisement, String> {
+    let mut ad = old.advertisement;
+    ad.sequence = directory.next_sequence(open.subject, ad.collection.collection.collection_id.0)?;
+    ad.description = None;
+    ad.issued_at_ms = now;
+    ad.expires_at_ms = now.checked_add(lifetime()?).ok_or("clock overflow")?;
+    let hint = sign(open, ad)?;
+    retain(open, directory, &hint, now)?;
+    Ok(hint)
 }

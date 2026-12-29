@@ -6,13 +6,12 @@ use eidetic::{
     Hash,
     pack::{from_canonical, to_canonical},
 };
-use identity::{Ed25519PublicKey, Ed25519Signature, IdentityProvider};
-use insigne::attestation::DerivedKeyAttestation;
+use identity::{Ed25519PublicKey, Ed25519Signature};
+use super::OpenPlace;
 use proofs::Digest;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use stickleback::{
     GroupCiphertext, GroupControlFrame, GroupDirectFrame, GroupPrekeyBundle, GroupRecipientId,
-    stable_writer_subject,
 };
 
 use crate::place::version::KeptVersionScope;
@@ -20,6 +19,7 @@ use crate::place::version::KeptVersionScope;
 pub(super) trait VersionArtifact {
     const KIND: &'static str;
     fn scope(&self) -> KeptVersionScope;
+    fn seat(&self) -> Option<&GroupPrekeyBundle> { None }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,82 +77,85 @@ pub(super) struct Receipt {
 }
 
 macro_rules! version_artifacts {
-    ($($artifact:ident => $kind:literal),+ $(,)?) => { $(
+    ($($artifact:ident => $kind:literal $( : $seat:ident )?),+ $(,)?) => { $(
         impl VersionArtifact for $artifact {
             const KIND: &'static str = $kind;
             fn scope(&self) -> KeptVersionScope { self.scope }
+            $(fn seat(&self) -> Option<&GroupPrekeyBundle> { Some(&self.$seat) })?
         }
     )+ };
 }
 
 version_artifacts! {
     Offer => "offer",
-    ReaderPrekey => "reader-prekey",
-    Delivery => "delivery",
+    ReaderPrekey => "reader-prekey": prekey,
+    Delivery => "delivery": publisher,
     Receipt => "verified-replacement",
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct SignedArtifact<T> {
     body: T,
-    attestation: DerivedKeyAttestation,
+    persona: [u8; 32],
+    author: [u8; 32],
     signature: Vec<u8>,
 }
 
 impl<T: VersionArtifact + Serialize> SignedArtifact<T> {
-    pub fn sign(body: T, identity: &dyn IdentityProvider) -> Result<Self, String> {
-        let salt = signing_salt(body.scope());
-        let bytes = signed_bytes(&body)?;
-        let attestation = identity.attest_derived_key(&salt).map_err(err)?;
-        let (key, signature) = identity.sign_derived(&salt, &bytes).map_err(err)?;
-        if attestation.derived() != &key {
-            return Err("Version artifact signer changed".into());
-        }
-        Ok(Self {
+    pub fn sign(body: T, open: &OpenPlace) -> Result<Self, String> {
+        let mut value = Self {
             body,
-            attestation,
-            signature: signature.to_vec(),
-        })
+            persona: open.subject,
+            author: open.writer.public_key(),
+            signature: Vec::new(),
+        };
+        value.check_writer(open)?;
+        value.signature = open.writer.sign(&value.signed_bytes()?).map_err(err)?.to_vec();
+        Ok(value)
     }
 
-    pub fn verified(self) -> Result<([u8; 32], T), String> {
-        let signer = *self.attestation.derived();
-        let root = stable_writer_subject(
-            signer,
-            Some(&self.attestation),
-            &signing_salt(self.body.scope()),
-        )
-        .map_err(err)?;
-        let key = Ed25519PublicKey::from_bytes(&signer).map_err(err)?;
+    fn signed_bytes(&self) -> Result<Vec<u8>, String> {
+        to_canonical(&("turnstone.kept-version.artifact/v2", T::KIND, self.persona, self.author, &self.body))
+            .map_err(err)
+    }
+
+    fn check_writer(&self, open: &OpenPlace) -> Result<(), String> {
+        let scope = self.body.scope();
+        if scope.moot != open.binding.moot {
+            return Err("Version artifact belongs to another place".into());
+        }
+        if let Some(bundle) = self.body.seat() {
+            let seat = bundle.listed_seat().map_err(err)?.ok_or("Missing version writer")?;
+            if seat.persona != self.persona || seat.author != self.author || bundle.group.0 != scope.group_id() {
+                return Err("Version prekey and signed writer do not match".into());
+            }
+        }
+        pollster::block_on(open.moot.machine_directory().snapshot()).map_err(err)?
+            .author(self.persona, self.author).map_err(err)?;
+        Ok(())
+    }
+
+    fn verified(self, open: &OpenPlace) -> Result<([u8; 32], T), String> {
+        let key = Ed25519PublicKey::from_bytes(&self.author).map_err(err)?;
         let signature = self
             .signature
             .as_slice()
             .try_into()
             .map_err(|_| "Malformed version artifact signature")?;
         if !key.verify(
-            &signed_bytes(&self.body)?,
+            &self.signed_bytes()?,
             &Ed25519Signature::from_bytes(signature),
         ) {
             return Err("Version artifact signature did not verify".into());
         }
-        Ok((root, self.body))
+        self.check_writer(open)?;
+        Ok((self.persona, self.body))
     }
-}
-
-fn signing_salt(scope: KeptVersionScope) -> Vec<u8> {
-    [
-        b"turnstone.kept-version.artifact/v1\0".as_slice(),
-        &scope.group_id(),
-    ]
-    .concat()
-}
-
-fn signed_bytes<T: VersionArtifact + Serialize>(body: &T) -> Result<Vec<u8>, String> {
-    to_canonical(&("turnstone.kept-version.artifact/v1", T::KIND, body)).map_err(err)
 }
 
 pub(super) fn read<T: VersionArtifact + Serialize + DeserializeOwned>(
     path: &Path,
+    open: &OpenPlace,
 ) -> Result<([u8; 32], T), String> {
     let limit = artifact_limit();
     let mut bytes = Vec::new();
@@ -166,7 +169,7 @@ pub(super) fn read<T: VersionArtifact + Serialize + DeserializeOwned>(
     }
     from_canonical::<SignedArtifact<T>>(&bytes)
         .map_err(err)?
-        .verified()
+        .verified(open)
 }
 
 pub(super) fn write<T: VersionArtifact + Serialize>(

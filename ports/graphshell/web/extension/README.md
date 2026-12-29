@@ -338,7 +338,9 @@ the physics Worker from its `graphshell-physics-worker` member and the friend
 reader from `graphshell-friend-reader` (`cargo build --release`, with clang for
 its C code), then prepare an
 unpacked extension directory. The Companion runs its graph physics in that
-Worker, so drawing does not wait for it.
+Worker, so drawing does not wait for it. To use a separate release build
+without replacing a development bundle, pass `-PackageRoot` pointing to
+the generated package directory containing all three modules.
 
 ```text
 wasm-bindgen /path/to/graphshell_web.wasm --target web \

@@ -383,6 +383,9 @@ pub use gemini_identity_prompt::GeminiIdentityPrompt;
 #[path = "ui/gemini_trust_prompt.rs"]
 mod gemini_trust_prompt;
 pub use gemini_trust_prompt::GeminiTrustPrompt;
+#[path = "ui/gemini_login_prompt.rs"]
+mod gemini_login_prompt;
+pub use gemini_login_prompt::GeminiLoginPrompt;
 #[path = "ui/place_prompt.rs"]
 mod place_prompt;
 pub use place_prompt::PlacePrompt;

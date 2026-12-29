@@ -17,7 +17,7 @@ pub fn author_invitation(
         settings.retention.clone(),
     ))
     .map_err(|error| format!("open Gemot store: {error}"))?;
-    let mut group = PlaceGroup::open(directory, identity, binding.moot.0)?;
+    let mut group = PlaceGroup::open(directory, identity, &moot)?;
     author_invitation_with(
         &moot,
         &mut group,
