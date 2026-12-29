@@ -2055,6 +2055,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/settings_provider/document_history.rs`
 - `src/settings_provider/owner.rs`
 - `src/settings_provider/owner_tests.rs`
+- `src/settings_provider/preferences.rs`
 - `src/settings_provider/receiving_tests.rs`
 - `src/share_reader_pane.rs`
 - `src/share_reader_service.rs`

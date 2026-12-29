@@ -78,7 +78,7 @@ impl ChromeSettings {
         let theme = settings.theme.as_ref().map(crate::appearance::choice_of);
         let preferences = AppPreferences {
             system,
-            ..Default::default()
+            choices: crate::settings_provider::preferences::choices(settings),
         };
         let look = crate::appearance::look(preferences);
         let resolved = theme

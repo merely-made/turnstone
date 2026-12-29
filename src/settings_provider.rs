@@ -21,6 +21,8 @@ pub(crate) use device::NAME_FIRST;
 mod document_history;
 mod omnibar;
 mod page_cache;
+pub(crate) mod preferences;
+use preferences::appearance_differs;
 #[cfg(test)]
 #[path = "settings_provider/receiving_tests.rs"]
 mod receiving_tests;
@@ -42,14 +44,6 @@ const THEME_MODE_OPTIONS: [(&str, &str); 5] = [
 ];
 
 const READER_COLORS: [(&str, &str); 2] = [("theme", "Theme"), ("warm", "Warm")];
-
-fn appearance_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
-    a.theme != b.theme
-        || a.page_colors != b.page_colors
-        || a.reader_colors != b.reader_colors
-        || a.gpu_map != b.gpu_map
-        || a.adaptive_map_detail != b.adaptive_map_detail
-}
 
 fn filter_lists_differ(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
     a.filter_lists != b.filter_lists || a.filter_lists_update != b.filter_lists_update
@@ -400,6 +394,9 @@ impl SettingsProvider for ApplicationSettingsProvider {
                 "Simplify distant icons on crowded Maps by default",
                 self.settings.adaptive_map_detail,
             ),
+        ]);
+        specs.extend(preferences::rows(&self.settings));
+        specs.extend([
             SettingSpec {
                 id: "ui.zoom".into(),
                 label: "UI zoom".into(),
@@ -462,6 +459,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
             .or_else(|| Self::apply_page_cache(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_document(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_device(&mut candidate, setting_id, &value))
+            .or_else(|| preferences::apply(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))
         {
             result?;

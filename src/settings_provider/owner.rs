@@ -468,7 +468,10 @@ fn guard_for(state: &OwnerState, domain: &str) -> SettingsRevisionGuard {
 }
 
 fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
-    if setting_id.starts_with("theme.") || setting_id.starts_with("appearance.") {
+    if setting_id.starts_with("theme.")
+        || setting_id.starts_with("appearance.")
+        || setting_id.starts_with("preferences.")
+    {
         Some(APPEARANCE)
     } else if setting_id == "ui.zoom"
         || setting_id.starts_with("chrome.")

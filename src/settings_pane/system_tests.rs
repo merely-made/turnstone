@@ -94,3 +94,46 @@ fn what_the_system_says_outlasts_a_change_of_the_settings() {
     live.apply_provider(&provider);
     follows("after a theme");
 }
+
+#[test]
+fn overrides_survive_system_changes_and_clear_independently() {
+    let root = tempfile::tempdir().unwrap();
+    let provider = ApplicationSettingsProvider::load(root.path()).unwrap();
+    let live = LiveSettingsHandle::from_provider(provider);
+    let mut pane = SettingsPane::with_live_settings(root.path().into(), Some(live.clone()));
+    let system = Preferences {
+        motion: Motion::Reduced,
+        contrast: Contrast::More,
+        text_scale: 1.5,
+        ..Preferences::default()
+    };
+    live.follow_system(system);
+    let mut set = |id, word: &str| {
+        pane.runner.update(|s| apply_value(s, id, SettingValue::Text(word.into())));
+    };
+    set("preferences.motion", "full");
+    set("preferences.contrast", "normal");
+    set("preferences.text-scale", "2");
+    let (chrome, palette) = shown(&live);
+    let now = chrome.appearance.preferences.now();
+    assert_eq!(now.motion, Motion::Full);
+    assert_eq!(now.contrast, Contrast::Normal);
+    assert_eq!(now.text_scale, 2.0);
+    assert!(!palette.mode.high_contrast());
+    assert_eq!(chrome.appearance.zoom(), 2.0 * chrome.appearance.ui_zoom);
+    live.follow_system(Preferences { text_scale: 1.3, ..system });
+    assert_eq!(live.snapshot().preferences.now(), now);
+    let kept = ApplicationSettingsProvider::load(root.path()).unwrap();
+    let reopened = LiveSettingsHandle::from_provider(kept);
+    reopened.follow_system(system);
+    assert_eq!(reopened.snapshot().preferences.now(), now);
+    set("preferences.text-scale", "system");
+    assert_eq!(live.snapshot().preferences.now().text_scale, 1.3);
+    assert_eq!(live.snapshot().preferences.now().motion, Motion::Full);
+    set("preferences.motion", "system");
+    set("preferences.contrast", "system");
+    let kept = ApplicationSettingsProvider::load(root.path()).unwrap();
+    assert!(kept.settings().preference_overrides.is_empty());
+    assert_eq!(live.snapshot().preferences.now().motion, system.motion);
+    assert_eq!(live.snapshot().preferences.now().contrast, system.contrast);
+}
