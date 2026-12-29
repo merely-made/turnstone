@@ -117,7 +117,7 @@ impl App {
                         .is_some_and(|frame| {
                             crate::panes::workspace_bridge::path_for(frame.workspace.tiled(), workbench::TileId(graph_pane.0))
                                 .and_then(|path| crate::panes::workspace_bridge::tree_at(frame.workspace.tiled(), &path))
-                                .is_some_and(|tree| matches!(tree,workbench::TileTree::Stack(stack) if stack.tabs.len()==1))
+                                .is_some_and(|tree| matches!(tree,workbench::TileTree::Stack(stack) if stack.tabs.len()==1 || self.frisket.in_base(graph_pane)))
                         })
                 });
                 effects.extend(self.update(Action::SummonPane(PaneKindId::new(kind::WORKBENCH))));

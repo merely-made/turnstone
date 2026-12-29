@@ -9,6 +9,14 @@ use layout_dom_api::LayoutDomMut;
 use workbench::{FloatEvent, RelativeRect, TileEvent, TileId, TilePath, WorkspaceEvent};
 
 pub(super) enum OuterCapture {
+    Activity {
+        role: &'static str,
+        start: (f32, f32),
+        dragged: bool,
+        size: (u32, u32),
+        session: uuid::Uuid,
+        appearance: crate::shell_services::AppearanceConfig,
+    },
     Float {
         slot: usize,
         id: TileId,

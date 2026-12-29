@@ -176,6 +176,56 @@ impl OuterFrame {
         })
     }
 
+    pub(crate) fn activity_drop(
+        &mut self,
+        layout: &FrisketLayout,
+        x: f32,
+        y: f32,
+    ) -> Option<(DropTarget, Option<Rect>)> {
+        let target = self.drop_target(x, y)?;
+        if let DropTarget::Stack { .. } = target
+            && let Some(HeaderHit::Tab(tile) | HeaderHit::Close(tile)) = self.hit(x, y)
+        {
+            // A presentation may have omitted stacks. Resolve the selected
+            // tab back into the saved tree rather than writing a display path.
+            let (stack, index) = layout.tab_position(tile)?;
+            let tab = self.controls.node(&Control::Tab(tile))?;
+            let (left, top, width, height) = self
+                .layout
+                .borrow()
+                .visible_rect(&self.controls.dom.borrow(), tab)?;
+            let after = x >= left + width / 2.;
+            let cue = Rect::new(
+                if after { left + width / 2. } else { left },
+                top,
+                width / 2.,
+                height,
+            );
+            return Some((
+                DropTarget::Stack {
+                    stack,
+                    index: index + usize::from(after),
+                },
+                Some(cue),
+            ));
+        }
+        let DropTarget::Edge { tile, .. } = target else {
+            return Some((target, None));
+        };
+        let dom = self.controls.dom.borrow();
+        let (_, _, node) = body_slots(&dom, self.controls.root())
+            .into_iter()
+            .find(|(id, _, _)| *id == tile)?;
+        let rect = self.layout.borrow().visible_rect(&dom, node)?;
+        layout
+            .activity_zones(tile, rect)?
+            .into_iter()
+            .find_map(|((l, t, w, h), target)| {
+                let rect = Rect::new(l, t, w, h);
+                rect.contains(x, y).then_some((target, Some(rect)))
+            })
+    }
+
     pub fn drop_target(&mut self, x: f32, y: f32) -> Option<DropTarget> {
         if x < 0.0 || y < 0.0 || x >= self.size.0 as f32 || y >= self.size.1 as f32 {
             return Some(DropTarget::Outside);
@@ -261,4 +311,122 @@ impl OuterFrame {
         }
         None
     }
+}
+
+#[test]
+fn rail_drop_uses_measured_body_and_never_the_compact_switcher() {
+    use crate::panes::{ActivityPlacement, GraphId, WorkspaceRecord, kind};
+    let app = crate::app::App::test_stub();
+    let mut record = WorkspaceRecord::new(kind::GRAPH, GraphId::nil());
+    let peer = record
+        .activity(kind::INSPECTOR, GraphId::nil(), ActivityPlacement::Beside)
+        .unwrap();
+    let saved = record.clone();
+    let mut frame = OuterFrame::default();
+    frame.set_main_view_switch(true);
+    for width in [1400, 320, 1400] {
+        frame.set_workspace_area(Rect::new(56., 50., width as f32 - 56., 750.));
+        let panes = frame
+            .prepare(
+                &record.layout,
+                Some(peer),
+                None,
+                (width, 800),
+                &app.shell_chrome_config().appearance,
+                1,
+            )
+            .unwrap();
+        let rect = panes.iter().find(|(id, _)| *id == peer).unwrap().1;
+        let at = |frame: &mut OuterFrame, dx: f32, dy: f32| {
+            frame.activity_drop(&record.layout, rect.x + rect.w * dx, rect.y + rect.h * dy)
+        };
+        if width == 320 {
+            assert_eq!(panes.len(), 1);
+            assert_eq!(at(&mut frame, 0.5, 0.5), None);
+            continue;
+        }
+        assert_eq!(panes.len(), 2);
+        let node = frame.controls.node(&Control::Tab(TileId(peer.0))).unwrap();
+        let (x, y, w, h) = frame
+            .layout
+            .borrow()
+            .visible_rect(&frame.controls.dom.borrow(), node)
+            .unwrap();
+        let (stack, index) = record.layout.tab_position(TileId(peer.0)).unwrap();
+        let (target, cue) = frame
+            .activity_drop(&record.layout, x + 0.2 * w, y + 0.5 * h)
+            .unwrap();
+        assert_eq!(target, DropTarget::Stack { stack, index });
+        assert!(cue.is_some());
+        for (x, y, edge) in [
+            (0.1, 0.5, Edge::Left),
+            (0.9, 0.5, Edge::Right),
+            (0.5, 0.1, Edge::Top),
+            (0.5, 0.9, Edge::Bottom),
+        ] {
+            let (target, cue) = at(&mut frame, x, y).expect("measured drop");
+            assert_eq!(
+                target,
+                DropTarget::Edge {
+                    tile: TileId(peer.0),
+                    edge
+                }
+            );
+            assert!(
+                cue.unwrap()
+                    .contains(rect.x + x * rect.w, rect.y + y * rect.h)
+            );
+        }
+        assert!(matches!(
+            at(&mut frame, 0.5, 0.5),
+            Some((DropTarget::Stack { .. }, Some(_)))
+        ));
+        assert_eq!(record, saved);
+        assert_eq!(
+            frame.activity_drop(&record.layout, -10., 100.),
+            Some((DropTarget::Outside, None))
+        );
+    }
+}
+
+#[test]
+fn hiding_the_rail_restores_the_base_tabs_and_duplicates_always_keep_them() {
+    use crate::panes::{ActivityPlacement, GraphId, WorkspaceRecord, kind};
+    let app = crate::app::App::test_stub();
+    let graph = GraphId::nil();
+    let mut record = WorkspaceRecord::new(kind::GRAPH, graph);
+    record
+        .activity(kind::INSPECTOR, graph, ActivityPlacement::Base)
+        .unwrap();
+    let mut frame = OuterFrame::default();
+    frame.set_main_view_switch(true);
+    let mut check = |record: &WorkspaceRecord, rail, header| {
+        frame.set_activity_rail(rail);
+        frame
+            .prepare(
+                &record.layout,
+                Some(record.current),
+                None,
+                (1100, 800),
+                &app.shell_chrome_config().appearance,
+                1,
+            )
+            .unwrap();
+        assert_eq!(frame.header_height() > 0., header, "rail: {rail}");
+    };
+    check(&record, true, false);
+    check(&record, false, true);
+    check(&record, true, false);
+    let (stack, index) = record
+        .layout
+        .tab_position(TileId(record.current.0))
+        .unwrap();
+    record
+        .activity(
+            kind::INSPECTOR,
+            graph,
+            ActivityPlacement::Drop(DropTarget::Stack { stack, index }),
+        )
+        .unwrap();
+    check(&record, true, true);
 }

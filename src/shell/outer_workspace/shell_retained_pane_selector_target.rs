@@ -144,9 +144,11 @@ impl Shell {
             .or_insert_with(|| crate::outer_frame::OuterFrame::new(self.renderers.dom.clone()));
         frame.set_minimums(self.app.project.pane_minimums());
         frame.set_main_view_switch(slot == 0);
-        frame.set_layout_scale(self.app.shell_chrome_config().layout_scale(slot));
+        let chrome = self.app.shell_chrome_config();
+        frame.set_activity_rail(slot == 0 && chrome.projects_shellbar() && chrome.layout.activity_rail);
+        frame.set_layout_scale(chrome.layout_scale(slot));
         frame.set_workspace_area(crate::chrome_view::workspace_area_for_window(
-            self.app.shell_chrome_config(),
+            chrome,
             slot,
             size.0,
             size.1,

@@ -1043,6 +1043,8 @@ fn view(page: &TreePage) -> Child {
                         },
                     ),
                     panes_dismiss,
+                    #[cfg(feature = "product")]
+                    stage::activity_menu(page),
                     commands::view(page),
                 ),
             )
@@ -1070,6 +1072,15 @@ fn view(page: &TreePage) -> Child {
                 format!("position:relative;width:{width}px;height:{height}px;"),
             ),
             |page: &mut TreePage, event| {
+                #[cfg(feature = "product")]
+                if stage::activity_key(page, &event.key)
+                    || (matches!(event.key, Key::Named(NamedKey::Escape))
+                        && stage::cancel_activity(page))
+                {
+                    event.prevent_default();
+                    event.stop_propagation();
+                    return;
+                }
                 #[cfg(feature = "product")]
                 if (page.instrument.panes_open
                     || page.instrument.navigation.open

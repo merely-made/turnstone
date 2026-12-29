@@ -15,6 +15,8 @@ mod record;
 mod registry;
 mod stage;
 pub use record::WorkspaceRecord;
+mod activity;
+pub use activity::ActivityPlacement;
 mod rail;
 pub mod roster;
 pub use rail::*;

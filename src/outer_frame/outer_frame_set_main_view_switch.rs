@@ -15,6 +15,13 @@ impl OuterFrame {
         }
     }
 
+    pub(crate) fn set_activity_rail(&mut self, visible: bool) {
+        if self.activity_rail != visible {
+            self.activity_rail = visible;
+            self.controls.invalidate();
+        }
+    }
+
     pub(crate) fn note_changes(&self) {
         self.layout
             .borrow_mut()
@@ -136,6 +143,7 @@ impl OuterFrame {
             appearance.zoom(),
             &self.minimums,
         );
+        let projection = projection.with_rail(&frame, self.activity_rail);
         let active = projection.active_tiles();
         let workspace = projection.workspace;
         self.compact = projection.compact;
@@ -149,61 +157,10 @@ impl OuterFrame {
             &workspace,
             &frame,
             drawer,
+            self.main_view_switch
+                && !self.compact
+                && (self.activity_rail || !frame.base_uses_rail()),
         );
-        {
-            use layout_dom_api::LayoutDomMut;
-            let mut dom = self.controls.dom.borrow_mut();
-            for node in nodes_at(&dom, self.controls.root()) {
-                if !attr(&dom, node, "class")
-                    .is_some_and(|s| s.split_whitespace().any(|c| c == "frisket-tabbar"))
-                {
-                    continue;
-                }
-                let hidden = attr(&dom, node, "data-stack")
-                    .and_then(|path| {
-                        let path = cambium::decode_pane_path(&path);
-                        let TileTree::Stack(stack) = tree_at(workspace.tiled(), &path.0)? else {
-                            return None;
-                        };
-                        let main = |tile: &workbench::Tile| {
-                            frame.panes.get(&tile.id.0).is_some_and(|(content, _)| {
-                                matches!(
-                                    content,
-                                    crate::panes::PaneContent::Orrery
-                                        | crate::panes::PaneContent::Workbench
-                                        | crate::panes::PaneContent::Overmap(_)
-                                )
-                            })
-                        };
-                        let pair = stack.tabs.iter().any(|t| {
-                            frame.panes.get(&t.id.0).is_some_and(|(c, _)| {
-                                matches!(c, crate::panes::PaneContent::Orrery)
-                            })
-                        }) && stack.tabs.iter().any(|t| {
-                            frame.panes.get(&t.id.0).is_some_and(|(c, _)| {
-                                matches!(
-                                    c,
-                                    crate::panes::PaneContent::Workbench
-                                        | crate::panes::PaneContent::Overmap(_)
-                                )
-                            })
-                        });
-                        Some(
-                            (pair || stack.tabs.len() == 1)
-                                && stack.tabs.get(stack.active).is_some_and(main),
-                        )
-                    })
-                    .unwrap_or(false);
-                let value = if hidden && self.main_view_switch && !self.compact {
-                    "true"
-                } else {
-                    "false"
-                };
-                if attr(&dom, node, "data-main-view-header").as_deref() != Some(value) {
-                    dom.set_attribute(node, cambium::attr_qual("data-main-view-header"), value);
-                }
-            }
-        }
         self.workspace = workspace;
         self.current = current;
         self.size = size;

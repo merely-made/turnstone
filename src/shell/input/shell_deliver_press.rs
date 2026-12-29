@@ -30,6 +30,21 @@ impl Shell {
             omnibar = self.app.omnibar.open,
             "physical pane press admission"
         );
+        if let Some(crate::chrome_view::ChromeIntent::Activity(
+            role,
+            crate::panes::ActivityPlacement::Base,
+        )) = chrome_intent
+        {
+            match button {
+                MouseButton::Left => self.start_activity_drag(role, (x, y)),
+                MouseButton::Right => {
+                    self.chrome.activity_menu(role, Some(y));
+                    self.request_redraw();
+                },
+                _ => {},
+            }
+            return;
+        }
         if dispatch_primary_chrome_press(self, chrome_intent) {
             return;
         }

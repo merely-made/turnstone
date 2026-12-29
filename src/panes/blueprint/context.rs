@@ -170,7 +170,20 @@ impl ContextIndex {
     }
 
     pub fn last_focused(&self, space: &SpaceId) -> Option<PaneId> {
-        self.focus_history.get(space)?.last().copied()
+        self.last_matching(space, |_| true)
+    }
+
+    pub(crate) fn last_matching(
+        &self,
+        space: &SpaceId,
+        accepts: impl Fn(PaneId) -> bool,
+    ) -> Option<PaneId> {
+        self.focus_history
+            .get(space)?
+            .iter()
+            .rev()
+            .copied()
+            .find(|id| self.space_of.get(id) == Some(space) && accepts(*id))
     }
 
     pub fn focus(&mut self, pane: PaneId) {

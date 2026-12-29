@@ -205,19 +205,12 @@ impl App {
         if matches!(kind.as_str(), kind::GRAPH | kind::WORKBENCH) {
             return vec![Effect::Redraw];
         }
-        let existing = self.frisket.pane_for_kind(kind.as_str());
-        let map = self.map_navigation_active();
+        let existing = self.frisket.tool_instance(kind.as_str());
         let main = self
             .frisket
-            .iter_leaves()
-            .find_map(|(pane, content, _)| {
-                (if map {
-                    matches!(content, PaneContent::Orrery)
-                } else {
-                    matches!(content, PaneContent::Workbench)
-                })
-                .then_some(pane)
-            })
+            .outer_workspace()
+            .ok()
+            .and_then(|f| f.base_pane())
             .unwrap_or_else(|| self.default_graph_pane());
         let visible = existing.is_some_and(|pane| self.frisket.showing(pane));
         let focused = self.active_pane.filter(|id| {
@@ -296,7 +289,10 @@ impl App {
                 self.space(space)?
                     .iter_leaves()
                     .find_map(|(id, existing, _)| {
-                        (existing.kind_id().as_str() == kind.as_str()).then_some(id)
+                        (existing.kind_id().as_str() == kind.as_str()
+                            && (matches!(kind.as_str(), kind::GRAPH | kind::WORKBENCH)
+                                || !self.frisket.is_base_activity(id)))
+                        .then_some(id)
                     })
             })
             .flatten();

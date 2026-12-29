@@ -21,7 +21,12 @@ impl ChromeSurfaces {
         };
         let menu_open = matches!(
             self.runner.state().menu,
-            Some(ChromeMenu::Panes | ChromeMenu::Connections | ChromeMenu::ConnectionReport)
+            Some(
+                ChromeMenu::Panes
+                    | ChromeMenu::Connections
+                    | ChromeMenu::ConnectionReport
+                    | ChromeMenu::Activity(..)
+            )
         );
         let focus = self
             .runner
@@ -59,6 +64,9 @@ impl ChromeSurfaces {
                 node.set_children(Vec::new());
                 if !node.is_disabled() {
                     node.add_action(accesskit::Action::Focus);
+                    if self.activity_control(source).is_some() {
+                        node.add_action(accesskit::Action::ShowContextMenu);
+                    }
                     if let Some(expanded) = node.is_expanded() {
                         node.add_action(if expanded {
                             accesskit::Action::Collapse
@@ -119,6 +127,12 @@ impl ChromeSurfaces {
         }
         let projection = *self.projections.first()?;
         match action {
+            accesskit::Action::ShowContextMenu => {
+                let role = self.activity_control(node)?;
+                self.focus_for_reader(node);
+                self.activity_menu(role, None);
+                Some(vec![ChromeIntent::MenuChanged])
+            },
             accesskit::Action::Focus => {
                 self.focus_for_reader(node);
                 Some(Vec::new())

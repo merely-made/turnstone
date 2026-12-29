@@ -1,5 +1,5 @@
 use crate::chrome_layout::Drawer;
-use crate::panes::{is_utility_drawer_kind, workspace_bridge::OuterWorkspace};
+use crate::panes::workspace_bridge::OuterWorkspace;
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::LayoutDomMut;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
@@ -29,13 +29,37 @@ pub(super) fn is_drawer(tree: &TileTree, frame: &OuterWorkspace) -> bool {
     let TileTree::Stack(stack) = tree else {
         return false;
     };
-    !stack.tabs.is_empty()
-        && stack.tabs.iter().all(|tile| {
-            frame
-                .panes
-                .get(&tile.id.0)
-                .is_some_and(|(pane, _)| is_utility_drawer_kind(pane.kind_id().as_str()))
-        })
+    !stack.tabs.is_empty() && stack.tabs.iter().all(|tile| frame.drawer_kind(tile.id))
+}
+
+// A single rail control cannot address two showings of the same activity.
+// Preserve the ordinary header for manual tabs, duplicates, secondary stacks
+// and compact projections. Keep the established Map/Read pairing otherwise.
+pub(super) fn switched_from_chrome(frame: &OuterWorkspace, stack: &workbench::TabStack) -> bool {
+    use crate::panes::PaneContent::{Orrery, Overmap, Workbench};
+    let content = |t: &workbench::Tile| frame.panes.get(&t.id.0).map(|p| &p.0);
+    if stack.tabs.iter().any(|t| frame.rail_tab(t.id)) {
+        let mut kinds = std::collections::HashSet::new();
+        return stack.tabs.iter().all(|t| {
+            frame.base_tab(t.id)
+                && content(t).is_some_and(|pane| {
+                    (frame.rail_tab(t.id) || matches!(pane, Orrery | Workbench))
+                        && kinds.insert(pane.kind_id().as_str().to_owned())
+                })
+        });
+    }
+    let main = stack.tabs.get(stack.active).and_then(content);
+    matches!(main, Some(Orrery | Workbench | Overmap(_)))
+        && (stack.tabs.len() == 1
+            || (stack.tabs.len() == 2
+                && stack
+                    .tabs
+                    .iter()
+                    .any(|t| matches!(content(t), Some(Orrery)))
+                && stack
+                    .tabs
+                    .iter()
+                    .any(|t| matches!(content(t), Some(Workbench | Overmap(_))))))
 }
 
 pub fn project(
@@ -44,6 +68,7 @@ pub fn project(
     workspace: &Workspace,
     frame: &OuterWorkspace,
     drawer: Drawer,
+    main_view_switch: bool,
 ) {
     let mut nodes = Vec::new();
     let mut pending = vec![root];
@@ -63,6 +88,13 @@ pub fn project(
             continue;
         };
         let path = cambium::decode_pane_path(&encoded);
+        let hidden = main_view_switch
+            && matches!(tree_at(workspace.tiled(), &path.0),
+                Some(TileTree::Stack(stack)) if switched_from_chrome(frame, stack));
+        let value = if hidden { "true" } else { "false" };
+        if attr(dom, node, "data-main-view-header").as_deref() != Some(value) {
+            dom.set_attribute(node, cambium::attr_qual("data-main-view-header"), value);
+        }
         let Some((&index, parent)) = path.0.split_last() else {
             continue;
         };

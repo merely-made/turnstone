@@ -32,7 +32,9 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::PageMedia(member, command) => Action::PageMedia { member, command },
         crate::chrome_view::ChromeIntent::KeepNode(member) => Action::KeepNode { member },
         crate::chrome_view::ChromeIntent::Address => Action::OmnibarOpen { command: false },
-        crate::chrome_view::ChromeIntent::FocusMap => Action::FocusMap,
+        crate::chrome_view::ChromeIntent::Activity(id, placement) => {
+            Action::Activity(id, placement)
+        },
         crate::chrome_view::ChromeIntent::WorkspaceMap(map) => Action::SetWorkspaceMap(map),
         crate::chrome_view::ChromeIntent::Tool(kind) => {
             Action::ToggleToolPane(crate::panes::PaneKindId::new(kind))

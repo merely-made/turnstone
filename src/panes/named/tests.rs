@@ -246,3 +246,54 @@ fn named_live_layout_recalls_the_saved_document_without_sharing_the_peer_history
     assert_eq!(app.live_document(source), member);
     assert_eq!(app.browser_command_target().unwrap().0, saved);
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn opening_a_named_layout_restores_the_hidden_publisher_not_the_intervening_map() {
+    use crate::{action::Action, panes::ActivityPlacement::Base};
+    let root = tempfile::tempdir().unwrap();
+    let mut app = crate::app::App::test_stub_at(root.path().to_owned());
+    app.update(Action::OpenAddress("https://named.test/read".into()));
+    app.update(Action::OpenInWorkbench);
+    let read = app.focused_read_target().unwrap();
+    app.update(Action::Activity(kind::INSPECTOR, Base));
+    let inspect = app.active_pane.unwrap();
+    save_notes(&mut app);
+    app.update(Action::Activity(kind::GRAPH, Base));
+    let map = app.active_pane.unwrap();
+    assert_eq!(app.primary_publisher(), Some(map));
+    app.update(Action::NamedArrangement(Command::Open("Notes".into())));
+    assert_eq!(app.primary_publisher(), Some(read.pane));
+    assert_eq!(app.active_pane, Some(inspect));
+    assert!(app.frisket.showing(inspect));
+    assert_eq!(
+        app.follower_context(inspect).unwrap().member,
+        Some(read.member)
+    );
+}
+
+#[test]
+fn named_placement_keeps_the_base_separate_from_a_focused_peer() {
+    use crate::panes::ActivityPlacement::{Base, Beside};
+    let mut f = Fixture::new();
+    let base = f.frame.activity(kind::INSPECTOR, f.graph, Base).unwrap();
+    let peer = f.frame.activity(kind::INSPECTOR, f.graph, Beside).unwrap();
+    f.run(Command::Create("Compare".into())).unwrap();
+    f.apply();
+    f.frame = WorkspaceRecord::new(kind::GRAPH, f.graph);
+    f.editor = Editor::default();
+    let Outcome::Open(layout) = f.run(Command::Open("Compare".into())).unwrap() else {
+        panic!()
+    };
+    let mut frame = layout.frame;
+    assert_eq!(frame.current, peer);
+    assert_eq!(frame.layout.drawer_tile(None), None);
+    frame.activity(kind::WORKBENCH, f.graph, Base).unwrap();
+    assert!(frame.layout.showing(peer));
+    assert!(!frame.layout.showing(base));
+    assert_eq!(
+        frame.activity(kind::INSPECTOR, f.graph, Base).unwrap(),
+        base
+    );
+    assert!(frame.layout.showing(peer));
+}

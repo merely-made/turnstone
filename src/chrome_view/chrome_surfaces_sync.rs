@@ -87,6 +87,7 @@ impl ChromeSurfaces {
                 }
                 let shown = app.frisket.iter_leaves().any(|(pane, content, _)| {
                     content.kind_id().as_str() == &*definition.id
+                        && !app.frisket.is_base_activity(pane)
                         && visible.contains(&workbench::TileId(pane.0))
                 });
                 Some((
@@ -96,21 +97,7 @@ impl ChromeSurfaces {
                 ))
             })
             .collect::<Vec<_>>();
-        let map_active = app
-            .active_pane
-            .and_then(|pane| match app.pane_content(pane) {
-                Some(crate::panes::PaneContent::Orrery) => Some(true),
-                Some(crate::panes::PaneContent::Workbench) => Some(false),
-                _ => None,
-            })
-            .unwrap_or_else(|| {
-                visible.iter().any(|id| {
-                    matches!(
-                        app.pane_content(crate::panes::PaneId(id.0)),
-                        Some(crate::panes::PaneContent::Orrery)
-                    )
-                })
-            });
+        let base_activity = app.frisket.base_activity();
         let navigation_graph = app.relationship_graph(focused);
         let relationship_source =
             focused.and_then(|member| app.focused_relationship_source(navigation_graph, member));
@@ -267,7 +254,7 @@ impl ChromeSurfaces {
         });
         let asked = self.runner.state().connection.panel.is_some();
         self.runner.update(|state| {
-            if open
+            if (open && !(state.open && matches!(state.menu, Some(ChromeMenu::Activity(..)))))
                 || decision.is_some()
                 || state.layout != chrome.layout
                 || state.focused_node != focused
@@ -325,7 +312,7 @@ impl ChromeSurfaces {
             state.documents = documents.clone();
             state.page_count = page_count;
             state.reading_stacks = reading_stacks.clone();
-            state.map_active = map_active;
+            state.base_activity = base_activity.clone();
             state.territory = app
                 .graph_runtimes
                 .canvas(navigation_graph)

@@ -34,7 +34,7 @@ pub(super) fn context(page: &TreePage) -> Option<Context> {
             .focused_reading
             .filter(|id| workspace.members().contains(id))
             .map(|view| workspace.document_for_view(view)),
-        read_active: pane.stage.record.reading_active(),
+        read_active: pane.stage.record.reading_source(),
         rule: workspace.preferences.inspector_source,
     })
 }

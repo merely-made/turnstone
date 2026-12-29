@@ -66,6 +66,27 @@ impl WorkspaceRecord {
         Ok(record)
     }
 
+    // Native captures are snapshots, not a continuous WorkspaceRecord as
+    // on web. A follower can have the keys while its publisher is covered.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn with_publisher(mut self, publisher: Option<PaneId>) -> Self {
+        if self.primary.is_none()
+            && let Some(id) = publisher
+            && self.layout.iter_leaves().any(|(key, content, _)| {
+                key == id && matches!(content, PaneContent::Orrery | PaneContent::Workbench)
+            })
+        {
+            self.primary = Some(id);
+        }
+        self
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn publisher(&self) -> Option<PaneId> {
+        self.primary
+            .or_else(|| self.layout.pane_for_kind(kind::GRAPH))
+    }
+
     pub(super) fn retain_cursor(&mut self, current: &Self) {
         self.next = self.next.max(current.next);
     }
@@ -113,10 +134,25 @@ impl WorkspaceRecord {
         Ok(saved)
     }
 
+    /// # Errors
+    /// Propagates placement errors without transferring focus.
+    pub fn activity(
+        &mut self,
+        role: &str,
+        graph: GraphId,
+        placement: super::ActivityPlacement,
+    ) -> Result<PaneId, String> {
+        let pane = self
+            .layout
+            .place_activity(role, graph, &mut self.next, placement)?;
+        self.focus(pane);
+        Ok(pane)
+    }
+
     pub fn active(&self, role: &str) -> bool {
         self.layout
-            .pane_for_kind(role)
-            .is_some_and(|pane| self.layout.showing(pane))
+            .iter_leaves()
+            .any(|(id, content, _)| content.kind_id().as_str() == role && self.layout.showing(id))
     }
 
     pub fn focused(&self, role: &str) -> bool {
@@ -125,12 +161,21 @@ impl WorkspaceRecord {
             .any(|(id, content, _)| id == self.current && content.kind_id().as_str() == role)
     }
 
+    // The publisher survives a switch to a follower such as Inspect. The
+    // reader need not be painted for its document to remain the source.
+    pub fn reading_source(&self) -> bool {
+        self.layout
+            .iter_leaves()
+            .any(|(id, pane, _)| Some(id) == self.primary && matches!(pane, PaneContent::Workbench))
+    }
+
     pub fn reading_active(&self) -> bool {
         self.active(kind::WORKBENCH)
-            && !self
-                .layout
-                .pane_for_kind(kind::GRAPH)
-                .is_some_and(|id| Some(id) == self.primary && self.layout.showing(id))
+            && !self.layout.iter_leaves().any(|(id, pane, _)| {
+                Some(id) == self.primary
+                    && matches!(pane, PaneContent::Orrery)
+                    && self.layout.showing(id)
+            })
     }
 
     fn focus(&mut self, id: PaneId) {
@@ -146,6 +191,10 @@ impl WorkspaceRecord {
             self.focus(id);
             return Ok(());
         }
+        self.open_role(role, graph)
+    }
+
+    fn open_role(&mut self, role: &str, graph: GraphId) -> Result<(), String> {
         let content = legacy_pane_content(&PaneKindId::new(role)).ok_or("Unknown pane kind")?;
         let id = PaneId(self.next);
         let next = self
@@ -173,7 +222,11 @@ impl WorkspaceRecord {
                 },
             )
         } else {
-            let main = self.main_pane();
+            let main = self
+                .layout
+                .outer_workspace()?
+                .base_pane()
+                .unwrap_or_else(|| self.main_pane());
             let target = if role == kind::COMMS {
                 self.current
             } else {
@@ -203,11 +256,15 @@ impl WorkspaceRecord {
     }
 
     pub fn toggle_tool(&mut self, role: &str, graph: GraphId) -> Result<(), String> {
-        let Some(id) = self.layout.pane_for_kind(role) else {
-            return self.show(role, graph);
+        let Some(id) = self.layout.tool_instance(role) else {
+            return self.open_role(role, graph);
         };
         let visible = self.layout.showing(id);
-        let main = self.main_pane();
+        let main = self
+            .layout
+            .outer_workspace()?
+            .base_pane()
+            .unwrap_or_else(|| self.main_pane());
         if main == id {
             return self.show(kind::GRAPH, graph);
         }

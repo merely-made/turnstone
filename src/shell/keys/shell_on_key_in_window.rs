@@ -48,6 +48,21 @@ impl Shell {
     ) {
         let key = stroke.key;
         let in_area = slot == 0 && self.chrome.area().is_some();
+        if slot == 0
+            && matches!(key, WinitKey::Named(WinitNamedKey::Escape))
+            && self.cancel_activity_drag()
+        {
+            self.request_redraw();
+            return;
+        }
+        if in_area
+            && (matches!(key, WinitKey::Named(WinitNamedKey::ContextMenu))
+                || self.shift && matches!(key, WinitKey::Named(WinitNamedKey::F10)))
+            && self.chrome.held_activity_menu()
+        {
+            self.request_redraw();
+            return;
+        }
         let peek_keys = slot == 0
             && !in_area
             && !self.app.omnibar.open

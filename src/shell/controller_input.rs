@@ -427,7 +427,9 @@ impl Shell {
             self.select_input_window(window);
         } else {
             self.retire_frame_focus(window);
-            super::outer_workspace::retire_outer_capture(&mut self.outer_capture, window);
+            if super::outer_workspace::retire_outer_capture(&mut self.outer_capture, window) {
+                self.chrome.activity_cue(None);
+            }
             if self.focus_in_window(window, self.app.focus) {
                 self.window_focus.insert(window, self.app.focus);
             }

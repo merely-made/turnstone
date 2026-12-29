@@ -202,7 +202,7 @@ fn map_path(mut tree: &TileTree, detached: TileId, action: &mut TileEvent) -> Op
     }
 }
 
-fn request(page: &mut TreePage, tile: TileId) {
+pub(super) fn request(page: &mut TreePage, tile: TileId) {
     let Some(product) = &page.product else { return };
     let Some(project) = &product.project else {
         return;
@@ -259,7 +259,7 @@ fn request(page: &mut TreePage, tile: TileId) {
     page.shared.dirty.set(true);
 }
 
-fn floating(pane: &mut forme::Pane, tile: TileId) {
+pub(super) fn floating(pane: &mut forme::Pane, tile: TileId) {
     let event = WorkspaceEvent::Float(FloatEvent::Float {
         tile,
         rect: RelativeRect {

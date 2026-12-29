@@ -274,6 +274,7 @@ impl Shell {
             &self.app.frisket,
             self.app.active_pane,
             Some(self.app.next_pane_id),
+            self.app.primary_publisher(),
         ) {
             tracing::warn!(%error, "failed to persist the pane layout");
         }

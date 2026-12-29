@@ -465,6 +465,7 @@ impl App {
             Action::SummonPane(kind) => self.summon_pane(kind),
             Action::ShowDownloads => self.show_overview_section("downloads"),
             Action::FocusMap => self.focus_workspace_map(),
+            Action::Activity(role, placement) => self.activity(role, placement),
             Action::SetWorkspaceMap(map) => self.set_workspace_map(map),
             Action::ReadGraphMember(member) => self.read_graph_member(member),
             Action::NavigateRelationship(target) => self.navigate_relationship(target),

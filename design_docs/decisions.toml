@@ -1020,6 +1020,15 @@ draws_on = ["graphshell-synthesis D108"]
 amends = ["graphshell-synthesis D48"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D124"]
+title = "The rail switches the base pane (Mark, 2026-12-29)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the rail switches a persistent base stack and explicit placement opens additional views"
+draws_on = ["graphshell-synthesis D96"]
+amends = ["graphshell-synthesis D3", "graphshell-synthesis D47"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

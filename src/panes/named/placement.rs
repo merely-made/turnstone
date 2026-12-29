@@ -68,6 +68,8 @@ impl Workspace<'_> {
         if !outer.view_states.is_empty() || !outer.descriptors.is_empty() {
             return Err("Named arrangements cannot supply private pane state".into());
         }
+        // Borrow the Platen fields separately from the saved activity role.
+        let outer = std::ops::DerefMut::deref_mut(outer);
         for (&id, pane) in &outer.panes {
             let kind = pane.0.kind_id();
             if !self.app.available(kind.as_str()) {

@@ -12,7 +12,7 @@ impl platen::panes::PaneKind for TurnstonePanes {
     const CONTENT: &'static str = "turnstone.pane";
 }
 
-pub type OuterWorkspace = platen::panes::PaneWorkspace<(PaneContent, GraphId), TurnstonePanes>;
+pub use super::activity::OuterWorkspace;
 
 pub(crate) fn validate_descriptors(frame: &OuterWorkspace) -> Result<(), String> {
     for (&id, value) in &frame.descriptors {
@@ -159,12 +159,12 @@ impl FrisketLayout {
         }
         let mut panes = BTreeMap::new();
         let tree = convert(&self.root, &mut panes)?;
-        let frame = OuterWorkspace::from_parts(
+        let frame = OuterWorkspace::from(platen::panes::PaneWorkspace::from_parts(
             Workspace::new(tree),
             panes,
             BTreeMap::new(),
             BTreeMap::new(),
-        );
+        ));
         frame.validate()?;
         Ok(std::borrow::Cow::Owned(frame))
     }

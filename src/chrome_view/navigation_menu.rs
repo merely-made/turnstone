@@ -282,6 +282,11 @@ pub(super) fn append_navigation_menu(
         )));
         let mut rows: Vec<ChromeView> = Vec::new();
         match menu {
+            ChromeMenu::Activity(id, _) => {
+                use crate::panes::ActivityPlacement::*;
+                rows.push(browser_button("Open beside", Some(ChromeIntent::Activity(id, Beside))));
+                rows.push(browser_button("Open in new window", Some(ChromeIntent::Activity(id, Window))));
+            },
             ChromeMenu::Panes => {
                 let toolbar = super::toolbar::Row::new(state, win);
                 for item in toolbar.overflow {
@@ -531,6 +536,14 @@ pub(super) fn append_navigation_menu(
         } else {
             (height + 4.0, menu_space)
         };
+        let right = (win.w - width - 8.0).max(0.0);
+        let (left, top) = if let ChromeMenu::Activity(_, y) = menu {
+            let left = cambium::ShellMetrics::ACTIVITY_RAIL_WIDTH * zoom;
+            let bottom = (win.h - bottom_status - 116.0 * zoom).max(title_height);
+            (left.min(right), (y as f32).clamp(title_height, bottom))
+        } else {
+            (right, top)
+        };
         let rows = rows
             .into_iter()
             .enumerate()
@@ -551,6 +564,7 @@ pub(super) fn append_navigation_menu(
             .collect::<Vec<_>>();
         let popup = cambium::shell_popup(
             match menu {
+                ChromeMenu::Activity(..) => "Place activity",
                 ChromeMenu::Panes => "Panes and layout",
                 ChromeMenu::Connections => "Page connections",
                 ChromeMenu::ConnectionReport => "Connection report",
@@ -574,7 +588,7 @@ pub(super) fn append_navigation_menu(
                         "style",
                         format!(
                             "position:absolute;transform:translate({}px,{top}px);width:{width}px;max-height:{max_height}px;box-sizing:border-box;overflow-y:auto;",
-                            (win.w - width - 8.0).max(0.0)
+                            left
                         ),
                     ),
             ));

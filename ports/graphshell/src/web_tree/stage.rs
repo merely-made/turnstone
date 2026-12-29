@@ -5,9 +5,14 @@ use std::collections::BTreeMap;
 use turnstone::application::Application;
 use turnstone::panes::{self, GraphId, PaneContent, RailCommand, RailGroup, WorkspaceRecord, kind};
 use workbench::{TileId, WorkspaceEvent};
+mod activities;
+pub(super) use activities::{
+    cancel as cancel_activity, menu as activity_menu, menu_key as activity_key,
+};
 
 pub(super) struct Stage {
     pub(super) record: WorkspaceRecord,
+    activities: activities::Interaction,
     pub(super) key: Option<String>,
     pub(super) dirty: bool,
     pub(super) owner: GraphId,
@@ -36,6 +41,7 @@ impl Stage {
         };
         Ok(Self {
             record,
+            activities: Default::default(),
             owner,
             key,
             dirty: false,
@@ -71,9 +77,6 @@ impl Stage {
         if super::detach::reading(self) {
             return true;
         }
-        let Some(id) = self.record.layout.pane_for_kind(kind::WORKBENCH) else {
-            return false;
-        };
         if self.size.is_none() && self.detached.is_none() {
             return self.record.active(kind::WORKBENCH);
         }
@@ -82,7 +85,8 @@ impl Stage {
             super::detach::take_slot(self, &mut workspace);
             self.projection(&frame, workspace)
                 .active_tiles()
-                .contains(&TileId(id.0))
+                .iter()
+                .any(|id| matches!(frame.panes.get(&id.0), Some((PaneContent::Workbench, _))))
         })
     }
 
@@ -144,6 +148,7 @@ pub(super) fn rail(page: &TreePage, project: &Application) -> Option<Child> {
         return None;
     }
     let stage = page.forme.as_ref().map(|pane| &pane.stage.record);
+    let base = stage.and_then(|s| s.layout.base_activity());
     let mut views = Vec::new();
     let mut tools = Vec::new();
     let mut footer = Vec::new();
@@ -154,11 +159,11 @@ pub(super) fn rail(page: &TreePage, project: &Application) -> Option<Child> {
             RailGroup::Footer => &mut footer,
         };
         let pressed = match item.command {
-            RailCommand::Pane(role) => Some(stage.is_some_and(|s| s.active(role))),
+            RailCommand::Pane(role) => Some(base.as_ref().is_some_and(|id| id.as_str() == role)),
             RailCommand::Tabs => Some(page.instrument.document_rail),
             _ => None,
         };
-        group.push(instrument::activity(
+        let control = instrument::activity(
             item.mark,
             item.label,
             item.name,
@@ -168,7 +173,11 @@ pub(super) fn rail(page: &TreePage, project: &Application) -> Option<Child> {
                 ..Default::default()
             },
             move |page| command(page, item.command),
-        ));
+        );
+        group.push(match item.command {
+            RailCommand::Pane(role) if stage.is_some() => activities::source(control, role),
+            _ => control,
+        });
     }
     Some(cambium::shell_activity_rail(views, tools, footer))
 }
@@ -177,22 +186,13 @@ fn command(page: &mut TreePage, command: RailCommand) {
     match command {
         RailCommand::Search => location::edit(page),
         RailCommand::Tabs => page.instrument.document_rail = !page.instrument.document_rail,
-        RailCommand::Pane(kind::GRAPH) | RailCommand::Fit => {
+        RailCommand::Fit => {
             if let Some(pane) = &mut page.forme {
                 pane.show_reading(false);
             }
-            if command == RailCommand::Fit {
-                page.shared.map_display.fit_pending.set(true);
-            }
+            page.shared.map_display.fit_pending.set(true);
         },
-        RailCommand::Pane(kind::WORKBENCH) => {
-            if page.shared.canvas.borrow().focused_member().is_some() {
-                forme::show_projection(page, false);
-            } else if let Some(pane) = &mut page.forme {
-                pane.show_reading(true);
-            }
-        },
-        RailCommand::Pane(role) => toggle(page, role),
+        RailCommand::Pane(role) => activities::place(page, role, panes::ActivityPlacement::Base),
     }
     page.shared.dirty.set(true);
 }
@@ -325,6 +325,11 @@ pub(super) fn detached_slot(page: &TreePage, tile: TileId, size: (u32, u32)) -> 
     ))
 }
 
+fn has_rail(page: &TreePage) -> bool {
+    page.product.as_ref().and_then(|p| p.project.as_ref())
+        .is_some_and(|app| app.activity_rail)
+}
+
 pub(super) fn view(
     page: &TreePage,
     graph: Child,
@@ -344,7 +349,7 @@ pub(super) fn view(
     let mut slots = BTreeMap::new();
     let mut workspace = panes::presentation(&frame, None);
     super::detach::take_slot(stage, &mut workspace);
-    let projection = stage.projection(&frame, workspace);
+    let projection = stage.projection(&frame, workspace).with_rail(&frame, has_rail(page));
     for tile in projection.active_tiles() {
         let Some((content, _)) = frame.panes.get(&tile.0) else {
             continue;
@@ -353,8 +358,8 @@ pub(super) fn view(
             page,
             content,
             stage.roster_size.unwrap_or(page.size),
-            || graph.take(),
-            || reading.take(),
+            || graph.take().or_else(|| Some(super::map_view(page))),
+            || reading.take().or_else(|| super::forme_workbench(page)),
         );
         slots.insert(tile.0, Rc::new(child));
     }
@@ -442,13 +447,15 @@ pub(super) fn measure(ctx: &mut AppCtx<TreePage, Logic, Child>) {
     };
     let mut workspace = panes::presentation(&frame, None);
     super::detach::take_slot(&pane.stage, &mut workspace);
-    let projection = pane.stage.projection(&frame, workspace);
+    let projection = pane.stage.projection(&frame, workspace).with_rail(&frame, has_rail(page));
+    activities::measure(ctx, &pane.stage, root, projection.compact);
     panes::drawer::project(
         &mut handle.borrow_mut(),
         root,
         &projection.workspace,
         &frame,
         projection.drawer,
+        !projection.compact && has_rail(page),
     );
 }
 

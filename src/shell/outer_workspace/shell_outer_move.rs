@@ -1,12 +1,39 @@
 use super::*;
 
 impl Shell {
+    pub(in super::super) fn start_activity_drag(&mut self, role: &'static str, start: (f32, f32)) {
+        if self.outer_capture.is_none() && self.pointer_capture.is_none() {
+            self.outer_capture = Some(OuterCapture::Activity {
+                role,
+                start,
+                dragged: false,
+                size: (self.width, self.height),
+                session: *self.app.session_id.as_uuid(),
+                appearance: self.app.shell_chrome_config().appearance.clone(),
+            });
+        }
+    }
+
+    pub(in super::super) fn cancel_activity_drag(&mut self) -> bool {
+        if matches!(self.outer_capture, Some(OuterCapture::Activity { .. })) {
+            self.chrome.activity_cue(None);
+            self.outer_capture = None;
+            return true;
+        }
+        false
+    }
+
     pub(in super::super) fn outer_move(&mut self, slot: usize, x: f32, y: f32) -> bool {
         if self
             .outer_capture
             .as_ref()
             .is_some_and(|capture| match capture {
-                OuterCapture::Float {
+                OuterCapture::Activity {
+                    session,
+                    appearance,
+                    ..
+                }
+                | OuterCapture::Float {
                     session,
                     appearance,
                     ..
@@ -26,13 +53,30 @@ impl Shell {
                 },
             })
         {
+            self.chrome.activity_cue(None);
             self.outer_capture = None;
             return true;
         }
-        let Some(capture) = &self.outer_capture else {
+        let Some(capture) = &mut self.outer_capture else {
             return false;
         };
         let event = match capture {
+            OuterCapture::Activity { start, dragged, .. } => {
+                if slot != 0 {
+                    return false;
+                }
+                *dragged |= (x - start.0).hypot(y - start.1) >= 5.;
+                if *dragged {
+                    let cue = self
+                        .outer_frames
+                        .borrow_mut()
+                        .get_mut(&slot)
+                        .and_then(|f| f.activity_drop(&self.app.frisket, x, y))
+                        .and_then(|(_, rect)| rect);
+                    self.chrome.activity_cue(cue);
+                }
+                return true;
+            },
             OuterCapture::Float {
                 slot: owner,
                 id,
@@ -130,7 +174,12 @@ impl Shell {
             .outer_capture
             .as_ref()
             .is_some_and(|capture| match capture {
-                OuterCapture::Float {
+                OuterCapture::Activity {
+                    session,
+                    appearance,
+                    ..
+                }
+                | OuterCapture::Float {
                     session,
                     appearance,
                     ..
@@ -150,6 +199,7 @@ impl Shell {
                 },
             })
         {
+            self.chrome.activity_cue(None);
             self.outer_capture = None;
             return true;
         }
@@ -157,6 +207,35 @@ impl Shell {
             return false;
         };
         match capture {
+            capture @ OuterCapture::Activity { .. } if slot != 0 => {
+                self.outer_capture = Some(capture);
+                return false;
+            },
+            OuterCapture::Activity {
+                role,
+                start,
+                dragged,
+                size: original,
+                ..
+            } => {
+                use crate::panes::ActivityPlacement;
+                self.chrome.activity_cue(None);
+                if size != original || !self.app.shell_chrome_config().layout.activity_rail {
+                    return true;
+                }
+                if !dragged && (x - start.0).hypot(y - start.1) < 5. {
+                    self.act(Action::Activity(role, ActivityPlacement::Base));
+                } else if self.prepare_outer(slot, size) {
+                    let target = self
+                        .outer_frames
+                        .borrow_mut()
+                        .get_mut(&slot)
+                        .and_then(|f| f.activity_drop(&self.app.frisket, x, y));
+                    if let Some((target, _)) = target {
+                        self.act(Action::Activity(role, ActivityPlacement::Drop(target)));
+                    }
+                }
+            },
             capture @ OuterCapture::Float { slot: owner, .. } if owner != slot => {
                 self.outer_capture = Some(capture);
                 return false;

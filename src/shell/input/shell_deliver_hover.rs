@@ -293,6 +293,7 @@ impl Shell {
     }
 
     pub(in super::super) fn cancel_content_pointer(&mut self) {
+        self.chrome.activity_cue(None);
         self.outer_capture = None;
         let mut windows = vec![0];
         windows.extend(

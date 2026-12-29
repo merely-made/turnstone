@@ -16,9 +16,11 @@ pub(in super::super) fn frame_body_geometry(
     };
     frame.set_minimums(app.project.pane_minimums());
     frame.set_main_view_switch(space == SpaceRef::Primary);
-    frame.set_layout_scale(app.shell_chrome_config().layout_scale(slot));
+    let chrome = app.shell_chrome_config();
+    frame.set_activity_rail(slot == 0 && chrome.projects_shellbar() && chrome.layout.activity_rail);
+    frame.set_layout_scale(chrome.layout_scale(slot));
     frame.set_workspace_area(crate::chrome_view::workspace_area_for_window(
-        app.shell_chrome_config(),
+        chrome,
         slot,
         size.0,
         size.1,

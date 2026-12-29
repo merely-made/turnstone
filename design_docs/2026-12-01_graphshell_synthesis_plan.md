@@ -307,7 +307,7 @@ Outcome: refines D3. Measure in logical pixels after chrome, visible rails and z
 
 - **D47. One Places / Co-op rail entry (Mark, 2026-12-19).**
 
-Outcome: applies D3. Open beside the focused pane. The entry does not add a drawer tool or change the active graph's sharing policy.
+Outcome: applies D3. Open beside the focused pane (rail placement superseded by D124). The entry does not add a drawer tool or change the active graph's sharing policy.
 
   Links: area panes · draws on graphshell-synthesis D3 · plans graphshell-synthesis P2 · summary open Places and Co-op beside the focused pane from one rail entry
 
@@ -906,6 +906,16 @@ Mark, 2026-12-25, on seven branch rulings it was unclear whether later ones had 
 
 The other branch rulings are not carried over. Later rulings replaced three: retiring Trail (branch D47, now D55), Places as a drawer tab (branch D48, now D47) and the rail on for every layout (branch D68, now D45). This plan already held D45, D46 and D49 of the branch as D48 and D49, and its D69 as D34. Its D50, paper and ink, landed through Cambium's paper plan.
 
+- **D124. The rail switches the base pane (Mark, 2026-12-29).**
+
+  Mark: “that rail should define the main activity you're doing. And that pane is the main pane. It's like the base pane.”
+
+  Accepted: “the base pane stays the base pane even when you have splits open. Clicking the rail doesn't replace whichever pane happened to have focus last.” “You open Turnstone into one activity, and the workspace becomes more elaborate only when you deliberately arrange it that way.”
+
+  Outcome: refines D3 and replaces D47’s automatic split on the rail. Switch the base to Map, Read, Roster, Overmap, Inspect, Arrange, Memory, Places or Settings as admitted by the application. Remember each view. Search, Fit and Tabs are commands. Right-click offers Open beside and Open in new window. Drag places the activity. D45–46, D72, D74, D93–97 and D117 still apply. Other routes can still summon tools in the drawer or beside a pane.
+
+  Links: area panes · amends graphshell-synthesis D3 · amends graphshell-synthesis D47 · draws on graphshell-synthesis D96 · plans graphshell-synthesis P2 · summary the rail switches a persistent base stack and explicit placement opens additional views
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -1129,16 +1139,15 @@ These are Turnstone's selections and defaults. Other Graphshell applications can
 1. **Top Chrome Bar (`38px`, three zones):**
    - **Left:** Stone mark (session/window menu), `[< ^/v >]` 2D scope/history cluster, and `Reload/Stop`.
    - **Center:** Centered Address Pill showing the focused tile's address (D10; `max-width: 560px`, flanked by unobstructed `app-region: drag` strips). Activating it or pressing `Ctrl/Cmd+L` anchors the Omnibar popup directly to the pill (`min(CARD_W, win.w - 16px)`), never showing two overlapping address inputs.
-   - **Right:** Active-member quick actions (`Keep/Kept`, `Related` popover, contextual media pill) and native-metric window controls. Workspace tool toggles move to the Activity Rail.
+   - **Right:** Active-member quick actions (`Keep/Kept`, `Related` popover, contextual media pill) and native-metric window controls. The Panes menu retains tool toggles.
 2. **Activity Rail (collapsible, left; shown on fresh interactive profiles, D45):**
-   - **Stage views:** `Map`, `Read`, `Roster`, `Overmap`.
-   - **Utility Drawer tabs:** `Inspect`, `Arrange`, `Memory`, `Overview`, `Resource neighborhood` and, from the palette, kept links (D3, D55, D110, D120). The single `Places / Co-op` entry opens beside the focused pane (D47).
-   - **Footer:** `Settings` and `Djinn / Custody` lock state.
+   - **Base activities (D124):** [Activity rail and placement](2026-12-29_activity_rail_plan.md). Mark the active tab of the base stack only. A repeated click focuses it.
+   - **Commands:** Search, Tabs and Fit. A command is not a placement source.
 3. **Primary Stage (`workbench::Workspace`):**
    - Hosts spatial canvases (`Map`, `Overmap`), live document tiles (`Read`), full-table `Roster`, `Shared document` / `Block` authoring, and `Compare` views.
    - Every `Read` tile displays a persistent Tile Identity Bar (`[emblem] Title · host  [Aa] [Find] [x]`) and a warm-neutral default paper/ink fallback for unstyled `genet.livery` documents.
 4. **Utility Drawer (`320px` right station):**
-   - Auxiliary tools (`Inspect`, `Arrange`, `Memory`, `Relationships`, `Resource neighborhood`) open as tabs in one Utility Drawer instead of halving Stage width.
+   - When summoned outside the rail, auxiliary tools (`Inspect`, `Arrange`, `Memory`, `Relationships`, `Resource neighborhood`) open as tabs in one Utility Drawer instead of halving Stage width.
    - Dock at 900 usable logical pixels or more after rails and zoom. Below that, slide over the Stage as a dismissible overlay (D46). The width and the Stage floor are settings, and dragging the divider sets the width (D117). Dragging a tab onto the Stage with `.forme-drop-cue` promotes it to a Stage split or Lens window.
 5. **Asks (D119):**
    - Protocol inputs (`SmolwebInput`, `MicronForm`), trust/identity ceremonies (`GeminiTrust`, `GeminiIdentity`), permissions, and HTTP auth mount at the top of the requesting tile or pane rather than taking over `OmnibarMode`.
@@ -1187,7 +1196,7 @@ Route Turnstone Cambium panes (`Roster`, `Inspector`, `Arrange`, `Settings`) thr
 Add the bounded `Utility Drawer` station (`320px` docked or overlaid, tear-outable with `.forme-drop-cue` previews), support the collapsible `ActivityRail` and 3-zone Top Chrome Bar, rename `Gloss` to `Overview` across UI labels and `.scn` scripts (D8), move chrome-placement toggles into `Settings`, and migrate protocol/trust/rename prompts out of `OmnibarMode` into Asks (D119).
 - **Built so far:** Fresh interactive profiles take the project's rail default. Existing layouts retain their settings, including the old hidden default. Inspect, Arrange, Memory and Resource neighborhood share the utility stack. Its placement uses the post-rail workspace and zoom rather than saving a proportional split. Places / Co-op has one rail entry. Places and Settings own their status filters. The Places pane hosts the session rename and Place text prompts.
 - **Still owed:**
-  1. **Rail and drawer (D45–D47):** qualify desktop and web startup, saved layouts, dismissal and `.forme-drop-cue` tear-out previews against the [measured workspace](../src/chrome_view/workspace_area_for_window.rs). At normal zoom test one pixel below, at and above 900 without rails, 956 with activity, 1044 with document navigation and 1100 with both. Repeat at non-default zoom. Opening Places / Co-op must leave the drawer alone.
+  1. **Rail and drawer (D45–D47):** qualify desktop and web startup, saved layouts, dismissal and `.forme-drop-cue` tear-out previews against the [measured workspace](../src/chrome_view/workspace_area_for_window.rs). At normal zoom test one pixel below, at and above 900 without rails, 956 with activity, 1044 with document navigation and 1100 with both. Repeat at non-default zoom. Switching to Places / Co-op must leave the drawer alone and reuse the base (D124).
   2. **3-zone Top Chrome Bar, `Overview` vocabulary (D8), & placement settings:** center the bounded `560px` Address/Scope Pill with flanking `app-region: drag` strips (suppressing dual overlapping inputs when Omnibar opens), retire workspace tool toggles from the top bar in favor of `ActivityRail`, move `Toolbar at bottom` and tab-edge placement toggles into `Settings`.
   3. **`OmnibarMode` de-modalization ([src/ui/omnibar_mode.rs](../src/ui/omnibar_mode.rs)):** migrate protocol and trust ceremonies (`SmolwebInput`, `SmolwebSubmission`, `MicronForm`, `SmolwebSubmissionResult`, `GeminiIdentity`, `GeminiTrust`) into Asks generalizing `DecisionCard`, with the focus, no-tile and background-tab rules in D98, D106 and D112. Keep `Address`, `CapturedPages`, `CatalogueSites` and `SavedSources` (D48), and add kept-page search (D123). Verify the same filters, keyboard access and return of focus at the new destinations.
   4. **Browser basics (Unified UI §7; D9–D12):** page/tile/tab wording across bar, menus and palette; the address in the pill; focus-ordered Omnibar suggestions with a per-mere default Enter action and a web-search provider setting; the conventional chords from one table; `Reload/Stop` and `Keep` kept at compact width; a link context menu; a downloads indicator; a connection-state mark.
@@ -1692,6 +1701,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Findings
 
+- 2026-12-29: D124. The [base role](../src/panes/activity.rs) belongs to a tiled stack. The selected tab supplies the rail indication. A second showing of the same kind can be visible and have the keys without claiming the rail. Match explicit placements by station, since Inspect and Memory can now be stage panes as well as drawer tabs.
 - 2026-12-22: D96–D97. Windows used one action for the rail and the reveal command. On the web, switching from Read to Map went through scope navigation, which could restore a camera or fit the graph. In the Windows replay, Roster used the followed reader’s published member as the highlight even when the Map selection differed.
 - 2026-12-22: D93–D95. The [desktop reader](../src/content/live_views.rs) distinguishes the original member from the live document. The [web workbench](../ports/graphshell/src/web_tree/forme/views.rs) distinguishes a showing from its document. Both Map and Roster need that document, not the showing ID or selected member. Cartography exposes the folded and filtered scope separately from the projected node bounds.
 - 2026-12-22: Genet lists `outline` as unimplemented (`genet/components/livery/properties.toml`), so the highlight on toolbar menu rows was never drawn. It is now an inset shadow, which Genet paints ([chrome_sheet.rs](../src/ui/chrome_sheet.rs)). The `:focus-visible` outlines in Cambium's `shell.css` and Turnstone's sheets remain invisible; implementing `outline` in Genet would show them all.
@@ -1762,6 +1772,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-29: D124. [Activity rail and placement](2026-12-29_activity_rail_plan.md) separates activity choice from navigation, toggling tools and placing additional views. The personal and named layouts use the same base role.
 - 2026-12-25: Recorded D98–D123 from the unmerged synthesis branch and Mark's answers on it. These are rulings, not code.
 - 2026-12-22: In Companion and `index.html` the Map covered the left edge of the docked inspector: 56 px, or 200 px with Tabs open. [`view`](../ports/graphshell/src/web_tree.rs) gave the Map the window width less the inspector and left out the rails. Since `1951f2cf` the Map takes the width its flex row leaves it, as the shared workspace already did, so no host computes that width. The scope trail had shrunk to its minimum and read `Me › Loca`; it now fills the [location slot](../ports/graphshell/src/web_tree/instrument.rs). Headless Chrome 159 measured the packaged Companion at 900, 1,283 and 1,920 logical pixels and scales of 1, 1.25, 1.5 and 2, with the inspector open, closed and reopened and with Tabs open. The Map ended where the inspector began, and clicks 14 px inside the inspector's left edge reached it. Below 900 px the inspector still overlays the Map by design. `turnstone.html` and the read-only viewer kept their Map layout. The Companion was measured again on `ca7821d0` with the trail change; the web pages were measured on the older `c451f6b0`. Both were development builds on Windows, not Firefox.
 - 2026-12-22, P5 document actions: version keeping now lives in Knot's `knot-versions` crate, shared with standalone Knot (document-checkpoints D36). [Turnstone's part](../src/document_versions.rs) supplies the open graph, the selected Place, note profiles and relationship edits. Before the move, on current main, 73 selected tests passed with `peers,authoring` and 7 were ignored. They cover vault documents, two tiles sharing one identity, Edit from here, relationship choices, chosen results, signature checks and the device exchange. Still unchecked: an unlocked profile in a real window, and the exchange between two real machines.

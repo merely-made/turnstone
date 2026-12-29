@@ -100,6 +100,7 @@ pub(crate) fn import(
         }
     }
     frame.workspace = workspace;
+    frame.repair();
     frame.validate()?;
     Ok(frame)
 }

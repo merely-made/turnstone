@@ -247,6 +247,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::MovePaneSection { .. }
         | Action::OpenInWorkbench
         | Action::FocusMap
+        | Action::Activity(..)
         | Action::SetWorkspaceMap(..)
         | Action::ReadGraphMember(..)
         | Action::NavigateRelationship(..)

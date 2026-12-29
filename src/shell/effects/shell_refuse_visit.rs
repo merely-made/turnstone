@@ -146,10 +146,14 @@ fn persist_settings_pane_layout(
         .ok_or_else(|| "Settings pane window is closed".to_owned())?;
     let session_dir = app.session_dir();
     match space {
-        crate::action::SpaceRef::Primary => {
-            crate::panes::store::save_primary(&session_dir, layout, app.active_pane, Some(app.next_pane_id))
-                .map_err(|error| format!("Could not persist Settings pane frame: {error}"))
-        },
+        crate::action::SpaceRef::Primary => crate::panes::store::save_primary(
+            &session_dir,
+            layout,
+            app.active_pane,
+            Some(app.next_pane_id),
+            app.primary_publisher(),
+        )
+        .map_err(|error| format!("Could not persist Settings pane frame: {error}")),
         crate::action::SpaceRef::Lens(_) => {
             crate::panes::store::save_lens_spaces(&session_dir, &app.lenses)
                 .map_err(|error| format!("Could not persist Settings pane window: {error}"))

@@ -51,7 +51,7 @@ fn goes_elsewhere(intent: &ChromeIntent) -> bool {
         ChromeIntent::Address
             | ChromeIntent::AllPanes
             | ChromeIntent::OpenMere(_)
-            | ChromeIntent::FocusMap
+            | ChromeIntent::Activity(..)
             | ChromeIntent::FitGraph
             | ChromeIntent::WorkspaceMap(_)
             | ChromeIntent::ActivateView(_)
@@ -227,7 +227,10 @@ mod tests {
     #[test]
     fn a_press_that_shows_another_place_gives_the_keys_away() {
         assert!(goes_elsewhere(&ChromeIntent::Address));
-        assert!(goes_elsewhere(&ChromeIntent::FocusMap));
+        assert!(goes_elsewhere(&ChromeIntent::Activity(
+            kind::GRAPH,
+            crate::panes::ActivityPlacement::Base
+        )));
         assert!(!goes_elsewhere(&ChromeIntent::Reload));
         assert!(!goes_elsewhere(&ChromeIntent::MenuChanged));
         assert_eq!(opened_kind(&ChromeIntent::MenuChanged), None);

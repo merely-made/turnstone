@@ -145,7 +145,10 @@ fn enter_presses_the_control_and_escape_leaves() {
     let mut chrome = shown(&app);
     chrome.enter_area(ChromeArea::Rail, None);
     reach(&mut chrome, "Roster");
-    let roster = ChromeIntent::Tool(crate::panes::kind::ROSTER.into());
+    let roster = ChromeIntent::Activity(
+        crate::panes::kind::ROSTER,
+        crate::panes::ActivityPlacement::Base,
+    );
     assert_eq!(
         press(&mut chrome, NamedKey::Enter),
         AreaKey::Pressed(vec![roster.clone()])
@@ -267,4 +270,118 @@ fn a_reader_moves_in_an_open_menu_and_out_of_it() {
     assert!(!chrome.has_menu(), "the focus went elsewhere");
     assert_eq!(chrome.focused_control(), Some(rail));
     assert_eq!(chrome.area(), Some(ChromeArea::Rail));
+}
+
+#[test]
+fn rail_reports_the_base_not_secondary_focus_and_commands_are_not_activities() {
+    use crate::panes::{ActivityPlacement::*, RailCommand, activity_entries, kind};
+    let mut app = railed_app();
+    app.update(Action::Activity(kind::INSPECTOR, Beside));
+    let peer = app.active_pane.unwrap();
+    let mut chrome = shown(&app);
+    let entries = activity_entries(&app.project);
+    for item in &entries {
+        let expected = match item.command {
+            RailCommand::Pane(role) => {
+                app.update(Action::Activity(role, Base));
+                app.reveal_pane(peer);
+                sync(&mut chrome, &app);
+                let held = chrome.enter_area(ChromeArea::Rail, None);
+                assert!(held);
+                reach(&mut chrome, item.name);
+                let node = chrome.focused_control().unwrap();
+                assert_eq!(chrome.activity_control(node), Some(role));
+                assert!(
+                    chrome.control_says(node, "aria-pressed", "true"),
+                    "{}",
+                    item.name
+                );
+                let root = chrome.runner.window_root(chrome.projections[0]).unwrap();
+                let buttons = chrome
+                    .dom
+                    .borrow()
+                    .all_with_class(root, "shell-activity-control");
+                assert_eq!(
+                    buttons
+                        .iter()
+                        .filter(|&&n| chrome.activity_control(n).is_some()
+                            && chrome.control_says(n, "aria-pressed", "true"))
+                        .count(),
+                    1
+                );
+                ChromeIntent::Activity(role, Base)
+            },
+            RailCommand::Search => ChromeIntent::Address,
+            RailCommand::Tabs => ChromeIntent::Layout(crate::chrome_layout::ChromeLayout {
+                document_rail: !app.shell_chrome_config().layout.document_rail,
+                ..app.shell_chrome_config().layout
+            }),
+            RailCommand::Fit => ChromeIntent::FitGraph,
+        };
+        assert!(chrome.enter_area(ChromeArea::Rail, None));
+        reach(&mut chrome, item.name);
+        if !matches!(item.command, RailCommand::Pane(_)) {
+            assert!(!chrome.held_activity_menu());
+        }
+        assert_eq!(
+            press(&mut chrome, NamedKey::Enter),
+            AreaKey::Pressed(vec![expected]),
+            "{}",
+            item.name
+        );
+    }
+}
+
+#[test]
+fn rail_keyboard_and_accessibility_context_use_the_same_placement_menu() {
+    use crate::panes::{ActivityPlacement::*, kind};
+    let app = railed_app();
+    let mut chrome = shown(&app);
+    assert!(chrome.enter_area(ChromeArea::Rail, None));
+    reach(&mut chrome, "Roster");
+    assert!(chrome.held_activity_menu());
+    sync(&mut chrome, &app);
+    assert!(chrome.has_menu());
+    assert!(chrome.is_in_menu(chrome.focused_control().unwrap()));
+    chrome.menu_key("escape");
+    sync(&mut chrome, &app);
+    assert_eq!(
+        chrome.activity_control(chrome.focused_control().unwrap()),
+        Some(kind::ROSTER)
+    );
+    assert!(chrome.held_activity_menu());
+    sync(&mut chrome, &app);
+    assert_eq!(
+        chrome.menu_key("enter"),
+        Some(vec![ChromeIntent::Activity(kind::ROSTER, Beside)])
+    );
+    sync(&mut chrome, &app);
+    let (_, node, source, generation, _) = chrome
+        .accessibility_controls(SIZE.0, SIZE.1)
+        .into_iter()
+        .find(|(_, _, source, _, _)| chrome.activity_control(*source) == Some(kind::GRAPH))
+        .unwrap();
+    assert!(node.supports_action(accesskit::Action::ShowContextMenu));
+    chrome
+        .accessibility_action(
+            source,
+            generation,
+            accesskit::Action::ShowContextMenu,
+            SIZE.0,
+            SIZE.1,
+        )
+        .unwrap();
+    sync(&mut chrome, &app);
+    assert!(
+        chrome
+            .accessibility_controls(SIZE.0, SIZE.1)
+            .iter()
+            .any(|(_, n, _, _, _)| n.label() == Some("Open in new window"))
+    );
+    chrome.menu_key("down");
+    assert_eq!(
+        chrome.menu_key("enter"),
+        Some(vec![ChromeIntent::Activity(kind::GRAPH, Window)])
+    );
+    assert!(!chrome.has_menu());
 }

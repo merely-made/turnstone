@@ -102,6 +102,8 @@ set.
 
 ## Current implementation plans and product direction
 
+- [Activity rail and placement](2026-12-29_activity_rail_plan.md): base stack identity, activity switching and deliberate split, window and drop destinations (synthesis D124).
+
 - [HTML link actions, graph history, and record forms](2026-12-02_browser_graph_actions_plan.md) covers Genet page links, historical graph selection, native Inspect submissions, and their combined desktop verification.
 - [Inspect linked data in kept sources](2026-12-02_kept_source_interpretation_plan.md) covers capture-scoped RDFS, DID and WebID inspection, signed JSON-LD blocks and offline reopening. The standards extension covers mixed markup, saved queries and kept validation settings.
 

@@ -1,12 +1,5 @@
 use super::*;
 
-fn tool_visible(state: &ChromeState, id: &str) -> bool {
-    state
-        .tools
-        .iter()
-        .any(|(kind, _, visible)| kind == id && *visible)
-}
-
 pub(super) fn append_window_navigation(
     state: &ChromeState,
     win: &WindowChrome,
@@ -111,15 +104,21 @@ pub(super) fn append_window_navigation(
             0.0
         };
         if state.layout.activity_rail {
-            use crate::panes::{RailCommand, RailGroup, activity_entries, kind};
+            use crate::panes::{ActivityPlacement, RailCommand, RailGroup, activity_entries};
             let mut projections = Vec::new();
             let mut tools = Vec::new();
             let mut utilities = Vec::new();
             for entry in activity_entries(&state.project) {
                 let (intent, pressed) = match entry.command {
-                    RailCommand::Pane(kind::GRAPH) => (ChromeIntent::FocusMap, Some(state.map_active)),
-                    RailCommand::Pane(kind::WORKBENCH) => (ChromeIntent::WorkspaceMap(false), Some(!state.map_active)),
-                    RailCommand::Pane(id) => (ChromeIntent::Tool(id.to_owned()), Some(tool_visible(state, id))),
+                    RailCommand::Pane(id) => (
+                        ChromeIntent::Activity(id, ActivityPlacement::Base),
+                        Some(
+                            state
+                                .base_activity
+                                .as_ref()
+                                .is_some_and(|pane| pane.as_str() == id),
+                        ),
+                    ),
                     RailCommand::Search => (ChromeIntent::Address, None),
                     RailCommand::Fit => (ChromeIntent::FitGraph, None),
                     RailCommand::Tabs => (
@@ -175,6 +174,13 @@ pub(super) fn append_window_navigation(
                 .attr("style", format!("position:absolute;left:{rail_width}px;top:{rail_top}px;width:{width}px;height:{rail_height}px;--shell-document-width:{width}px;"))));
         }
 
+        if let Some(cue) = state.activity_cue {
+            let s = win.scale;
+            children.push(Box::new(el("div",())
+                .attr("class","forme-drop-cue")
+                .attr("aria-hidden","true")
+                .attr("style",format!("position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;pointer-events:none;box-sizing:border-box;border:2px dashed var(--tabard-color-accent);background:rgba(85,145,205,0.14);",cue.x/s,cue.y/s,cue.w/s,cue.h/s))));
+        }
         append_navigation_menu(
             state,
             win,

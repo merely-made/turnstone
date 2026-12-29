@@ -53,7 +53,7 @@ pub enum ChromeIntent {
     KeepNode(uuid::Uuid),
     PageMedia(uuid::Uuid, crate::action::PageMediaCommand),
     Address,
-    FocusMap,
+    Activity(&'static str, crate::panes::ActivityPlacement),
     WorkspaceMap(bool),
     Tool(String),
     ResourceNeighborhood,
@@ -142,7 +142,8 @@ struct ChromeState {
     relationship_editor: navigation_menu::RelationshipEditor,
     editable_assertions: Vec<crate::relationship_navigation::EditableAssertion>,
     layout: crate::chrome_layout::ChromeLayout,
-    map_active: bool,
+    base_activity: Option<crate::panes::PaneKindId>,
+    activity_cue: Option<crate::surface::Rect>,
     territory: bool,
     tools: Vec<(String, String, bool)>,
     connections: Vec<crate::relationship_navigation::RelationshipRow>,
@@ -188,6 +189,7 @@ struct FormeFieldControl {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ChromeMenu {
+    Activity(&'static str, u32),
     Panes,
     Connections,
     ConnectionReport,

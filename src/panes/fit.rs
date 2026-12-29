@@ -173,6 +173,31 @@ impl StageProjection {
         }
     }
 
+    // The compact strip switches between panes. When the rail already
+    // switches the whole base stack, listing its covered activities as
+    // well would crowd the deliberate splits out of the switcher.
+    pub fn with_rail(mut self, frame: &OuterWorkspace, visible: bool) -> Self {
+        if visible
+            && self.compact
+            && frame.base_uses_rail()
+            && let Some(base) = frame.base_stack()
+            && super::drawer::switched_from_chrome(frame, base)
+            && let Some(active) = base.tabs.get(base.active)
+            && let TileTree::Stack(strip) = self.workspace.tiled_mut()
+            && let Some(selected) = strip.tabs.get(strip.active).map(|t| t.id)
+        {
+            strip
+                .tabs
+                .retain(|t| t.id == active.id || t.id == selected || !frame.base_tab(t.id));
+            strip.active = strip
+                .tabs
+                .iter()
+                .position(|t| t.id == selected)
+                .unwrap_or(0);
+        }
+        self
+    }
+
     pub fn active_tiles(&self) -> Vec<TileId> {
         platen::panes::active_ids(&self.workspace)
     }

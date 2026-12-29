@@ -144,7 +144,8 @@ impl App {
         }
         let graph = self.graph_runtimes.active_graph();
         let forme = incipit::forme::FormeRef::Identity(*graph.as_uuid());
-        let frame = WorkspaceRecord::capture(outer, self.active_pane, Some(self.next_pane_id))?;
+        let frame = WorkspaceRecord::capture(outer, self.active_pane, Some(self.next_pane_id))?
+            .with_publisher(self.primary_publisher());
         let present = self
             .graph_runtimes
             .graph()
@@ -240,6 +241,7 @@ impl App {
             return Err(format!("Pane {} is in another window", pane.0));
         }
         let current = frame.current;
+        let publisher = frame.publisher();
         let next = frame.next_identity();
         let forme = incipit::forme::FormeRef::Identity(*graph.as_uuid());
         let active: Vec<_> = workbench
@@ -295,6 +297,7 @@ impl App {
             }
         }
         self.active_pane = Some(current);
+        self.restore_publisher(publisher);
         self.focus = match self.pane_content(current) {
             Some(PaneContent::Orrery) => FocusTarget::Graph(current),
             _ => FocusTarget::Pane(current),

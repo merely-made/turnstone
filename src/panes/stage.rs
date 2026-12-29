@@ -47,17 +47,12 @@ impl FrisketLayout {
     pub fn drawer_tile(&self, exclude: Option<PaneId>) -> Option<PaneId> {
         fn find_stack(
             tree: &workbench::TileTree,
-            panes: &std::collections::BTreeMap<u64, (PaneContent, GraphId)>,
+            frame: &OuterWorkspace,
             exclude: Option<PaneId>,
         ) -> Option<PaneId> {
             match tree {
                 workbench::TileTree::Stack(stack) => {
-                    let all_drawer = !stack.tabs.is_empty()
-                        && stack.tabs.iter().all(|tile| {
-                            panes.get(&tile.id.0).is_some_and(|(content, _)| {
-                                crate::panes::is_utility_drawer_kind(content.kind_id().as_str())
-                            })
-                        });
+                    let all_drawer = super::drawer::is_drawer(tree, frame);
                     if !all_drawer {
                         return None;
                     }
@@ -70,11 +65,11 @@ impl FrisketLayout {
                 workbench::TileTree::Split { children, .. } => children
                     .iter()
                     .rev()
-                    .find_map(|child| find_stack(&child.tree, panes, exclude)),
+                    .find_map(|child| find_stack(&child.tree, frame, exclude)),
             }
         }
         let frame = self.outer_workspace().ok()?;
-        find_stack(frame.workspace.tiled(), &frame.panes, exclude)
+        find_stack(frame.workspace.tiled(), &frame, exclude)
     }
 
     pub fn toggle_existing(
@@ -92,11 +87,14 @@ impl FrisketLayout {
                 .get(&id.0)
                 .is_some_and(|(content, _)| is_utility_drawer_kind(content.kind_id().as_str()))
         };
+        let before_drawer = frame.drawer_kind(TileId(beside.0));
         let drawer = is_tool(pane);
+        if drawer && !visible {
+            frame.as_drawer(pane);
+        }
         if drawer && !visible && existing_drawer.is_none() {
             return dock_drawer(frame, pane, None);
         }
-        let before_drawer = is_tool(beside);
         let stack = |id: PaneId| {
             let tree = frame.workspace.tiled();
             let path = workspace_bridge::path_for(tree, TileId(id.0))?;
@@ -173,6 +171,7 @@ fn dock_drawer(
             },
         ],
     );
+    next.repair();
     next.validate()?;
     *frame = next;
     Ok(())

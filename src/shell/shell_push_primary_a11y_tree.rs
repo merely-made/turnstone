@@ -471,7 +471,8 @@ impl Shell {
                 })
                 .flatten();
             if let Some(intents) = intents {
-                if request.action == accesskit::Action::Focus
+                if matches!(request.action,
+                    accesskit::Action::Focus | accesskit::Action::ShowContextMenu)
                     && let Some(area) = self.chrome.area()
                 {
                     self.hold_header_focus(0, Some(area));

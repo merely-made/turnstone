@@ -26,15 +26,18 @@ pub fn frame_layout_path(session_dir: &Path) -> PathBuf {
     session_dir.join(FRAME_FILE)
 }
 pub fn save_frisket_layout(session_dir: &Path, layout: &FrisketLayout) -> io::Result<()> {
-    save_primary(session_dir, layout, None, None)
+    save_primary(session_dir, layout, None, None, None)
 }
 pub(crate) fn save_primary(
     session_dir: &Path,
     layout: &FrisketLayout,
     current: Option<super::PaneId>,
     next: Option<u64>,
+    publisher: Option<super::PaneId>,
 ) -> io::Result<()> {
-    let record = super::WorkspaceRecord::capture(layout.clone(), current, next).map_err(invalid)?;
+    let record = super::WorkspaceRecord::capture(layout.clone(), current, next)
+        .map_err(invalid)?
+        .with_publisher(publisher);
     super::workspace_store::write_record(&frame_layout_path(session_dir), &record)
 }
 pub(crate) fn load_primary(session_dir: &Path) -> io::Result<Option<super::WorkspaceRecord>> {
@@ -134,7 +137,7 @@ mod tests {
         fs::write(&path, serde_json::to_vec(&state).unwrap()).unwrap();
         let native = load_primary(dir.path()).unwrap().unwrap();
         assert_eq!(state, native);
-        save_primary(dir.path(), &native.layout, Some(PaneId(0)), Some(14)).unwrap();
+        save_primary(dir.path(), &native.layout, Some(PaneId(0)), Some(14), None).unwrap();
         let value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         let result = crate::panes::WorkspaceRecord::restore(value, graph).unwrap();
         assert_eq!(result.current, PaneId(0));
