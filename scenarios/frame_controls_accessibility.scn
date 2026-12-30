@@ -4,9 +4,9 @@ resize 1180 800
 act id:pane:settings
 settle 5
 assert node role:group Pane controls
-frame-a11y focus tab 0
+frame-a11y focus tab 1
 assert snap frame-focus-slot == 0
-assert snap frame-control ~ Tab(TileId(0))
+assert snap frame-control ~ Tab(TileId(1))
 frame-a11y inc divider . 0
 settle 5
 assert node role:separator
@@ -15,7 +15,7 @@ frame-a11y focus close 1
 assert snap frame-control ~ Close(TileId(1))
 frame-a11y click close 1
 settle 5
-assert no-pane settings
+assert no-pane turnstone.settings
 assert snap frame-control ~ Tab(TileId(0))
 capture frame_accessible_close
 key escape

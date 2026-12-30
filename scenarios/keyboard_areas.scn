@@ -56,6 +56,9 @@ assert focus pane
 key tab
 settle 4
 capture areas-settings
+act Open Roster pane
+settle 8
+assert pane roster
 key shift+f6
 settle 4
 assert snap key-area == tabs

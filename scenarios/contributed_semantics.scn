@@ -9,7 +9,7 @@ assert text Applied: 2024-04-08 in America/New_York at Boston reference observer
 capture 01_sky_before_scoped_click
 click surface:contributed role:button Next day
 assert text Applied: 2024-04-09 in America/New_York at Boston reference observer
-assert text Receipt 74883b5db9fa959cccdeb69744da4a99baec5bfd55bade77426cfe6b0d9c450f
+assert text Receipt aaba43f8eb2d8da71dce25fcf9f71158baa36253c63bab2586c98bafc48f7eeb
 click surface:contributed role:textbox Observer label
 key end
 insert -scoped

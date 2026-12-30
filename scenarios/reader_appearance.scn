@@ -1,5 +1,7 @@
 settle 10
 key escape
+resize 1100 760
+settle 6
 
 open http://127.0.0.1:43118/article
 wait 240
@@ -13,52 +15,67 @@ assert content-live
 
 act Open Inspector pane
 settle 20
+click surface:inspector role:button Change viewer
+settle 5
 click-row genet.reader
+settle 12
+assert row Viewer: genet.reader
 wait 240
 record-idle 03_after_reader_wait
 assert content-sessions-idle
 assert content-ready
 assert content-live
+act Close pane
+settle 8
 act Open in tile
+settle 20
+act Duplicate view
+settle 12
+# The two tabs deliberately have the same title. Move the second to the right edge.
+drag 610 107 2040 770
 settle 30
+assert wb-cells == 2
+drag 1161 600 1380 600
+settle 8
+assert wb-fraction >= 0.56
 assert pane workbench
 
 assert reader-appearances == 2
 assert reader-sources == 1
-assert reader-role inset
 assert reader-role workbench
-assert reader-viewport inset
+assert reader-role duplicate
 assert reader-viewport workbench
-assert reader-scroll inset == 0
+assert reader-viewport duplicate
 assert reader-scroll workbench == 0
+assert reader-scroll duplicate == 0
 record-reader-appearances 01_before_scroll
 capture 01_two_reader_appearances
 
-scroll-reader inset 160
+scroll-reader workbench 160
 settle 5
 assert reader-appearances == 2
 assert reader-sources == 1
-assert reader-scroll inset >= 1
-assert reader-scroll workbench == 0
+assert reader-scroll workbench >= 1
+assert reader-scroll duplicate == 0
 record-reader-appearances 02_inset_only
 capture 02_inset_scrolled
 
-scroll-reader workbench 240
+scroll-reader duplicate 240
 settle 5
 assert reader-appearances == 2
 assert reader-sources == 1
-assert reader-scroll inset >= 1
 assert reader-scroll workbench >= 1
+assert reader-scroll duplicate >= 1
 record-reader-appearances 03_both_scrolled
 capture 03_independent_scrolls
 
-act Close pane
+act Close tile
 settle 20
 assert reader-appearances == 1
 assert reader-sources == 1
-assert reader-role inset
-assert reader-viewport inset
-assert reader-scroll inset >= 1
+assert reader-role workbench
+assert reader-viewport workbench
+assert reader-scroll workbench >= 1
 record-reader-appearances 04_inset_survives
 capture 04_inset_survives
 log headed Reader appearance isolation receipt complete

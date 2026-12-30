@@ -14,7 +14,10 @@ click surface:settings .setting-apply @data-action=edit-themes
 wait 1800
 settle 8
 assert snap appearance-workshop-ok == true
+reveal-setting .setting-row @data-setting=theme.id
+settle 6
 click surface:settings .radio TurnstoneInlineAlpha
+settle 5
 click surface:settings .setting-apply @data-setting=theme.id
 settle 5
 click surface:settings .radio High contrast light
@@ -39,7 +42,10 @@ assert snap native-texture-count >= 1
 drag 1300 215 60 160
 settle 6
 capture 01_inline_alpha_over_native_graph
-click surface:frame key:0
+act Open Inspector pane
+settle 6
+act Switch to Map
+settle 6
 act Float pane
 settle 5
 assert snap floats ~ orrery

@@ -1,0 +1,23 @@
+id = "pack:cards"
+version = "0.1.0"
+kind = ["vocabulary"]
+licence = "MPL-2.0"
+provides = ["cards:"]
+[prefixes]
+pack = "https://mere.computer/packs/"
+cards = "https://records.invalid/"
+
+[[vocabulary.terms]]
+iri = "cards:MajorArcanaCard"
+kind = "class"
+labels = { en = "Major arcana card" }
+
+[[vocabulary.terms]]
+iri = "cards:drawnCard"
+kind = "predicate"
+labels = { en = "Drawn card" }
+
+[[vocabulary.terms]]
+iri = "cards:inDeck"
+kind = "predicate"
+labels = { en = "In deck" }

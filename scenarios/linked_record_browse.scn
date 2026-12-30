@@ -1,5 +1,7 @@
 settle 30
 key escape
+resize 1100 760
+settle 6
 open ${TURNSTONE_RECORD_EXPORT_URL}
 wait
 act Open Overview
@@ -9,7 +11,8 @@ click-row Browse by type
 settle 8
 click-row Major arcana card (1)
 settle 8
-click-row Strength · Major arcana card · 2 links
+assert node role:label Major arcana card (1)
+click-row Strength · 2 links
 settle 8
 assert node role:button Incoming · Drawn card
 assert node role:button Outgoing · In deck

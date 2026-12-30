@@ -5,15 +5,13 @@ settle 10
 act Open Overview
 settle 10
 assert pane gloss
-assert text Downloads
+assert node role:label Downloads
 act Overview: add section — Diagnostics
 settle 5
 act Overview: move section up — Diagnostics
 settle 5
-assert text Diagnostics
-assert text Retained:
-assert text Loss evicted:
-assert text Coverage: producer-supplied observations
+assert node role:label Diagnostics
+assert node role:label Coverage: producer-supplied observations
 assert node role:label Retained:
 assert node role:label Loss evicted:
 capture 01_diagnostic_inspection

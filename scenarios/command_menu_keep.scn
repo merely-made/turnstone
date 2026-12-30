@@ -13,7 +13,7 @@ key escape
 
 omnibar actions
 settle 10
-assert snap suggestions ~ Back
+assert snap suggestions ~ All commands
 type fit to
 settle 10
 assert snap suggestions ~ Fit to view

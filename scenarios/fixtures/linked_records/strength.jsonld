@@ -1,0 +1,11 @@
+{
+  "@context": {
+    "@vocab": "https://records.invalid/",
+    "label": "http://www.w3.org/2000/01/rdf-schema#label"
+  },
+  "@graph": [
+    {"@id": "urn:card", "@type": "MajorArcanaCard", "label": "Strength", "inDeck": {"@id": "urn:deck"}},
+    {"@id": "urn:reading", "label": "Reading", "drawnCard": {"@id": "urn:card"}},
+    {"@id": "urn:deck", "label": "Deck"}
+  ]
+}

@@ -5,7 +5,7 @@ settle 10
 act Open Overview
 settle 10
 assert pane gloss
-assert text Downloads
+assert node role:label Downloads
 capture 01_gloss_downloads_default
 act Overview: remove section — Downloads
 settle 5
@@ -17,16 +17,19 @@ settle 5
 act Overview: move section up — Downloads
 settle 5
 assert event pane-section-moved downloads
-assert text Recent
+assert node role:label Recent
 act Open Inspector pane
 settle 10
 assert pane inspector
 assert row URL: mere://pane-migration
+click surface:inspector role:button Change viewer
+settle 5
 click-row genet.reader
 settle 10
 assert event viewer-changed
 assert row Viewer: genet.reader
-assert text Document controls
+assert node role:button Change viewer
+assert node role:radio Reader
 capture 02_inspector_handling
 act id:session:save
 settle 10

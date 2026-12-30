@@ -2,18 +2,20 @@ settle 30
 
 key escape
 assert surface canvas
-assert focus canvas
+assert focus graph
 
 omnibar find
 assert omnibar open
 assert surface chrome
 assert focus chrome
 
-type https://example.com/
+type ${TRAIL_FIXTURE_BASE}/a.html
 key enter
 settle 40
 assert omnibar closed
-assert focus canvas
+act Show page in Map
+settle 10
+assert focus graph
 assert visible
 capture 01_node_at_rest
 

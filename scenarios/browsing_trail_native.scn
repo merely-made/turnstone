@@ -1,5 +1,8 @@
 settle 30
 key escape
+act New session
+settle 30
+assert nodes == 0
 open ${TRAIL_FIXTURE_BASE}/a.html
 settle 80
 act Open in tile
@@ -8,8 +11,7 @@ assert content-live
 act Maximize pane
 settle 30
 capture before_follow
-wait-file 30 ${TRAIL_CONTINUE_FILE}
-click-at ${TRAIL_LINK_X} ${TRAIL_LINK_Y}
+click surface:content role:link Follow to shared page
 settle 60
 assert focused /b.html
 act Open in tile
@@ -21,7 +23,7 @@ act Open in tile
 settle 40
 assert focused /a.html
 capture source_before_second
-ctrl-click-at ${TRAIL_LINK_X} ${TRAIL_LINK_Y}
+ctrl-click surface:content role:link Follow to shared page
 settle 60
 assert focused /b.html
 act Open in tile

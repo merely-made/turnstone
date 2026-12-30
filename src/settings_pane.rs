@@ -346,6 +346,14 @@ impl SettingsPane {
         let node = crate::ui::section_in(&dom, from, section)?;
         Some(self.layout.bring_to_top(&dom, node, &mut self.scroll))
     }
+
+    pub(crate) fn reveal_control(&mut self, selector: &taproot::Selector) -> bool {
+        let dom = self.dom.borrow();
+        let mut nodes = self.layout.matching_nodes(&dom, selector).into_iter()
+            .filter(|&node| self.layout.painted_rect(&dom, node).is_some());
+        let Some(node) = nodes.next() else { return false };
+        nodes.next().is_none() && self.layout.bring_to_top(&dom, node, &mut self.scroll)
+    }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())
@@ -426,24 +434,7 @@ impl SettingsPane {
         if !selector.matches_surface("settings") {
             return Ok(None);
         }
-        let dom = self.dom.borrow();
-        if !self.layout.has_current_snapshot(&dom) {
-            return Err("retained Settings snapshot is unavailable or stale");
-        }
-        let mut point = None;
-        for node in self.layout.matching_nodes(&dom, selector) {
-            let Some((x, y, width, height)) = self.layout.visible_rect(&dom, node) else {
-                continue;
-            };
-            if width <= 0.0 || height <= 0.0 {
-                continue;
-            }
-            if point.is_some() {
-                return Err("multiple visible Settings targets match the selector");
-            }
-            point = Some((x + width / 2.0, y + height / 2.0));
-        }
-        Ok(point)
+        self.inline_selector(selector)
     }
 
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) {

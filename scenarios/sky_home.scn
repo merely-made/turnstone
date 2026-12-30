@@ -9,7 +9,7 @@ settle 10
 assert text Applied: 2024-04-08 in America/New_York at Boston reference observer
 assert text Fixed Earth orientation input for 2024-04-08
 assert text Rise/set policies: Sun: USNO fixed refraction, upper limb, level horizon
-assert text Receipt caff8371d348ba141397a8185e291c533c6ab12d4fe85f9ce3be797707ce411d
+assert text Receipt e0c54e1f022d8b7e97fc3b7155c09b89fed59c212dd65e6ec92092fb3e061a5b
 assert node role:button Next day
 assert text Moon: New Moon
 assert text bounded TT solver interval
@@ -18,7 +18,7 @@ assert text sampled instant at TT
 click role:button Next day
 settle 30
 assert text Applied: 2024-04-09 in America/New_York at Boston reference observer
-assert text Receipt 74883b5db9fa959cccdeb69744da4a99baec5bfd55bade77426cfe6b0d9c450f
+assert text Receipt aaba43f8eb2d8da71dce25fcf9f71158baa36253c63bab2586c98bafc48f7eeb
 assert text Fixed Earth-orientation input remains referenced to 2024-04-08.
 assert text sun: upper transit
 assert text bounded TT solver interval

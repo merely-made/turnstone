@@ -270,8 +270,15 @@ impl App {
     }
 
     pub fn apply_trash(&mut self, closing: crate::panes::SessionId) -> bool {
+        let graph = self.sessions.get(closing).map(|m| m.root_graph_id);
         match self.sessions.move_to_trash(closing) {
             Ok(true) => {
+                if let Some(runtime) = graph.and_then(|id| self.graph_runtimes.get_mut(id))
+                    && runtime.session == Some(closing)
+                {
+                    runtime.persistence = crate::session_persistence::SessionPersistence::Unbound;
+                    runtime.session = None;
+                }
                 self.trash = self.sessions.list_trash();
                 self.events.push(AppEvent::SessionClosed);
                 true

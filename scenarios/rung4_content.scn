@@ -1,6 +1,6 @@
 settle 30
 key escape
-open https://example.com/
+open ${TRAIL_FIXTURE_BASE}/a.html
 settle 40
 assert visible
 capture 01_node_at_rest

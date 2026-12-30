@@ -153,7 +153,8 @@ pub(super) fn reconcile_rows(state: &mut SettingsState, unavailable: &BTreeMap<S
                     .specs
                     .iter()
                     .find(|entry| entry.spec.id == setting_id)
-                    .is_none_or(|entry| binding.guard() != &entry.guard)
+                    // A catalog can add a choice without changing the selected value's revision.
+                    .is_none_or(|entry| binding.guard() != &entry.guard || !binding.matches_baseline(&entry.spec))
             });
             if needs_adoption {
                 let result = if let Some(binding) = &mut row.binding {

@@ -5,6 +5,40 @@ use uuid::Uuid;
 const GOLDEN: &str = include_str!("../../tests/fixtures/uxtree-snapshot.json");
 const SECRET: &str = "P10-PLANTED-PRIVATE-TEXT";
 
+#[test]
+fn foreign_observations_follow_mounted_producer_lifetimes_only() {
+    let mut source = cambium_winit_a11y::guest::ForeignA11y::default();
+    let owner = Uuid::from_u128(7);
+    let tree = TreeId(Uuid::from_u128(8));
+    let root = NodeId(1);
+    source.admit(owner, tree).unwrap();
+    source.apply(owner, TreeUpdate {
+        tree_id: tree,
+        tree: Some(TreeInfo::new(root)),
+        focus: root,
+        nodes: vec![(root, Node::new(Role::Document))],
+    }).unwrap();
+    let mut observers = Observations::default();
+    observers.foreign(&source);
+    assert!(observers.get((tree, root)).is_none());
+    let graft = source.graft(owner, accesskit::Rect::new(0., 0., 100., 100.)).unwrap();
+    let mut window = Node::new(Role::Window);
+    window.set_children([NodeId(2)]);
+    let host = uxtree::UxTree {
+        root,
+        nodes: vec![(root, window), (NodeId(2), graft)],
+    };
+    source.frame(host.to_tree_update(None), &[owner]).unwrap();
+    observers.foreign(&source);
+    assert!(observers.get((tree, root)).is_some());
+    assert!(observers.get((TreeId::ROOT, root)).is_none());
+    assert!(observers.get((tree, NodeId(2))).is_none());
+    source.retire(owner);
+    let mut retired = Observations::default();
+    retired.foreign(&source);
+    assert!(retired.get((tree, root)).is_none());
+}
+
 fn fixture() -> (Vec<TreeUpdate>, uxtree::UxTree, ActionEnvelopes) {
     let guest_id = TreeId(Uuid::from_u128(1));
     let mut root = Node::new(Role::Window);

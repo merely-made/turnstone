@@ -1,35 +1,37 @@
 settle 30
 key escape
+resize 1100 760
+settle 6
 
-open https://example.com/
+open ${TRAIL_FIXTURE_BASE}/a.html
 settle 30
 act Open in tile
 settle 30
 assert pane workbench
 assert wb-cells == 1
-open https://www.iana.org/
+open ${TRAIL_FIXTURE_BASE}/b.html
 settle 40
 act Open in tile
 settle 40
 assert wb-cells == 2
-assert wb-cell Example Domain
-assert wb-cell Internet
+assert wb-cell Trail A
+assert wb-cell Trail shared page
 assert surface content
 capture 01_two_tiles
 
-drag 769 300 892 300
+drag 1161 600 1520 600
 settle 5
 assert wb-fraction >= 0.65
 capture 02_divider
 
-drag-tab Internet onto Example Domain
+drag-tab Trail shared page onto Trail A
 settle 10
 assert wb-cells == 1
-assert wb-cell Internet
+assert wb-cell Trail shared page
 assert event workbench-stacked
 capture 03_stacked
 
-drag-tab Example Domain onto Internet @ bottom
+drag-tab Trail A onto Trail shared page @ bottom
 settle 10
 assert wb-cells == 2
 assert event workbench-split

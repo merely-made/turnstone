@@ -11,7 +11,10 @@ settle 8
 assert snap appearance-workshop-open == false
 assert snap appearance-workshop-ok == true
 capture app_saved_unselected
+reveal-setting .setting-row @data-setting=theme.id
+settle 6
 click surface:settings .radio TurnstoneAcceptance
+settle 5
 click surface:settings .setting-apply @data-setting=theme.id
 settle 6
 assert snap appearance-theme == theme:copy-1
@@ -58,4 +61,6 @@ settle 5
 capture app_authored_narrow
 assert snap capture-errors == 0
 key escape
+act Switch to Map
+settle 6
 assert snap focus == graph

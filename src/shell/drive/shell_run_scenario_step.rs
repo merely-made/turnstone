@@ -176,18 +176,11 @@ impl Shell {
                     .with_graph_pane(pane, |canvas| canvas.fold_badges().get(*index).cloned())
                     .flatten()
                     .ok_or("fold badge absent")?;
-                self.app.graph_pane_pointer_down(
-                    pane,
-                    cartography::canvas::PointerButton::Left,
-                    badge.at.0,
-                    badge.at.1,
-                );
-                self.release_graph_pointer(
-                    pane,
-                    cartography::canvas::PointerButton::Left,
-                    badge.at.0,
-                    badge.at.1,
-                );
+                let scale = self.app.pane_layout_scale(pane);
+                let (x, y) = (badge.at.0 * scale, badge.at.1 * scale);
+                let left = cartography::canvas::PointerButton::Left;
+                self.app.graph_pane_pointer_down(pane, left, x, y);
+                self.release_graph_pointer(pane, left, x, y);
                 self.request_redraw();
             },
             Step::DoubleClickGraphNode(address) => {
@@ -318,11 +311,11 @@ impl Shell {
                 let runtime = self.app.graph_runtimes.get(graph).ok_or("runtime absent")?;
                 let session = runtime.session.ok_or("session absent")?;
                 let dir = crate::session::session_dir(&self.app.data_root, session);
-                let saved: serde_json::Value = serde_json::from_slice(
-                    &std::fs::read(dir.join("folds.json")).map_err(|e| e.to_string())?,
-                )
-                .map_err(|e| e.to_string())?;
-                if saved["records"] != value["records"] {
+                let path = crate::session::view_intent_path(&dir);
+                let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                let saved: serde_json::Value =
+                    serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+                if saved["view"]["folds"] != value["records"] {
                     return Err("native and stored fold records differ".into());
                 }
                 let mut value = value;

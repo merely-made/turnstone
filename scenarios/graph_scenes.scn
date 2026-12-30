@@ -1,5 +1,7 @@
 settle 35
 key escape
+resize 1100 760
+settle 6
 act New session
 settle 8
 open mere://alpha.example/one
@@ -86,7 +88,7 @@ click role:button Set seed
 settle 3
 assert snap scene-saved-seed == true
 capture 09_controls
-frame-a11y-window 0 click tab 0
+act Switch to Map
 key escape
 settle 8
 act id:arrangement:set_seed

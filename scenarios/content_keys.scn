@@ -1,7 +1,7 @@
 settle 30
 key escape
 
-open https://www.iana.org/
+open http://127.0.0.1:43118/article
 wait
 act Toggle live content
 wait
@@ -29,6 +29,6 @@ capture 03_back_to_top
 
 key escape
 settle 5
-assert focus canvas
+assert focus graph
 
 log content keyboard input receipt complete

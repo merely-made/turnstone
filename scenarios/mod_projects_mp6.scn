@@ -23,8 +23,9 @@ write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/mod.toml mod_id = "notes-mod
 write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/src/agent_notes.rs \n
 mod-reload notes-mod
 assert event mod-reload notes-mod refused
-assert omnibar open
-assert snap suggestions ~ import mere:script/net is not granted
+assert pane turnstone.settings
+assert omnibar closed
+assert node role:label import mere:script/net is not granted
 settle 10
 capture 02_failing_import_refused_by_name
 key escape

@@ -1,7 +1,7 @@
 settle 30
 key escape
 
-open https://example.com/
+open ${TRAIL_FIXTURE_BASE}/a.html
 settle 30
 act Toggle live content
 settle 30
@@ -11,10 +11,10 @@ act Open Inspector pane
 settle 5
 assert pane inspector
 assert surface pane
-assert row URL: https://example.com/
+assert row URL: ${TRAIL_FIXTURE_BASE}/a.html
 assert row Content state: live
-assert row Engine: genet.web
-assert row Document title: Example Domain
+assert row Engine: genet.livery
+assert row Document title: Trail A
 assert row Outgoing links: 1
 capture 01_inspector
 

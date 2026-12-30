@@ -59,18 +59,24 @@ fn frozen_projection_pane_view(state: &FrozenProjectionPaneState) -> FrozenProje
         ));
     }
 
+    let mut items: Vec<FrozenProjectionPaneView> = Vec::new();
     for instance in &frozen.instances {
-        rows.push(Box::new(
+        items.push(Box::new(
             el::<_, FrozenProjectionPaneState, ()>(
                 "div",
                 text(format!("{} · {}", instance.name, role_word(instance.role))),
             )
             .attr("class", "list-row")
-            .attr("role", "graphics-symbol")
+            .attr("role", "listitem")
             .attr("aria-label", instance.name.clone())
             .attr("data-source-id", instance.source.id.clone()),
         ));
     }
+    rows.push(Box::new(
+        el::<_, FrozenProjectionPaneState, ()>("div", items)
+            .attr("role", "list")
+            .attr("aria-label", format!("{} items", frozen.instances.len())),
+    ));
     for relation in &frozen.relations {
         let kind = relation
             .kind
@@ -107,6 +113,8 @@ fn wrap(
 ) -> FrozenProjectionPaneView {
     Box::new(
         el::<_, FrozenProjectionPaneState, ()>("div", rows)
+            .attr("role", "document")
+            .attr("aria-label", state.frozen.as_ref().map_or("Frozen projection", |scene| scene.name.as_str()).to_owned())
             .attr("class", "pane")
             .attr("style", crate::panes::WHOLE_SLOT),
     )

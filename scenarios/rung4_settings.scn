@@ -1,7 +1,9 @@
 settle 30
 key escape
+resize 1100 760
+settle 6
 
-open https://example.com/
+open ${TRAIL_FIXTURE_BASE}/a.html
 settle 30
 act Toggle live content
 settle 30
@@ -12,8 +14,6 @@ settle 5
 assert row Engine: genet.livery
 assert row Viewer: auto
 
-act Open Inspector pane
-settle 5
 assert pane inspector
 click surface:inspector role:button Change viewer
 settle 2
@@ -23,7 +23,7 @@ assert event viewer-changed
 assert content-live
 assert row Viewer: genet.livery
 assert row Engine: genet.livery
-assert row Document title: Example Domain
+assert row Document title: Trail A
 capture 01_livery_applied
 
 log settings row (viewer applied via pinned respawn) complete
