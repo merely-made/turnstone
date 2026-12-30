@@ -3,7 +3,7 @@ members = [".", "crates/browsing", "crates/turnstone-ontology", "sandbox_bootstr
     "ports/graphshell", "crates/document-readers",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
 exclude = ["authority-guest", "vendor/cubecl-metal", "vendor/mozjs-icu-collator",
-    "ports/graphshell/web"]
+    "vendor/servo-layout", "ports/graphshell/web"]
 
 [package]
 default-run = "turnstone"
@@ -280,6 +280,7 @@ windows = { version = "0.62", features = ["Win32_Foundation"], optional = true }
 [patch.crates-io]
 cubecl-metal = { path = "vendor/cubecl-metal" }
 download-cef = { path = "vendor/download-cef" }
+servo-layout = { path = "vendor/servo-layout" }
 peer-facts = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 genet-events = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 html5ever = { git = "https://github.com/merely-made/genet.git", branch = "main" }

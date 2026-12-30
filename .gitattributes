@@ -1,5 +1,6 @@
 scenarios/fixtures/titan_acceptance.gmi text eol=lf
 vendor/cubecl-metal/** -text -whitespace
+vendor/servo-layout/** -text -whitespace
 vendor/mozjs-icu-collator/** -text -whitespace
 vendor/mozjs-icu-normalizer/** -text -whitespace
 
