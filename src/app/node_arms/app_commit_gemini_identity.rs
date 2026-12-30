@@ -411,7 +411,7 @@ impl App {
         if let Some(effects) = self.retained_clip_control(&url) {
             return effects;
         }
-        if self.reading.pages.contains(member) && self.node_uses_web_surface(member) {
+        if self.owns_live_navigation(member) {
             return self.commit_live_page(member, url);
         }
         let Some(graph) = self.graph_runtimes.graph_containing_member(member) else {

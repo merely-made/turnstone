@@ -10,6 +10,7 @@ use uuid::Uuid;
 pub(crate) mod native;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Write as ArrangementWrite;
+pub mod history;
 mod editor;
 mod opening;
 mod placement;

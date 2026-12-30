@@ -356,6 +356,7 @@ impl ChromeSurfaces {
                 scope_controls.hint = state.scope_controls.hint;
             }
             state.scope_controls = scope_controls;
+            state.tab_history = [false, true].map(|forward| app.tab_history_available(forward));
             state.scope_crumbs = app.scope_crumbs();
             state.page_media_action = app.page_practice_target().and_then(|member| {
                 app.page_media_status

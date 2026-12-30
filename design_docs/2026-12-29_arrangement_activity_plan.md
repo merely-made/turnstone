@@ -30,6 +30,8 @@ open and both host paths use the same resolution.
 
 ## Findings
 
+- 2026-12-30: [D127](2026-12-30_arrangement_history_plan.md) supersedes the earlier observation about Back. Named Open now counts as one compass step.
+
 - 2026-12-29: [Named placements](../src/panes/named/placement.rs) store a
   whole workspace record. The active base, keyboard focus and last source
   are distinct. The previous opener restored all three verbatim.

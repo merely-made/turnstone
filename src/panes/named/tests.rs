@@ -257,6 +257,29 @@ fn named_live_layout_recalls_the_saved_document_without_sharing_the_peer_history
     assert_eq!(app.live_document(second), saved);
     assert_eq!(app.live_document(source), member);
     assert_eq!(app.browser_command_target().unwrap().0, saved);
+    use cambium::scope_navigation::HistoryTarget;
+    assert!(matches!(app.scope_controls().back, Some(HistoryTarget::Trail(_))));
+    assert!(app.tab_history_available(false));
+    app.update(Action::NavBack);
+    assert_ne!(app.live_document(second), saved);
+    assert_eq!(app.live_document(source), member);
+    assert!(matches!(app.scope_controls().forward, Some(HistoryTarget::Trail(_))));
+    app.update(Action::NavForward);
+    assert_eq!(app.live_document(second), saved);
+    app.update(Action::ContentNavigationCommitted {
+        member: second.id(),
+        url: "https://named.test/four".into(),
+    });
+    assert_eq!(app.scope_controls().back, Some(HistoryTarget::Page));
+    app.update(Action::NavBack);
+    assert_eq!(app.scope_controls().back, None);
+    assert!(!app.tab_history_available(false));
+    app.update(Action::ContentNavigationCommitted {
+        member: second.id(),
+        url: "https://named.test/two".into(),
+    });
+    assert!(matches!(app.scope_controls().back, Some(HistoryTarget::Trail(_))));
+    assert_eq!(app.live_document(source), member);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -312,3 +335,5 @@ fn named_placement_keeps_the_base_separate_from_a_focused_peer() {
 }
 
 mod openings;
+#[cfg(not(target_arch = "wasm32"))]
+mod crossings;

@@ -277,6 +277,25 @@ impl App {
             .map_or(member, |target| target.id())
     }
 
+    // A surface may arrive after Open. Before its first link changes the
+    // address of the original member, retain the showing's existing cursor
+    // just as we do for a duplicate. The layout still names the original.
+    pub(crate) fn owns_live_navigation(&mut self, view: Uuid) -> bool {
+        if !self.node_uses_web_surface(view) {
+            return false;
+        }
+        if !self.reading.pages.contains(view)
+            && [false, true].into_iter().any(|forward| self.reading.scope.crossing(forward).is_some())
+            && self.frisket.iter_leaves().any(|(pane, content, _)| {
+                matches!(content, PaneContent::Workbench)
+                    && self.workbench_for_pane(pane)
+                        .is_some_and(|w| w.has_tile(view) && w.document_for_view(view) == view)
+            }) {
+            self.ensure_live_origin(view);
+        }
+        self.reading.pages.contains(view)
+    }
+
     fn ensure_live_origin(&mut self, origin: Uuid) {
         if self.reading.pages.contains(origin) {
             return;

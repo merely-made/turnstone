@@ -30,6 +30,18 @@ pub(super) fn toolbar_actions(app: &App) -> Vec<(String, String, crate::action::
             Action::SetWorkspaceMap(true),
         ),
     ];
+    for (forward, id, label) in [
+        (false, "previous", "Previous page in this tab"),
+        (true, "next", "Next page in this tab"),
+    ] {
+        if app.tab_history_available(forward) {
+            actions.push((
+                format!("turnstone/chrome/tab/{id}"),
+                label.into(),
+                Action::TabHistory(forward),
+            ));
+        }
+    }
     for (_, kind) in crate::panes::pane_palette_entries() {
         if matches!(
             kind.as_str(),

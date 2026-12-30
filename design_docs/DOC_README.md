@@ -102,6 +102,7 @@ set.
 
 ## Current implementation plans and product direction
 
+- [Arrangement history](2026-12-30_arrangement_history_plan.md): one compass step for a named Open, with each tab’s own history intact (synthesis D127).
 - [Reading tab size](2026-12-29_reading_tabs_plan.md): compact document handles in Read (synthesis D126).
 
 - [Opening a named arrangement](2026-12-29_arrangement_activity_plan.md): per-arrangement base activity and source selection (synthesis D125).

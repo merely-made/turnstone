@@ -46,6 +46,7 @@ pub enum ChromeIntent {
     CommitRow(usize),
     ToggleKeep(usize),
     Scope(crate::scope_navigation::ScopeCommand),
+    TabHistory(bool),
     FocusCard(crate::focus_card::Command),
     Connection(crate::connection_answer::Command),
     Reload,
@@ -164,6 +165,7 @@ struct ChromeState {
     zoom: f32,
     scope_controls: cambium::scope_navigation::ScopeControls<cambium::scope_navigation::HistoryTarget>,
     scope_crumbs: Vec<crate::scope_navigation::ScopeCrumb>,
+    tab_history: [bool; 2],
     focused_node: Option<uuid::Uuid>,
     focused_kept: bool,
     page_media_action: Option<(uuid::Uuid, crate::action::PageMediaCommand)>,
@@ -348,3 +350,11 @@ mod retained_accessibility;
 #[cfg(test)]
 #[path = "chrome_view/retained_accessibility_tests.rs"]
 mod retained_accessibility_tests;
+
+fn tab_history_rows(state: &ChromeState) -> impl Iterator<Item = ChromeView> + '_ {
+    ["Previous page in this tab", "Next page in this tab"]
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| state.tab_history[*index])
+        .map(|(index, label)| browser_button(label, Some(ChromeIntent::TabHistory(index == 1))))
+}

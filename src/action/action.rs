@@ -109,6 +109,7 @@ pub enum Action {
     SelectScopeMere(crate::panes::SessionId),
     NavBack,
     NavForward,
+    TabHistory(bool),
     Reload,
     Stop,
     KeepNode {

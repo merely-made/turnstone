@@ -29,6 +29,7 @@ impl App {
                 | Action::OpenSavedSource(_)
                 | Action::NavBack
                 | Action::NavForward
+                | Action::TabHistory(_)
                 | Action::Reload
                 | Action::Stop
         ) {
@@ -194,6 +195,7 @@ impl App {
             Action::FocusCard(command) => self.focus_card_command(command),
             Action::ShowConnection(command) => self.connection_command(command),
             Action::SelectScopeMere(id) => self.select_scope_mere(id),
+            Action::TabHistory(forward) => self.tab_history(forward),
             Action::NavBack => self.history_command(false),
             Action::NavForward => self.history_command(true),
             Action::Reload => self.reload_focused(),

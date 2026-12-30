@@ -57,6 +57,7 @@ impl ChromeSurfaces {
             shellbar_visible: true,
             zoom: 1.0,
             scope_controls: Default::default(),
+            tab_history: [false; 2],
             scope_crumbs: Vec::new(),
             focused_node: None,
             focused_kept: false,

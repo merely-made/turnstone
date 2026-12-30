@@ -4,6 +4,8 @@ pub fn palette_actions() -> Vec<(String, Action)> {
     let mut actions = vec![
         shared(Action::NavBack),
         shared(Action::NavForward),
+        ("Previous page in this tab", Action::TabHistory(false)),
+        ("Next page in this tab", Action::TabHistory(true)),
         shared(Action::Reload),
         shared(Action::Stop),
         (

@@ -3,7 +3,7 @@ use crate::web_tree::{reading, scope_navigation};
 use graphshell::forme_workspace::named::{restore, save_catalog};
 use turnstone::panes::{
     WorkspaceRecord,
-    named::{self, Command, Editor, Outcome},
+    named::{self, Command, Editor, Outcome, history},
 };
 
 #[derive(Default)]
@@ -26,7 +26,7 @@ pub(in crate::web_tree) fn controls(page: &TreePage) -> Option<Child> {
         if let Some(pane) = &page.forme
             && owner.ptr_eq(&Rc::downgrade(&pane.completed))
         {
-            if let Err(message) = dispatch(page, command)
+            if let Err(message) = dispatch(page, Request::Edit(command))
                 && let Some(pane) = &mut page.forme
             {
                 pane.named.editor.notice(message);
@@ -36,7 +36,23 @@ pub(in crate::web_tree) fn controls(page: &TreePage) -> Option<Child> {
     }))
 }
 
-fn dispatch(page: &mut TreePage, command: Command) -> Result<(), String> {
+enum Request {
+    Edit(Command),
+    Traverse(bool),
+}
+
+pub(in crate::web_tree) fn traverse(page: &mut TreePage, forward: bool) {
+    if let Err(message) = dispatch(page, Request::Traverse(forward))
+        && let Some(pane) = &mut page.forme
+    {
+        pane.named.editor.notice(message.clone());
+        pane.status = message;
+    }
+    page.shared.dirty.set(true);
+}
+
+fn dispatch(page: &mut TreePage, request: Request) -> Result<(), String> {
+    let navigation = scope_navigation::copy_scope(page);
     let pane = page.forme.as_mut().ok_or("Workbench is unavailable")?;
     let product = page.product.as_ref().ok_or("No active project")?;
     let app = product.project.as_ref().ok_or("No active project")?;
@@ -55,7 +71,12 @@ fn dispatch(page: &mut TreePage, command: Command) -> Result<(), String> {
     if pane.session.editing() || pane.previewing() || pane.drag.is_some() || pane.moving.is_some() {
         return Err("Apply or discard the reading layout draft first".into());
     }
-    if pane.stage.detached.is_some() && matches!(&command, Command::Open(_)) {
+    if pane.stage.detached.is_some()
+        && matches!(
+            &request,
+            Request::Edit(Command::Open(_)) | Request::Traverse(_)
+        )
+    {
         return Err("Return the detached pane before reopening an arrangement".into());
     }
     let present = page
@@ -68,18 +89,33 @@ fn dispatch(page: &mut TreePage, command: Command) -> Result<(), String> {
         .collect();
     let workspace = pane.session.committed();
     let saved = workspace.preferences.named_layouts.get(&key);
-    match pane.named.editor.command(
-        command,
-        saved,
-        named::Workspace {
-            app,
-            graph: pane.stage.owner,
-            frame: &pane.stage.record,
-            reading: &workspace.layout(),
-            present: &present,
-            live_documents: None,
+    let context = named::Workspace {
+        app,
+        graph: pane.stage.owner,
+        frame: &pane.stage.record,
+        reading: &workspace.layout(),
+        present: &present,
+        live_documents: None,
+    };
+    let preferred = workspace.preferences.focused_reading;
+    let command = match request {
+        Request::Traverse(forward) => {
+            let value = history::crossing(
+                &navigation,
+                &workspace.preferences.arrangement_crossings,
+                forward,
+            )
+            .ok_or("That arrangement is no longer on this path")?;
+            let (layout, focus) = context.traverse(value, forward)?;
+            return open(page, &key, layout, focus, Transition::Step(forward));
         },
-    )? {
+        Request::Edit(command) => command,
+    };
+    match pane
+        .named
+        .editor
+        .command(command.clone(), saved, context.clone())?
+    {
         Outcome::Changed => {},
         Outcome::Save(catalog) => {
             let update = save_catalog(&pane.session, &key, catalog);
@@ -89,26 +125,70 @@ fn dispatch(page: &mut TreePage, command: Command) -> Result<(), String> {
                 pane.finish_named_write(&Err(pane.status.clone()));
             }
         },
-        Outcome::Open(layout) => open(page, &key, layout.frame, layout.reading)?,
+        Outcome::Open(layout) => {
+            let Command::Open(name) = command else {
+                return Err("Missing arrangement name".into());
+            };
+            let value = context.crossing(name, &layout, preferred)?;
+            open(page, &key, *layout, preferred, Transition::Open(value))?;
+        },
     }
     Ok(())
+}
+
+enum Transition {
+    Open(serde_json::Value),
+    Step(bool),
 }
 
 fn open(
     page: &mut TreePage,
     key: &str,
-    frame: WorkspaceRecord,
-    reading: platen::Workbench,
+    layout: named::Restored,
+    preferred: Option<Uuid>,
+    transition: Transition,
 ) -> Result<(), String> {
+    let named::Restored { frame, reading, .. } = layout;
     let saved = serde_json::to_value(&frame).map_err(|e| e.to_string())?;
     let (anchors, trail) = reading::capture_progress(page);
-    let scope = scope_navigation::copy_scope(page);
+    let mut scope = scope_navigation::copy_scope(page);
+    let origin = scope_navigation::capture(page).ok_or("No active workspace")?;
+    if let Transition::Step(forward) = transition {
+        if !scope.step(forward) {
+            return Err("That arrangement is no longer on this path".into());
+        }
+    } else {
+        scope.capture(origin.clone());
+    }
     let pane = page.forme.as_mut().ok_or("Workbench is unavailable")?;
     let update = pane.session.personal_edit(|workspace| {
         workspace.preferences.reading_anchors = anchors;
         workspace.preferences.reading_trail = trail;
         workspace.preferences.scope_navigation = scope;
-        restore(workspace, key, saved, frame.reading_active(), &reading)
+        restore(
+            workspace,
+            key,
+            saved,
+            frame.reading_active(),
+            &reading,
+            preferred,
+        )?;
+        if let Transition::Open(value) = transition {
+            let prefs = &mut workspace.preferences;
+            let destination = prefs
+                .scope_navigation
+                .current()
+                .cloned()
+                .ok_or("Missing arrangement destination")?;
+            let (navigation, index) = history::append(
+                std::mem::take(&mut prefs.scope_navigation),
+                origin,
+                destination,
+            )?;
+            prefs.scope_navigation = navigation;
+            prefs.arrangement_crossings.insert(index, value);
+        }
+        Ok(())
     })?;
     pane.named.previous_frame = Some(std::mem::replace(&mut pane.stage.record, frame));
     pane.save(update);

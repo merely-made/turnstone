@@ -139,6 +139,16 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
         Box::new(el("div", ())),
     );
     let popup = (navigation_active && page.instrument.panes_open).then(|| {
+        for (forward, label) in [(false, "Previous page in this tab"), (true, "Next page in this tab")] {
+            if super::scope_navigation::reader_step(page, forward).is_some() {
+                overflow.push(control(label, ShellControl::default(), move |page| {
+                    page.instrument.panes_open = false;
+                    if let Some(view) = super::scope_navigation::reader_step(page, forward) {
+                        super::forme::step_reading(page, view, forward);
+                    }
+                }));
+            }
+        }
         overflow.extend([
             super::focus_card::selection_control(page),
             control(

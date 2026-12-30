@@ -34,10 +34,23 @@ impl App {
     pub(crate) fn scope_controls(&self) -> ScopeControls<HistoryTarget> {
         let current = self.scope_place();
         let target = |forward| {
-            self.compass_step(&current, forward).map(|step| match step {
-                CompassStep::Page | CompassStep::Reader(_) => HistoryTarget::Page,
-                CompassStep::Trail(visit) => HistoryTarget::Trail(self.scope_label(&visit.place)),
-            })
+            self.compass_step(&current, forward, false)
+                .map(|step| match step {
+                    CompassStep::Page | CompassStep::Reader(_) => HistoryTarget::Page,
+                    CompassStep::Arrangement(visit, edge) => HistoryTarget::Trail(if forward {
+                        edge["name"]
+                            .as_str()
+                            .unwrap_or("Next arrangement")
+                            .to_owned()
+                    } else if visit.place.level == ScopeLevel::Document {
+                        format!("{} · previous layout", self.scope_label(&visit.place))
+                    } else {
+                        "Previous layout".to_owned()
+                    }),
+                    CompassStep::Trail(visit) => {
+                        HistoryTarget::Trail(self.scope_label(&visit.place))
+                    },
+                })
         };
         ScopeControls {
             back: target(false),

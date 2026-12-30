@@ -431,8 +431,9 @@ impl App {
                 };
                 self.reading.trails.insert(destination, trail);
                 let forward = command == C::Forward;
+                let crossing = self.reading.scope.crossing(forward).is_some();
                 let scope = &mut self.reading.scope.navigation;
-                if scope.destination(forward).is_some_and(|next| {
+                if !crossing && scope.destination(forward).is_some_and(|next| {
                     next.place.level == crate::scope_navigation::ScopeLevel::Document
                         && next.place.graph == visit.graph
                         && next.place.focus == Some(visit.member)

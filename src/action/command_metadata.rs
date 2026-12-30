@@ -49,6 +49,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::CancelAuthentication { .. }
         | Action::NavBack
         | Action::NavForward
+        | Action::TabHistory(_)
         | Action::Reload
         | Action::Stop
         | Action::SubscribeFocusedFeed { .. }

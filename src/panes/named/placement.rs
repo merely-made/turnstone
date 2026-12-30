@@ -19,6 +19,7 @@ pub struct Restored {
     pub live_documents: BTreeMap<Uuid, Uuid>,
 }
 
+#[derive(Clone)]
 pub struct Workspace<'a> {
     pub app: &'a Application,
     pub graph: GraphId,

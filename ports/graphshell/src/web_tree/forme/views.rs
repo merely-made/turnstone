@@ -187,7 +187,8 @@ pub(in crate::web_tree) fn step_reading(page: &mut TreePage, view: Uuid, forward
         anchors.insert(destination, anchor.clone());
     }
     let mut scope = scope_navigation::copy_scope(page);
-    if scope.destination(forward).is_some_and(|next| {
+    if scope_navigation::crossing(page, forward).is_none()
+        && scope.destination(forward).is_some_and(|next| {
         next.place.level == graphshell::scope_policy::ScopeLevel::Document
             && next.place.focus == Some(destination)
             && next.place.graph == pane.model().document.graph_id

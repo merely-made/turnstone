@@ -288,4 +288,30 @@ fn desktop_read_restores_b_and_c_after_a_without_moving_the_map() {
     let restored = app.workbench_for_pane(read).unwrap();
     assert_eq!(restored.open_members(), [b, c]);
     assert_eq!(restored.slot_views().count(), 2);
+    assert!(
+        !app.tab_history_available(false),
+        "opening B did not visit it from A"
+    );
+    assert!(matches!(
+        app.scope_controls().back,
+        Some(cambium::scope_navigation::HistoryTarget::Trail(_))
+    ));
+    for _ in 0..2 {
+        assert!(app.update(Action::NavBack).contains(&Effect::SaveSession));
+        assert_eq!(app.focused_read_target().unwrap().member, a);
+        assert_eq!(app.workbench_for_pane(read).unwrap().open_members(), [a]);
+        assert!(
+            app.update(Action::NavForward)
+                .contains(&Effect::SaveSession)
+        );
+        assert_eq!(app.focused_read_target().unwrap().member, b);
+        assert_eq!(app.workbench_for_pane(read).unwrap().open_members(), [b, c]);
+        assert_eq!(app.graph_pane_focused_member(map), Some(a));
+    }
+    app.update(Action::WorkbenchActivate(c));
+    assert_eq!(app.focused_read_target().unwrap().member, c);
+    assert!(
+        !app.tab_history_available(false),
+        "C must not inherit B on first focus"
+    );
 }

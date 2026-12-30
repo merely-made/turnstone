@@ -16,6 +16,8 @@ pub struct GraphshellFormePreferences {
     pub workspaces: BTreeMap<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub named_layouts: BTreeMap<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub arrangement_crossings: BTreeMap<usize, serde_json::Value>,
     #[serde(default)]
     pub inspector_source: crate::pane_source::InspectorSource,
     #[serde(default)]

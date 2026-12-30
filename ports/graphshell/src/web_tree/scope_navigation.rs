@@ -55,7 +55,7 @@ pub(super) fn place(page: &TreePage) -> Option<ScopePlace<Uuid, Uuid>> {
     }
     Some(place)
 }
-fn capture(page: &TreePage) -> Option<Visit> {
+pub(super) fn capture(page: &TreePage) -> Option<Visit> {
     let place = place(page)?;
     let camera = page.shared.canvas.borrow().camera();
     let anchor = place.focus.and_then(|member| {
@@ -116,9 +116,11 @@ pub(super) fn initialize(page: &mut TreePage) {
                     .contains_key(key)
                     .then(|| pane.stage.record.clone())
             });
-            page.instrument.scope.restoring = true;
-            apply(page, &visit);
-            page.instrument.scope.restoring = false;
+            if restored_layout.is_none() || (crossing(page, false).is_none() && crossing(page, true).is_none()) {
+                page.instrument.scope.restoring = true;
+                apply(page, &visit);
+                page.instrument.scope.restoring = false;
+            }
             if let (Some(layout), Some(pane)) = (restored_layout, &mut page.forme) {
                 pane.stage.record = layout;
                 pane.stage.dirty = false;
@@ -211,25 +213,9 @@ pub(super) fn label(page: &TreePage, place: &ScopePlace<Uuid, Uuid>) -> String {
         ScopeLevel::Overmap => "Meres".into(),
     }
 }
-fn reader_step(page: &TreePage, forward: bool) -> Option<Uuid> {
-    let pane = page.forme.as_ref()?;
-    if !pane.stage.record.focused(turnstone::panes::kind::WORKBENCH) {
-        return None;
-    }
-    let preferences = &pane.current().preferences;
-    let view = preferences.focused_reading?;
-    let trail = preferences.trail_for_view(view)?;
-    let available = if forward { trail.can_forward() } else { trail.can_back() };
-    (available && trail.current() == Some(&view)).then_some(view)
-}
-
-fn history_target(page: &TreePage, forward: bool) -> Option<HistoryTarget> {
-    if reader_step(page, forward).is_some() {
-        return Some(HistoryTarget::Page);
-    }
-    page.instrument.scope.navigation.destination(forward)
-        .map(|v| HistoryTarget::Trail(label(page, &v.place)))
-}
+mod history;
+use history::history_target;
+pub(super) use history::{crossing, reader_step};
 
 pub(super) fn controls(page: &TreePage) -> Child {
     let place = place(page);
@@ -293,12 +279,17 @@ pub(super) fn command(page: &mut TreePage, command: ScopeCommand) {
     let Some(origin) = capture(page) else {
         return;
     };
-    page.instrument.scope.navigation.capture(origin.clone());
     let history = match command {
         ScopeCommand::Navigate(ScopeDirection::Back) => Some(false),
         ScopeCommand::Navigate(ScopeDirection::Forward) => Some(true),
         _ => None,
     };
+    if let Some(forward) = history && crossing(page, forward).is_some() {
+        page.instrument.scope.hint = None;
+        super::forme::named::traverse(page, forward);
+        return;
+    }
+    page.instrument.scope.navigation.capture(origin.clone());
     let target = if let Some(forward) = history {
         if let Some(view) = reader_step(page, forward) {
             page.instrument.scope.hint = None;

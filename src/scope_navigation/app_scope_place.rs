@@ -75,7 +75,7 @@ impl App {
         place
     }
 
-    pub(super) fn scope_visit(&self) -> Visit {
+    pub(crate) fn scope_visit(&self) -> Visit {
         let place = self.scope_place();
         let camera = self
             .graph_pane_for_navigation(place.graph)
@@ -183,17 +183,9 @@ impl App {
             _ => None,
         };
         let trail = if let Some(forward) = history {
-            match self.compass_step(&origin.place, forward) {
-                Some(CompassStep::Reader(target)) => {
-                    self.reading.scope.hint = None;
-                    let direction = if forward {
-                        cambium::ReadCommand::Forward
-                    } else {
-                        cambium::ReadCommand::Back
-                    };
-                    return self
-                        .read_action(crate::reading_view::ReadAction::Command(target, direction));
-                },
+            match self.compass_step(&origin.place, forward, false) {
+                Some(CompassStep::Arrangement(..)) => return self.traverse_arrangement(forward),
+                Some(CompassStep::Reader(target)) => return self.reader_step(target, forward),
                 Some(CompassStep::Page) if forward => return self.nav_forward(),
                 Some(CompassStep::Page) => return self.nav_back(),
                 Some(CompassStep::Trail(visit)) => Some(visit.clone()),
@@ -396,6 +388,14 @@ impl App {
 
     pub(crate) fn restore_scope_after_session(&mut self) -> Vec<Effect> {
         let pending = self.reading.scope.pending.take();
+        // The personal workspace already restored the active tabs, focus
+        // and publisher. Replaying one place here can reveal a hidden Map
+        // or replace the selected tab of a restored arrangement.
+        if pending.is_none() && self.active_pane.is_some()
+            && [false, true].into_iter().any(|forward| self.reading.scope.crossing(forward).is_some())
+        {
+            return self.arrangement_anchors();
+        }
         let visit = pending
             .as_ref()
             .map(|(v, _)| v.clone())

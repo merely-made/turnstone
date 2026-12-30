@@ -19,6 +19,7 @@ pub fn restore(
     frame: Value,
     reading_active: bool,
     reading: &Workbench,
+    preferred: Option<uuid::Uuid>,
 ) -> Result<(), String> {
     for view in reading.open_members() {
         if workspace.tile_for_member(view).is_none()
@@ -30,9 +31,7 @@ pub fn restore(
         }
     }
     let active = || reading.slot_views().map(|slot| slot.members[slot.active]);
-    let focused = workspace
-        .preferences
-        .focused_reading
+    let focused = preferred
         .filter(|current| active().any(|id| id == *current))
         .or_else(|| active().next());
     workspace.keep_layout(reading);
@@ -46,6 +45,18 @@ pub fn restore(
             if let Some(anchor) = prefs.reading_anchors.get(&view) {
                 prefs.reading_trail.anchor_current(anchor.clone());
             }
+        }
+    }
+    for view in reading.open_members() {
+        if Some(view) != focused {
+            prefs.reading_trails.entry(view).or_insert_with(|| {
+                let mut trail = tabard::ReadingTrail::default();
+                trail.visit(view);
+                if let Some(anchor) = prefs.reading_anchors.get(&view) {
+                    trail.anchor_current(anchor.clone());
+                }
+                trail
+            });
         }
     }
     if let Some(mut visit) = prefs.scope_navigation.current().cloned() {
@@ -129,7 +140,8 @@ mod tests {
         });
         let local = prefs.reading_trails[&duplicate].clone();
         let mut session = GraphshellFormeSession::new(workspace);
-        let apply = |w: &mut FormeWorkspace| restore(w, "one", json!("saved"), true, &reading);
+        let apply =
+            |w: &mut FormeWorkspace| restore(w, "one", json!("saved"), true, &reading, None);
         let kind = session.personal_edit(apply).unwrap();
         let failed = session.prepare_save(kind, 1).unwrap();
         assert!(session.finish_save(failed, Err("quota".into())).is_err());
@@ -158,6 +170,51 @@ mod tests {
     }
 
     #[test]
+    fn preferred_stack_and_local_trails_round_trip_without_seeding_a_peer() {
+        let owner = Uuid::new_v4();
+        let mut graph = Graph::new();
+        let mut workspace = FormeWorkspace::new(owner);
+        let [a, b, c, x] = [1, 2, 3, 4].map(Uuid::from_u128);
+        for id in [x, b, c, a] {
+            apply::add_node(
+                &mut graph,
+                Some(id),
+                format!("mere://{id}"),
+                Default::default(),
+            );
+            workspace.read(id, &graph).unwrap();
+        }
+        let mut pair = Workbench::new();
+        pair.open_split(&[b, c]);
+        let mut single = Workbench::new();
+        single.open_tile(a);
+        let prefs = &mut workspace.preferences;
+        prefs.reading_trails.remove(&c);
+        let mut local = tabard::ReadingTrail::default();
+        local.visit(x);
+        local.visit(b);
+        prefs.reading_trails.insert(b, local.clone());
+        let original = prefs.reading_trail.clone();
+        restore(&mut workspace, "one", json!("pair"), true, &pair, Some(b)).unwrap();
+        assert_eq!(workspace.preferences.reading_trail, local);
+        assert_eq!(workspace.preferences.reading_trails[&c].current(), Some(&c));
+        assert!(!workspace.preferences.reading_trails[&c].can_back());
+        restore(
+            &mut workspace,
+            "one",
+            json!("single"),
+            true,
+            &single,
+            Some(a),
+        )
+        .unwrap();
+        assert_eq!(workspace.preferences.reading_trail, original);
+        restore(&mut workspace, "one", json!("pair"), true, &pair, Some(c)).unwrap();
+        assert_eq!(workspace.preferences.focused_reading, Some(c));
+        assert_eq!(workspace.preferences.reading_trails[&b], local);
+    }
+
+    #[test]
     fn stale_or_rebound_views_cannot_replace_a_personal_frame() {
         let owner = Uuid::new_v4();
         let mut workspace = FormeWorkspace::new(owner);
@@ -179,7 +236,7 @@ mod tests {
             let mut layout = Workbench::new();
             assert!(layout.open_view_in_slot_of(view, Uuid::new_v4(), None));
             let result =
-                session.personal_edit(|w| restore(w, "one", json!("other"), true, &layout));
+                session.personal_edit(|w| restore(w, "one", json!("other"), true, &layout, None));
             assert!(result.is_err());
             assert!(session.pending_personal().is_none());
             assert_eq!(session.view().preferences.workspaces["one"], "current");

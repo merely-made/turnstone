@@ -1,4 +1,4 @@
-use super::{Command, Controls, Editor, Outcome, Workbench, WorkspaceRecord};
+use super::{Command, Controls, Editor, Outcome, Workbench, WorkspaceRecord, history};
 use crate::{
     action::Effect,
     app::App,
@@ -103,6 +103,70 @@ fn replace_layout(
     current.try_edit(limits, |layout| *layout = restored)
 }
 
+type Focus = std::collections::BTreeMap<crate::panes::PaneId, uuid::Uuid>;
+
+impl super::Workspace<'_> {
+    // Arrange or a follower often owns keyboard focus during Open. Record
+    // the document being read, not an incidental selection in the map.
+    fn bookmark(&self, app: &App, focus: &Focus) -> crate::scope_navigation::Visit {
+        use crate::scope_navigation::{ScopeBookmark, ScopeLevel};
+        let mut visit = app.scope_visit();
+        if self.frame.reading_active()
+            && let Some(pane) = self
+                .frame
+                .publisher()
+                .filter(|_| self.frame.reading_source())
+                .or_else(|| {
+                    self.frame
+                        .layout
+                        .pane_for_kind(crate::panes::kind::WORKBENCH)
+                })
+            && let Some(view) = self
+                .reading
+                .slot_views()
+                .filter_map(|slot| slot.members.get(slot.active).copied())
+                .find(|view| focus.get(&pane) == Some(view))
+                .or_else(|| {
+                    self.reading
+                        .slot_views()
+                        .find_map(|slot| slot.members.get(slot.active).copied())
+                })
+        {
+            let member = self.reading.document_for_view(view);
+            let current = self
+                .live_documents
+                .as_ref()
+                .and_then(|docs| docs.get(&view))
+                .copied()
+                .unwrap_or(member);
+            let target = crate::reading_view::ReadTarget {
+                pane,
+                member,
+                view: (view != member).then_some(view),
+                detached: false,
+            };
+            if visit.place.level != ScopeLevel::Document || visit.place.focus != Some(current) {
+                visit.place = visit.place.reading(self.graph, current);
+            }
+            visit.anchor = Some(ScopeBookmark {
+                reader: Some(pane),
+                view: Some(view),
+                map: self.frame.layout.pane_for_kind(crate::panes::kind::GRAPH),
+                reading: app.reading.anchors.get(&target).cloned(),
+            });
+        } else if visit.place.level == ScopeLevel::Document {
+            visit.place = visit.place.project(ScopeLevel::Graph, None, None);
+            visit.anchor = None;
+        }
+        visit
+    }
+}
+
+enum Request {
+    Edit(Command),
+    Traverse(bool),
+}
+
 impl App {
     pub(crate) fn write_arrangement(&mut self, write: Write) {
         if write.session != self.session_id
@@ -118,7 +182,15 @@ impl App {
     }
 
     pub(crate) fn named_arrangement(&mut self, command: Command) -> Vec<Effect> {
-        match self.change_arrangement(command) {
+        self.arrangement_request(Request::Edit(command))
+    }
+
+    pub(crate) fn traverse_arrangement(&mut self, forward: bool) -> Vec<Effect> {
+        self.arrangement_request(Request::Traverse(forward))
+    }
+
+    fn arrangement_request(&mut self, request: Request) -> Vec<Effect> {
+        match self.change_arrangement(request) {
             Ok(effects) => effects,
             Err(message) => {
                 self.reading.named.editor.notice(message);
@@ -127,8 +199,10 @@ impl App {
         }
     }
 
-    fn change_arrangement(&mut self, command: Command) -> Result<Vec<Effect>, String> {
-        if let Some(reason) = &self.reading.named.error {
+    fn change_arrangement(&mut self, request: Request) -> Result<Vec<Effect>, String> {
+        if matches!(request, Request::Edit(_))
+            && let Some(reason) = &self.reading.named.error
+        {
             return Err(reason.clone());
         }
         if let Some(reason) = &self.reading.workbench_error {
@@ -165,7 +239,12 @@ impl App {
                 }
             }
         }
-        let named = &mut self.reading.named;
+        let mut focus: Focus = frame
+            .layout
+            .iter_leaves()
+            .filter(|(_, content, _)| matches!(content, PaneContent::Workbench))
+            .filter_map(|(pane, _, _)| self.active_tile(pane).map(|view| (pane, view)))
+            .collect();
         let workspace = super::Workspace {
             app: &self.project,
             graph,
@@ -174,10 +253,29 @@ impl App {
             present: &present,
             live_documents: Some(documents),
         };
-        match named
-            .editor
-            .command(command, named.saved.as_ref(), workspace)?
-        {
+        let scope = &self.reading.scope;
+        let mut step = None;
+        let mut name = None;
+        let outcome = match request {
+            Request::Edit(command) => {
+                if let Command::Open(label) = &command {
+                    name = Some(label.clone());
+                }
+                let named = &mut self.reading.named;
+                named
+                    .editor
+                    .command(command, named.saved.as_ref(), workspace.clone())?
+            },
+            Request::Traverse(forward) => {
+                let value = history::crossing(&scope.navigation, &scope.crossings, forward)
+                    .ok_or("That arrangement is no longer on this path")?;
+                let (restored, previous) = workspace.traverse(value, forward)?;
+                focus = previous;
+                step = Some(forward);
+                Outcome::Open(Box::new(restored))
+            },
+        };
+        match outcome {
             Outcome::Changed => Ok(vec![Effect::Redraw]),
             Outcome::Save(data) => Ok(vec![
                 Effect::SaveArrangement(Box::new(Write {
@@ -189,6 +287,33 @@ impl App {
                 Effect::Redraw,
             ]),
             Outcome::Open(layout) => {
+                if scope.pending.is_some()
+                    || workspace
+                        .reading
+                        .open_members()
+                        .into_iter()
+                        .any(|view| self.content.surface_traversal_pending(view))
+                {
+                    return Err("Wait for navigation to finish".into());
+                }
+                let (navigation, edge) = if let Some(forward) = step {
+                    let mut navigation = scope.navigation.clone();
+                    if !navigation.step(forward) {
+                        return Err("That arrangement is no longer on this path".into());
+                    }
+                    (navigation, None)
+                } else {
+                    let edge = workspace.crossing(
+                        name.ok_or("Missing arrangement name")?,
+                        &layout,
+                        &focus,
+                    )?;
+                    let origin = workspace.bookmark(self, &focus);
+                    let destination = workspace.replaced(&layout).bookmark(self, &focus);
+                    let (nav, index) =
+                        history::append(scope.navigation.clone(), origin, destination)?;
+                    (nav, Some((index, edge)))
+                };
                 let super::Restored {
                     frame,
                     reading,
@@ -205,11 +330,19 @@ impl App {
                         ));
                     }
                 }
-                self.open_arrangement(graph, frame, reading)?;
+                self.open_arrangement(graph, frame, reading, &focus)?;
                 let mut effects = Vec::new();
                 for (view, origin, current) in live {
                     effects.extend(self.restore_live_document(view, origin, current));
                 }
+                if let Some((index, value)) = edge {
+                    self.reading.scope.crossings.insert(index, value);
+                }
+                self.reading.scope.reader =
+                    navigation.current().and_then(|v| v.anchor.as_ref()?.reader);
+                self.reading.scope.navigation = navigation;
+                self.reading.scope.hint = None;
+                effects.extend(self.arrangement_anchors());
                 effects.extend([
                     Effect::SaveSession,
                     Effect::SaveReadingPreferences,
@@ -220,11 +353,34 @@ impl App {
         }
     }
 
+    pub(crate) fn arrangement_anchors(&self) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        for (pane, content, _) in self.frisket.iter_leaves() {
+            if matches!(content, PaneContent::Workbench)
+                && let Some(layout) = self.workbench_for_pane(pane)
+            {
+                for slot in layout.slot_views() {
+                    if let Some(&view) = slot.members.get(slot.active) {
+                        let target = self.read_target(pane, view);
+                        if let Some(anchor) = self.reading.anchors.get(&target) {
+                            effects.push(Effect::RestoreReadingAnchor {
+                                target,
+                                anchor: anchor.clone(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        effects
+    }
+
     fn open_arrangement(
         &mut self,
         graph: GraphId,
         frame: WorkspaceRecord,
         workbench: Workbench,
+        focus: &Focus,
     ) -> Result<(), String> {
         let panes = frame
             .layout
@@ -244,6 +400,7 @@ impl App {
         let publisher = frame.publisher();
         let next = frame.next_identity();
         let forme = incipit::forme::FormeRef::Identity(*graph.as_uuid());
+        let views = workbench.open_members();
         let active: Vec<_> = workbench
             .slot_views()
             .filter_map(|slot| slot.members.get(slot.active).copied())
@@ -279,13 +436,26 @@ impl App {
                     self.publish_graph_context(pane);
                 },
                 PaneContent::Workbench => {
-                    let view = self
-                        .reading
-                        .active
+                    let view = focus
                         .get(&pane)
-                        .map(|t| t.id())
+                        .copied()
                         .filter(|id| active.contains(id))
                         .or_else(|| active.first().copied());
+                    // Seed each new showing independently, including the
+                    // ones that will only receive focus later. Otherwise a
+                    // first click on C inherits B's lineage.
+                    for &id in &views {
+                        let target = self.read_target(pane, id);
+                        self.reading.trails.entry(target).or_insert_with(|| {
+                            let mut trail = tabard::ReadingTrail::default();
+                            trail.visit(crate::reading_view::ReadVisit {
+                                graph,
+                                member: target.member,
+                                view: target.view,
+                            });
+                            trail
+                        });
+                    }
                     if let Some(view) = view {
                         self.remember_reading(self.read_target(pane, view));
                     } else {
@@ -302,7 +472,6 @@ impl App {
             Some(PaneContent::Orrery) => FocusTarget::Graph(current),
             _ => FocusTarget::Pane(current),
         };
-        self.capture_scope_origin();
         Ok(())
     }
 }

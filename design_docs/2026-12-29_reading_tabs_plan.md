@@ -15,6 +15,8 @@ dragging. Preserve hidden singleton strips, scaling and unrelated headers.
 
 ## Findings
 
+- 2026-12-30: [D127](2026-12-30_arrangement_history_plan.md) supersedes the earlier observation about Back. Named Open now counts as one compass step.
+
 - 2026-12-29: [Read placement](../src/workbench_tiling.rs) used a measurement
   shared with Roster. Read lays out the reading toolbar and the document
   below the strip. A stylesheet change alone would leave unused space.
