@@ -47,6 +47,9 @@ struct OpenedDocument {
     events: Receiver<HubEvent>,
 }
 
+type ClipTicket = authoring_host::command::Ticket;
+type ClipReply = (ClipTicket, Sender<(ClipTicket, KnotClipStatus)>);
+
 enum HubCommand {
     Open {
         registration: u64,
@@ -64,6 +67,7 @@ enum HubCommand {
         address: String,
         clip: PendingClip,
         status: Arc<Mutex<KnotClipStatus>>,
+        reply: Option<ClipReply>,
     },
     Effect {
         registration: u64,
@@ -139,6 +143,8 @@ pub enum KnotClipStatus {
     Ready,
     Sending,
     Saved,
+    SavedWithoutCitation { revision: String },
+    Unconfirmed,
     Stale,
     Rejected(String),
 }

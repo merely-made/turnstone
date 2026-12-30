@@ -1,0 +1,38 @@
+settle 10
+key escape
+resize 1400 1000
+act New research note
+settle 90
+open ${OTHER_NOTE}
+settle 55
+act Toggle live content
+settle 45
+assert content-live
+open ${CLIP_SITE}/source.html
+settle 60
+act Toggle live content
+settle 55
+assert content-live
+act Read page
+settle 32
+drag 17 325 206 325
+act id:knot:choose-clip-destination
+settle 12
+assert a11y Clip once to alternate.djot
+assert a11y Clip once to research-
+capture choices
+key escape
+settle 20
+act id:knot:choose-clip-destination
+settle 12
+key enter
+settle 120
+drag 226 325 483 325
+act id:knot:clip-to-notebook
+settle 150
+act Open Transcript pane
+settle 20
+capture saved
+assert a11y cancelled
+assert a11y clip saved
+assert snap capture-errors == 0

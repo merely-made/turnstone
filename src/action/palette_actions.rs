@@ -73,6 +73,10 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Search saved sources", Action::SearchSavedSources),
         ("Ask saved sources", Action::OpenAnswers),
         ("New research note", Action::NewResearchNote),
+        #[cfg(feature = "authoring")]
+        shared(Action::ClipToNotebook { choose: false }),
+        #[cfg(feature = "authoring")]
+        shared(Action::ClipToNotebook { choose: true }),
         ("Open research note", Action::OpenResearchNote),
         #[cfg(feature = "audio")]
         (

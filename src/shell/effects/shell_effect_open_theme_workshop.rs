@@ -67,6 +67,10 @@ impl Shell {
                 self.copy_text(&text);
             },
             Effect::CreateResearchNote { generation } => self.create_research_note(generation),
+            #[cfg(feature = "authoring")]
+            Effect::ClipToNotebook(request) => self.offer_notebook_clip(*request),
+            #[cfg(feature = "authoring")]
+            Effect::ClipDestination { prompt, index } => self.choose_clip_destination(prompt, index),
             Effect::ChooseResearchNote { choice } => self.choose_research_note(choice),
             Effect::ChooseKnotDocumentFile { read_only } => {
                 if let Some(path) = rfd::FileDialog::new()

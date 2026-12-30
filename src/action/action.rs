@@ -293,6 +293,10 @@ pub enum Action {
     ShowDownloads,
     OpenAnswers,
     NewResearchNote,
+    #[cfg(feature = "authoring")]
+    ClipToNotebook { choose: bool },
+    #[cfg(feature = "authoring")]
+    ClipDestination { prompt: uuid::Uuid, index: usize },
     OpenResearchNote,
     ChooseResearchNote {
         choice: crate::app::research_note_arms::NoteChoice,

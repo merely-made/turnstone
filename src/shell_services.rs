@@ -124,6 +124,12 @@ pub enum ShellIntent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShellOutcome {
     Pending,
+    #[cfg(feature = "authoring")]
+    SavedWithoutCitation { revision: String },
+    #[cfg(feature = "authoring")]
+    Unconfirmed,
+    #[cfg(feature = "authoring")]
+    Cancelled,
     Completed { summary: String },
     Rejected { message: String },
 }

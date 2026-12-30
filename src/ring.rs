@@ -292,6 +292,8 @@ pub fn ring_of(action: &Action) -> Ring {
         | ChooseResearchNote { .. } | CommitResearchNote { .. }
         | InspectKeptIdentity { .. }
         | ResearchNoteCreated { .. } => Ring::HostOnly,
+        #[cfg(feature = "authoring")]
+        ClipToNotebook { .. } | ClipDestination { .. } => Ring::HostOnly,
     }
 }
 

@@ -65,6 +65,9 @@ fn open(app: &mut App) {
     );
 }
 
+#[cfg(feature = "authoring")]
+mod notebook;
+
 #[test]
 fn doubled_back_wins_over_x_and_direct_history_keeps_the_peer() {
     let Study {

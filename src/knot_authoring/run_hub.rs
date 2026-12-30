@@ -53,8 +53,9 @@ pub(super) fn run_hub(
                 address,
                 clip,
                 status,
+                reply,
             }) => {
-                insert_clip(
+                let outcome = insert_clip(
                     &mut retained,
                     &mut mounted,
                     &mut bindings,
@@ -66,6 +67,10 @@ pub(super) fn run_hub(
                     &wake,
                     visiting,
                 );
+                if let Some((ticket, send)) = reply {
+                    let _ = send.send((ticket, outcome));
+                    wake();
+                }
             },
             Ok(HubCommand::Effect {
                 registration,

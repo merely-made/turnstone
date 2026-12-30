@@ -175,6 +175,8 @@ pub struct Shell {
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
     pub(super) knot_evidence_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,
+    #[cfg(feature = "authoring")]
+    pub(super) notebook: super::notebook::Commands,
     pub(super) reader_quotes: saved_reader_quotes::SavedReaderQuotes,
     #[cfg(feature = "authoring")]
     pub(super) pending_reader_note_jump: Option<reader_note_jump::PendingReaderNoteJump>,

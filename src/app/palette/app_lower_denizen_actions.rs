@@ -379,7 +379,10 @@ impl App {
                     } else {
                         STATIC_COMMANDS
                     };
-                    cambium::Command::new(label.clone(), label.clone(), category, effect)
+                    // Owner-provided verbs can have stable ids without
+                    // being part of Cambium's built-in vocabulary.
+                    let id = shared.unwrap_or(&label);
+                    cambium::Command::new(id, label.clone(), category, effect)
                 },
             };
             command.effect = effect;

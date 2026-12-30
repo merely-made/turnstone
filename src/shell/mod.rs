@@ -60,6 +60,8 @@ mod reading_edge;
 mod render;
 mod renderers;
 mod research_notes;
+#[cfg(feature = "authoring")]
+mod notebook;
 mod retained_clips;
 mod saved_reader_quotes;
 mod saved_sources;

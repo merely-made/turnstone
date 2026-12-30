@@ -24,7 +24,7 @@ struct TranscriptRow {
     id: ShellEntryId,
     input: String,
     outcome: String,
-    pending: bool,
+    repeatable: bool,
 }
 
 struct TranscriptState {
@@ -53,6 +53,14 @@ fn input_text(entry: &ShellEntry) -> String {
 fn outcome_text(entry: &ShellEntry) -> String {
     match &entry.outcome {
         ShellOutcome::Pending => "running".to_string(),
+        #[cfg(feature = "authoring")]
+        ShellOutcome::SavedWithoutCitation { .. } => {
+            crate::knot_authoring::KnotClipStatus::MISSING_CITATION.into()
+        },
+        #[cfg(feature = "authoring")]
+        ShellOutcome::Unconfirmed => crate::knot_authoring::KnotClipStatus::Unconfirmed.label(),
+        #[cfg(feature = "authoring")]
+        ShellOutcome::Cancelled => "cancelled".into(),
         ShellOutcome::Completed { summary } => summary.clone(),
         ShellOutcome::Rejected { message } => format!("refused: {message}"),
     }
@@ -66,14 +74,29 @@ fn intent_text(entry: &ShellEntry) -> String {
     }
 }
 
+fn row_input(entry: &ShellEntry) -> String {
+    #[cfg(feature = "authoring")]
+    if matches!(
+        &entry.resolved_intent,
+        ShellIntent::Command {
+            action: crate::action::Action::ClipToNotebook { .. },
+            ..
+        }
+    ) {
+        // Show the result before a long command label pushes it off screen.
+        return crate::app::notebook::operation(false).label.into();
+    }
+    format!("{} - {}", input_text(entry), intent_text(entry))
+}
+
 fn rows_from(transcript: &ShellTranscript) -> Vec<TranscriptRow> {
     let mut rows: Vec<TranscriptRow> = transcript
         .entries()
         .map(|entry| TranscriptRow {
             id: entry.id,
-            input: format!("{} - {}", input_text(entry), intent_text(entry)),
+            input: row_input(entry),
             outcome: outcome_text(entry),
-            pending: matches!(entry.outcome, ShellOutcome::Pending),
+            repeatable: entry.repeatable(),
         })
         .collect();
     rows.reverse();
@@ -86,7 +109,7 @@ fn transcript_pane_view(state: &TranscriptState) -> TranscriptView {
         .iter()
         .map(|row| {
             let text = format!("{} - {}", row.input, row.outcome);
-            if row.pending {
+            if !row.repeatable {
                 ListRow::muted(text)
             } else {
                 ListRow::action(text)
@@ -104,7 +127,8 @@ fn transcript_pane_view(state: &TranscriptState) -> TranscriptView {
         &sections,
         |state: &mut TranscriptState, _si: usize, ri: usize| -> Option<TranscriptPaneAction> {
             let row = state.rows.get(ri)?;
-            (!row.pending).then_some(TranscriptPaneAction::Repeat(row.id))
+            row.repeatable
+                .then_some(TranscriptPaneAction::Repeat(row.id))
         },
     );
 
@@ -134,9 +158,7 @@ impl TranscriptPane {
             .as_ref()
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
-        let state = TranscriptState {
-            rows: Vec::new(),
-        };
+        let state = TranscriptState { rows: Vec::new() };
         let runner = TranscriptRunner::new_at(
             dom.clone(),
             mount
@@ -183,7 +205,8 @@ impl TranscriptPane {
     }
     pub(crate) fn reveal_focus(&mut self) {
         if let Some(node) = self.runner.focus() {
-            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+            self.layout
+                .reveal(&self.dom.borrow(), node, &mut self.scroll);
         }
     }
     pub(crate) fn inline_accepts_text(&self) -> bool {
@@ -345,6 +368,39 @@ mod tests {
             pane.click(x, y, W, H).is_empty(),
             "a pending row is inert, not repeatable"
         );
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn notebook_partial_save_is_visible_but_cannot_repeat_the_write() {
+        let mut transcript = ledger();
+        let entry = transcript.record(
+            ShellInput::Omnibar("private passage".into()),
+            ShellIntent::Command {
+                label: "Clip to notebook".into(),
+                action: crate::action::Action::ClipToNotebook { choose: false },
+            },
+            ContextSnapshot::default(),
+            EntryPrivacy::Redacted,
+        );
+        transcript.complete(
+            entry,
+            ShellOutcome::SavedWithoutCitation {
+                revision: "private revision".into(),
+            },
+        );
+        let mut pane = synced(&transcript);
+        let row = taproot::Selector::class("list-row");
+        let (x, y) = pane
+            .resolve(
+                &row.clone()
+                    .containing("Passage saved. Citation not retained."),
+                RECT,
+            )
+            .unwrap();
+        assert!(pane.resolve(&row.containing("private"), RECT).is_none());
+        assert!(pane.click(x, y, W, H).is_empty());
+        assert!(transcript.replay(entry).is_none());
     }
 
     #[test]

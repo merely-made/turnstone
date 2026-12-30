@@ -40,6 +40,8 @@ mod research_clip_arms;
 mod research_compare_arms;
 mod research_compare_rows;
 pub(crate) mod research_note_arms;
+#[cfg(feature = "authoring")]
+pub(crate) mod notebook;
 mod research_record_commit;
 mod research_record_completion;
 mod research_record_index;

@@ -4,6 +4,8 @@ use super::*;
 pub enum OmnibarMode {
     #[default]
     Address,
+    #[cfg(feature = "authoring")]
+    ClipDestination { prompt: uuid::Uuid, labels: Vec<String> },
     CapturedPages,
     CatalogueSites {subject:Option<u8>},
     ReviewListings(crate::place::catalogue::ListingReview),

@@ -499,6 +499,10 @@ impl App {
                 chosen,
             } => self.set_answer_selection(generation, expected, chosen),
             Action::OpenAnswers => self.open_answers(),
+            #[cfg(feature = "authoring")]
+            Action::ClipToNotebook { choose } => self.begin_notebook_clip(choose),
+            #[cfg(feature = "authoring")]
+            Action::ClipDestination { prompt, index } => self.choose_notebook_destination(prompt, index),
             Action::NewResearchNote => vec![Effect::CreateResearchNote {
                 generation: self.source_capture_generation,
             }],

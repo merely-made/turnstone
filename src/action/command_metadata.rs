@@ -8,6 +8,8 @@ use cambium::EffectClass;
 
 pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
     let effect = match action {
+        #[cfg(feature = "authoring")]
+        Action::ClipToNotebook { .. } | Action::ClipDestination { .. } => EffectClass::DomainTruth,
         Action::ContentNavigationCommitted { .. }
         | Action::ContentTitleChanged { .. }
         | Action::KeepNode { .. }

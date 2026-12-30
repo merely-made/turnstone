@@ -526,6 +526,8 @@ impl Shell {
             knot_notes_root,
             knot_evidence_root,
             clip_offers: HashMap::new(),
+            #[cfg(feature = "authoring")]
+            notebook: Default::default(),
             reader_quotes: Default::default(),
             #[cfg(feature = "authoring")]
             pending_reader_note_jump: None,

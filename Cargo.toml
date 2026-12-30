@@ -124,6 +124,7 @@ graphshell-host = { git = "https://github.com/merely-made/graphshell.git", branc
 graphshell-rdf-trail = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 notochord = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 knot = { package = "knot-editor", git = "https://github.com/merely-made/knot-editor.git", branch = "main", default-features = false, optional = true }
+authoring-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
 knot-versions = { git = "https://github.com/merely-made/knot-editor.git", branch = "main" }
 knot-composition = { git = "https://github.com/merely-made/knot-editor.git", branch = "main" }
 knot-document = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", features = ["engine", "highlight"] }
@@ -250,7 +251,7 @@ default = ["canvas-gpu-nodes", "proxy-script"]
 proxy-script = ["fetch/proxy-script"]
 canvas-gpu-nodes = ["cartography/gpu-nodes"]
 canvas-gpu = ["canvas-gpu-nodes", "cartography/gpu"]
-authoring = ["dep:knot", "knot/peers", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
+authoring = ["dep:knot", "dep:authoring-host", "knot/peers", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
 peers = ["authoring", "graphshell-host/native", "dep:transport", "dep:commons", "dep:gemot", "moot-port/captured-web", "dep:stickleback", "dep:murm-sync", "dep:mien"]
 place-reticulum = ["peers", "transport/reticulum", "murm-sync/sync-lane"]
 peer-tests = ["peers", "transport/test-identity"]

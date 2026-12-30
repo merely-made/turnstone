@@ -97,6 +97,8 @@ impl Shell {
         self.service_private_custody();
         self.drain_clip_reads();
         self.drain_clip_retains();
+        #[cfg(feature = "authoring")]
+        self.drain_notebook_commands();
         self.drain_documents();
         self.drain_clip_imports();
         self.drain_clip_actions();
