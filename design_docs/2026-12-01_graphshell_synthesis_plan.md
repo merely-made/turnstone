@@ -950,6 +950,14 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area chrome · amends graphshell-synthesis D127 · draws on graphshell-synthesis D87 · draws on graphshell-synthesis D88 · draws on graphshell-synthesis D89 · plans graphshell-synthesis P7 · summary Choose tab pages and layout crossings from the Back menu
 
+- **D129. Mirror the Back menu on Forward (Mark, 2026-12-30).**
+
+  Mark: “Can we do the same thing for Forward?”
+
+  Outcome: applies D128 in the other direction. Right-click or hold Forward to choose later pages of this showing and arrangements on the current Forward path. Use › for pages and » for crossings, with the ordinary Forward destination first. Restore the chosen crossing's saved placement, even if its catalog entry has changed. A new branch replaces the abandoned Forward choices. The same keyboard, cancellation and pending-navigation rules apply in both directions.
+
+  Links: area chrome · draws on graphshell-synthesis D128 · draws on graphshell-synthesis D127 · plans graphshell-synthesis P7 · summary Mirror the history menu on Forward
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -1806,6 +1814,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-30: D129. [Forward menu](2026-12-30_back_menu_plan.md) mirrors the Back choices along the selected branch.
 - 2026-12-30: D128. [Back menu](2026-12-30_back_menu_plan.md) puts tab history and arrangement crossings on the compass.
 - 2026-12-30: D127. [Arrangement history](2026-12-30_arrangement_history_plan.md) gives Back and Forward the two sides of a named Open.
 - 2026-12-29: D126. [Reading tab size](2026-12-29_reading_tabs_plan.md) sets the reading strip’s height and tab width cap independently of other headers.

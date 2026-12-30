@@ -253,10 +253,10 @@ impl ChromeSurfaces {
             }
         });
         let asked = self.runner.state().connection.panel.is_some();
-        let opening_back = self.runner.state().menu == Some(ChromeMenu::Back)
-            && self.runner.state().back_rows.is_empty();
+        let opening_history = self.history_menu_shown()
+            && self.runner.state().history_rows.is_empty();
         self.runner.update(|state| {
-            if (open && !(state.open && matches!(state.menu, Some(ChromeMenu::Activity(..) | ChromeMenu::Back))))
+            if (open && !(state.open && matches!(state.menu, Some(ChromeMenu::Activity(..) | ChromeMenu::History(_)))))
                 || decision.is_some()
                 || state.layout != chrome.layout
                 || state.focused_node != focused
@@ -264,11 +264,13 @@ impl ChromeSurfaces {
                 state.menu = None;
                 state.documents_start = 0;
             }
-            if state.menu != Some(ChromeMenu::Back) {
-                state.back_rows.clear();
-            } else if opening_back {
-                state.back_rows = app.back_stops();
-                if state.back_rows.is_empty() { state.menu = None; }
+            if let Some(ChromeMenu::History(direction)) = state.menu {
+                if opening_history {
+                    state.history_rows = app.history_stops(direction);
+                    if state.history_rows.is_empty() { state.menu = None; }
+                }
+            } else {
+                state.history_rows.clear();
             }
             state.focus_cards = app.focus_card_views();
             state.connection.sync(app.connection_panel());
@@ -422,7 +424,7 @@ impl ChromeSurfaces {
             }
         }
         self.appearance = chrome.appearance.clone();
-        if opening_back { self.settle_menu_keys(); }
+        if opening_history { self.settle_menu_keys(); }
         self.settle_shown_menu();
         self.hold_menu(menu_offset, false);
         self.absorb_dom_mutations();

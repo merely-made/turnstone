@@ -51,7 +51,7 @@ pub struct ScopeState {
 mod tests;
 
 mod presentation;
-mod back_menu;
+mod history_menu;
 
 enum CompassStep<'a> {
     Page,

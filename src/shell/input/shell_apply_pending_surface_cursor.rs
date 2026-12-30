@@ -53,8 +53,8 @@ impl Shell {
         else {
             return;
         };
-        if button == MouseButton::Left && let Some(go) = self.chrome.release_back(None,x,y) {
-            self.finish_back_press(go);
+        if button == MouseButton::Left && let Some(intent) = self.chrome.release_history(None,x,y) {
+            dispatch_primary_chrome_press(self, Some(intent));
             return;
         }
         if captured.is_none()
@@ -241,12 +241,6 @@ impl Shell {
         self.deliver_touch_contact_in(0, host_id, phase, x, y, pressure, altitude_angle);
     }
 
-    fn finish_back_press(&mut self, go:bool) {
-        use cambium::scope_navigation::{ScopeCommand,ScopeDirection};
-        if go { self.act(Action::Scope(ScopeCommand::Navigate(ScopeDirection::Back))); }
-        else { self.request_redraw(); }
-    }
-
     pub(in super::super) fn deliver_touch_contact_in(
         &mut self,
         window: u64,
@@ -268,21 +262,23 @@ impl Shell {
             use inker::PointerPhase::*;
             let finger = Some(host_id);
             match phase {
-                Down if self.chrome.back_menu_shown() => {
+                Down if self.chrome.history_menu_shown() => {
                     let intent = self.chrome.click(0,x,y,self.width.max(1),self.height.max(1))
                         .into_iter().next();
                     dispatch_primary_chrome_press(self,intent);
                     return;
                 }
-                Down if !self.chrome.has_menu() && self.chrome.over_back(x,y) => {
-                    self.chrome.start_back(finger,x,y);
-                    return;
+                Down if !self.chrome.has_menu() => {
+                    if let Some(direction) = self.chrome.history_at(x,y) {
+                        self.chrome.start_history(direction,finger,x,y);
+                        return;
+                    }
                 }
-                Move if self.chrome.move_back(finger,x,y) => return,
-                Up | Cancel if self.chrome.move_back(finger,x,y) => {
-                    if matches!(phase,Cancel) { self.chrome.cancel_back(); }
-                    if let Some(go) = self.chrome.release_back(finger,x,y) {
-                        self.finish_back_press(go);
+                Move if self.chrome.move_history(finger,x,y) => return,
+                Up | Cancel if self.chrome.move_history(finger,x,y) => {
+                    if matches!(phase,Cancel) { self.chrome.cancel_history(); }
+                    if let Some(intent) = self.chrome.release_history(finger,x,y) {
+                        dispatch_primary_chrome_press(self, Some(intent));
                     }
                     return;
                 }

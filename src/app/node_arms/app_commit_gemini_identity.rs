@@ -551,14 +551,15 @@ impl App {
         let Some(url) = self.graph_runtimes.canvas_mut(graph).and_then(|canvas| {
             leave_page(canvas, node, |canvas| {
                 // Multi-stop jumps are prevalidated against this projection.
-                for _ in 1..distance {
-                    canvas.member_history_back(node)?;
+                let mut url = None;
+                for _ in 0..distance {
+                    url = Some(if back {
+                        canvas.member_history_back(node)?
+                    } else {
+                        canvas.member_history_forward(node)?
+                    });
                 }
-                if back {
-                    canvas.member_history_back(node)
-                } else {
-                    canvas.member_history_forward(node)
-                }
+                url
             })
         }) else {
             return vec![Effect::Redraw];

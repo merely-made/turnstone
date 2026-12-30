@@ -159,7 +159,7 @@ pub(super) fn source(control: Child, role: &'static str) -> Child {
 }
 
 pub(in crate::web_tree) fn menu(page: &TreePage) -> Option<Child> {
-    if let Some(menu) = scope_navigation::back_menu::popup(page) { return Some(menu); }
+    if let Some(menu) = scope_navigation::history_menu::popup(page) { return Some(menu); }
     let interaction = &page.forme.as_ref()?.stage.activities;
     if let Some((x, y, w, h)) = interaction.cue {
         return Some(Box::new(el("div", ()).attr("class", "forme-drop-cue")
@@ -214,7 +214,7 @@ pub(in crate::web_tree) fn menu(page: &TreePage) -> Option<Child> {
 }
 
 pub(in crate::web_tree) fn menu_key(page: &mut TreePage, key: &Key) -> bool {
-    if scope_navigation::back_menu::key(page,key) { return true; }
+    if scope_navigation::history_menu::key(page,key) { return true; }
     let Some(pane) = &mut page.forme else {
         return false;
     };

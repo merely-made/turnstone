@@ -1,4 +1,5 @@
 use super::*;
+use crate::panes::named::history::menu::Direction;
 use crate::{
     action::{Action, Effect},
     app::App,
@@ -180,6 +181,7 @@ fn a_different_open_replaces_only_the_active_forward_branch() {
     } = study();
     open(&mut app);
     app.update(Action::NavBack);
+    let stale = app.history_stops(Direction::Forward)[0].clone();
     app.update(Action::NamedArrangement(Command::Create("Other".into())));
     let effects = app.update(Action::NamedArrangement(Command::Apply));
     for effect in effects {
@@ -193,6 +195,11 @@ fn a_different_open_replaces_only_the_active_forward_branch() {
         app.scope_controls().forward,
         Some(HistoryTarget::Trail("Other".into()))
     );
+    let forward = app.history_stops(Direction::Forward);
+    assert_eq!(forward.len(), 1);
+    assert_eq!(forward[0].title, "Other");
+    app.update(Action::HistoryTo(stale));
+    assert_eq!(app.history_stops(Direction::Forward), forward);
 }
 
 #[test]
@@ -209,7 +216,7 @@ fn failed_traversal_and_failed_open_leave_both_levels_and_cursor_untouched() {
     let edge = app.reading.scope.crossings.values_mut().next().unwrap();
     edge["before"]["panes"] = serde_json::Value::Null;
     for action in [
-        Action::BackTo(app.back_stops()[0].clone()),
+        Action::HistoryTo(app.history_stops(Direction::Back)[0].clone()),
         Action::NavBack,
         Action::NamedArrangement(Command::Open("Gone".into())),
     ] {
@@ -289,14 +296,14 @@ fn a_surface_that_attaches_after_open_steps_its_link_before_the_layout() {
     app.update(commit("https://study.test/d"));
     assert_ne!(app.live_document(target), b);
     assert_eq!(app.scope_controls().back, Some(HistoryTarget::Page));
-    let rows = app.back_stops();
+    let rows = app.history_stops(Direction::Back);
     assert_eq!(rows.len(), 2, "{rows:?}");
     assert!(matches!(rows[0].jump, history::menu::Jump::Surface {from, ..} if from == b));
     assert!(matches!(rows[1].jump, history::menu::Jump::Layout { .. }));
     app.update(Action::NavBack);
     assert_eq!(app.scope_controls().back, None);
-    assert!(app.back_stops().is_empty());
-    app.update(Action::BackTo(rows[1].clone()));
+    assert!(app.history_stops(Direction::Back).is_empty());
+    app.update(Action::HistoryTo(rows[1].clone()));
     app.update(Action::NavBack);
     assert!(app.workbench_for_pane(pane).unwrap().has_tile(c));
     app.update(commit("https://study.test/b"));
@@ -321,23 +328,23 @@ fn back_menu_interleaves_the_layout_with_one_tabs_pages() {
     open(&mut app);
     let peer = ReadTarget::primary(pane, c);
     let other = app.reading.trails[&peer].clone();
-    let rows = app.back_stops();
+    let rows = app.history_stops(Direction::Back);
     assert_eq!(rows.len(), 2, "{rows:?}");
     assert!(rows[0].text().starts_with('«') && rows[0].name().contains("layout"));
     assert!(rows[1].text().starts_with('‹'));
     assert!(matches!(rows[1].jump, Jump::Reader {to,..} if to==x));
     app.update(Action::ReadGraphMember(d));
-    let newer = app.back_stops();
+    let newer = app.history_stops(Direction::Back);
     assert_eq!(newer.len(), 3, "{newer:?}");
     assert!(matches!(newer[0].jump, Jump::Reader {to,..} if to==b));
     assert!(matches!(newer[1].jump, Jump::Layout { distance: 2, .. }));
-    app.update(Action::BackTo(rows[1].clone()));
+    app.update(Action::HistoryTo(rows[1].clone()));
     assert_eq!(
         app.focused_read_target().unwrap().member,
         d,
         "stale selection"
     );
-    app.update(Action::BackTo(newer[2].clone()));
+    app.update(Action::HistoryTo(newer[2].clone()));
     assert_eq!(app.focused_read_target().unwrap().member, x);
     assert_eq!(app.reading.trails[&peer], other);
     assert!(app.workbench_for_pane(pane).unwrap().has_tile(c));
@@ -346,11 +353,11 @@ fn back_menu_interleaves_the_layout_with_one_tabs_pages() {
         assert_eq!(app.focused_read_target().unwrap().member, dest);
     }
     let layout = app
-        .back_stops()
+        .history_stops(Direction::Back)
         .into_iter()
         .find(|s| matches!(s.jump, Jump::Layout { .. }))
         .unwrap();
-    app.update(Action::BackTo(layout));
+    app.update(Action::HistoryTo(layout));
     assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
     app.update(Action::NavForward);
     assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [b, c]);
@@ -369,18 +376,118 @@ fn back_menu_repeated_layouts_choose_an_exact_crossing() {
         open(&mut app);
     }
     let layouts: Vec<_> = app
-        .back_stops()
+        .history_stops(Direction::Back)
         .into_iter()
         .filter(|s| matches!(s.jump, Jump::Layout { .. }))
         .collect();
     assert_eq!(layouts.len(), 3);
     assert_eq!(layouts[0].text(), layouts[1].text());
     assert_ne!(layouts[0].jump, layouts[1].jump);
-    app.update(Action::BackTo(layouts[2].clone()));
+    app.update(Action::HistoryTo(layouts[2].clone()));
     assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
     for _ in 0..3 {
         app.update(Action::NavForward);
         assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [b, c]);
     }
     assert!(app.reading.scope.crossing(true).is_none());
+}
+
+#[test]
+fn forward_menu_jumps_to_the_selected_layout_after_resume_without_a_catalog() {
+    use history::menu::Jump;
+    let Study {
+        mut app,
+        root,
+        pane,
+        members: [a, b, c, ..],
+    } = study();
+    for _ in 0..3 {
+        open(&mut app);
+    }
+    for _ in 0..3 {
+        app.update(Action::NavBack);
+    }
+    app.reading.save(root.path()).unwrap();
+    app.reading = ReadingState::load(root.path());
+    assert_eq!(app.reading.load_error, None);
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
+    let stops = app.history_stops(Direction::Forward);
+    assert_eq!(stops.len(), 3, "{stops:?}");
+    assert!(
+        stops
+            .iter()
+            .all(|s| s.text() == "»  Notes" && s.name().contains("layout"))
+    );
+    assert_ne!(stops[0], stops[1]);
+    assert!(matches!(stops[1].jump, Jump::Layout { distance: 2, .. }));
+    app.update(Action::HistoryTo(stops[1].clone()));
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [b, c]);
+    assert_eq!(app.history_stops(Direction::Forward).len(), 1);
+    app.update(Action::NavBack);
+    app.update(Action::NavBack);
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
+}
+
+#[test]
+fn forward_menu_keeps_local_pages_beside_the_layout_and_preserves_the_peer() {
+    use history::menu::Jump;
+    let Study {
+        mut app,
+        root: _root,
+        pane,
+        members: [a, b, c, d, x],
+    } = study();
+    open(&mut app);
+    let peer = ReadTarget::primary(pane, c);
+    let other = app.reading.trails[&peer].clone();
+    app.update(Action::ReadGraphMember(d));
+    app.update(Action::NavBack);
+    app.update(Action::TabHistory(false));
+    assert_eq!(app.focused_read_target().unwrap().member, x);
+    let pages = app.history_stops(Direction::Forward);
+    assert_eq!(pages.len(), 2, "{pages:?}");
+    assert!(pages[0].text().starts_with('›') && pages[0].name().contains("Next page"));
+    assert!(matches!(pages[0].jump,Jump::Reader{to,..} if to==b));
+    assert!(matches!(pages[1].jump,Jump::Reader{to,..} if to==d));
+    app.update(Action::HistoryTo(pages[1].clone()));
+    assert_eq!(app.focused_read_target().unwrap().member, d);
+    assert_eq!(app.reading.trails[&peer], other);
+    assert!(app.workbench_for_pane(pane).unwrap().has_tile(c));
+    app.update(Action::NavBack);
+    assert_eq!(app.focused_read_target().unwrap().member, b);
+    app.update(Action::NavBack);
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
+}
+
+#[test]
+fn forward_menu_orders_the_immediate_layout_before_other_forward_pages() {
+    use history::menu::Jump;
+    let Study {
+        mut app,
+        root: _root,
+        pane,
+        members: [a, b, c, d, ..],
+    } = study();
+    let graph = app.graph_for_pane(pane).unwrap();
+    let trail = app
+        .reading
+        .trails
+        .entry(ReadTarget::primary(pane, a))
+        .or_default();
+    for member in [a, d] {
+        trail.visit(ReadVisit {
+            graph,
+            member,
+            view: None,
+        });
+    }
+    trail.step(false);
+    open(&mut app);
+    app.update(Action::NavBack);
+    let rows = app.history_stops(Direction::Forward);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(matches!(rows[0].jump, Jump::Layout { .. }));
+    assert!(matches!(rows[1].jump,Jump::Reader{to,..} if to==d));
+    app.update(Action::HistoryTo(rows[0].clone()));
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [b, c]);
 }

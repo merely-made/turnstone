@@ -191,36 +191,33 @@ impl TreePage {
             trail.anchor_current(anchor.clone());
         }
         let Some(path) = (0..distance)
-            .map(|_| trail.step(forward))
+            .map(|_| Some((trail.step(forward)?, trail.current_anchor().cloned())))
             .collect::<Option<Vec<_>>>()
         else {
             return;
         };
-        let Some(&destination) = path.last() else {
+        let Some((destination, anchor)) = path.last().cloned() else {
             return;
         };
-        let anchor = trail.current_anchor().cloned();
         if let Some(anchor) = &anchor {
             anchors.insert(destination, anchor.clone());
         }
         let mut scope = scope_navigation::copy_scope(page);
-        for member in path {
-            if turnstone::panes::named::history::crossing(
-                &scope,
-                &pane.model().preferences.arrangement_crossings,
-                forward,
-            )
-            .is_some()
-                || !scope.destination(forward).is_some_and(|next| {
-                    next.place.level == graphshell::scope_policy::ScopeLevel::Document
-                        && next.place.focus == Some(member)
-                        && next.place.graph == pane.model().document.graph_id
-                })
-            {
-                break;
-            }
-            scope.step(forward);
-        }
+        turnstone::panes::named::history::menu::align_reader(
+            &mut scope,
+            &pane.model().preferences.arrangement_crossings,
+            forward,
+            &path,
+            |next, (member, _)| {
+                next.place.level == graphshell::scope_policy::ScopeLevel::Document
+                    && next.place.focus == Some(*member)
+                    && next.place.graph == pane.model().document.graph_id
+            },
+            |here, (member, anchor)| {
+                here.place = here.place.reading(here.place.graph, *member);
+                here.anchor = anchor.clone();
+            },
+        );
         if let Some(mut current) = scope.current().cloned() {
             current.place = current.place.reading(current.place.graph, destination);
             current.anchor = anchor.clone();

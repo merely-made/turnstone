@@ -1065,6 +1065,14 @@ draws_on = ["graphshell-synthesis D87", "graphshell-synthesis D88", "graphshell-
 amends = ["graphshell-synthesis D127"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D129"]
+title = "Mirror the Back menu on Forward (Mark, 2026-12-30)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Mirror the history menu on Forward"
+draws_on = ["graphshell-synthesis D127", "graphshell-synthesis D128"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

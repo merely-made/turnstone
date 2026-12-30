@@ -185,12 +185,8 @@ impl App {
         self.arrangement_request(Request::Edit(command))
     }
 
-    pub(crate) fn traverse_arrangement(&mut self, forward: bool) -> Vec<Effect> {
-        self.arrangement_request(Request::Traverse(forward, 1))
-    }
-
-    pub(crate) fn prior_arrangement(&mut self, distance: usize) -> Vec<Effect> {
-        self.arrangement_request(Request::Traverse(false, distance))
+    pub(crate) fn traverse_arrangement(&mut self, forward: bool, distance: usize) -> Vec<Effect> {
+        self.arrangement_request(Request::Traverse(forward, distance))
     }
 
     fn arrangement_request(&mut self, request: Request) -> Vec<Effect> {

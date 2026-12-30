@@ -409,6 +409,15 @@ fn rail_keyboard_and_accessibility_context_use_the_same_placement_menu() {
 
 #[test]
 fn back_menu_keyboard_context_accessibility_hold_short_press_and_cancel() {
+    check_history_menu(HistoryDirection::Back);
+}
+
+#[test]
+fn forward_menu_keyboard_context_accessibility_hold_short_press_and_cancel() {
+    check_history_menu(HistoryDirection::Forward);
+}
+
+fn check_history_menu(direction: HistoryDirection) {
     let mut app = railed_app();
     let first = app.graph_runtimes.focused_member().unwrap();
     app.update(Action::ReadGraphMember(first));
@@ -416,8 +425,11 @@ fn back_menu_keyboard_context_accessibility_hold_short_press_and_cancel() {
     app.update(Action::ReadGraphMember(
         app.graph_runtimes.focused_member().unwrap(),
     ));
+    if direction.forward() {
+        app.update(Action::NavBack);
+    }
     let mut chrome = shown(&app);
-    let node = chrome.back_control().unwrap();
+    let node = chrome.history_control(direction).unwrap();
     let (_, button, _, generation, _) = chrome
         .accessibility_controls(SIZE.0, SIZE.1)
         .into_iter()
@@ -431,33 +443,54 @@ fn back_menu_keyboard_context_accessibility_hold_short_press_and_cancel() {
             .is_some()
     );
     sync(&mut chrome, &app);
-    assert!(chrome.back_menu_shown());
+    assert!(chrome.history_menu_shown());
+    assert_eq!(
+        chrome.runner.state().menu,
+        Some(ChromeMenu::History(direction))
+    );
     assert!(chrome.is_in_menu(chrome.focused_control().unwrap()));
     chrome.menu_key("escape");
     sync(&mut chrome, &app);
-    assert!(chrome.held_back_menu());
+    assert!(chrome.held_history_menu());
     sync(&mut chrome, &app);
     assert_eq!(
         chrome.menu_key("enter"),
-        Some(vec![ChromeIntent::BackTo(app.back_stops()[0].clone())])
+        Some(vec![ChromeIntent::HistoryTo(
+            app.history_stops(direction)[0].clone()
+        )])
     );
     sync(&mut chrome, &app);
     let root = chrome.runner.window_root(chrome.projections[0]).unwrap();
     let (l, t, w, h) = chrome.layouts[0]
-        .placed_rect(&chrome.dom.borrow(), root, chrome.back_control().unwrap())
+        .placed_rect(
+            &chrome.dom.borrow(),
+            root,
+            chrome.history_control(direction).unwrap(),
+        )
         .unwrap();
     let (x, y) = (l + w / 2., t + h / 2.);
-    chrome.start_back(None, x, y);
-    chrome.move_back(None, x + 100., y);
-    assert_eq!(chrome.release_back(None, x, y), Some(false));
-    chrome.start_back(None, x, y);
-    assert_eq!(chrome.release_back(None, x, y), Some(true));
-    chrome.start_back(Some(1), x, y);
-    let deadline = chrome.back_deadline().unwrap();
-    assert!(!chrome.poll_back(deadline - std::time::Duration::from_millis(1)));
-    assert!(chrome.poll_back(deadline));
-    assert_eq!(chrome.release_back(Some(2), x, y), None);
-    assert_eq!(chrome.release_back(Some(1), x, y), Some(false));
+    chrome.start_history(direction, None, x, y);
+    chrome.move_history(None, x + 100., y);
+    assert_eq!(
+        chrome.release_history(None, x, y),
+        Some(ChromeIntent::MenuChanged)
+    );
+    chrome.start_history(direction, None, x, y);
+    assert_eq!(
+        chrome.release_history(None, x, y),
+        Some(ChromeIntent::Scope(
+            crate::scope_navigation::ScopeCommand::Navigate(direction.scope())
+        ))
+    );
+    chrome.start_history(direction, Some(1), x, y);
+    let deadline = chrome.history_deadline().unwrap();
+    assert!(!chrome.poll_history(deadline - std::time::Duration::from_millis(1)));
+    assert!(chrome.poll_history(deadline));
+    assert_eq!(chrome.release_history(Some(2), x, y), None);
+    assert_eq!(
+        chrome.release_history(Some(1), x, y),
+        Some(ChromeIntent::MenuChanged)
+    );
     sync(&mut chrome, &app);
-    assert!(chrome.back_menu_shown());
+    assert!(chrome.history_menu_shown());
 }

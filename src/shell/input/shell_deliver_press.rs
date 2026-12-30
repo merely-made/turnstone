@@ -30,13 +30,15 @@ impl Shell {
             omnibar = self.app.omnibar.open,
             "physical pane press admission"
         );
-        if matches!(chrome_intent, Some(crate::chrome_view::ChromeIntent::Scope(
-            cambium::scope_navigation::ScopeCommand::Navigate(cambium::scope_navigation::ScopeDirection::Back)
-        ))) {
+        if let Some(crate::chrome_view::ChromeIntent::Scope(
+            cambium::scope_navigation::ScopeCommand::Navigate(direction),
+        )) = &chrome_intent
+            && let Some(history) = crate::panes::named::history::menu::Direction::from_scope(*direction)
+        {
             match button {
-                MouseButton::Left => self.chrome.start_back(None, x, y),
+                MouseButton::Left => self.chrome.start_history(history, None, x, y),
                 MouseButton::Right => {
-                    self.chrome.open_back_menu();
+                    self.chrome.open_history_menu(history);
                     self.request_redraw();
                 },
                 _ => {},

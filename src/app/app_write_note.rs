@@ -30,7 +30,7 @@ impl App {
                 | Action::NavBack
                 | Action::NavForward
                 | Action::TabHistory(_)
-                | Action::BackTo(_)
+                | Action::HistoryTo(_)
                 | Action::Reload
                 | Action::Stop
         ) {
@@ -196,7 +196,7 @@ impl App {
             Action::FocusCard(command) => self.focus_card_command(command),
             Action::ShowConnection(command) => self.connection_command(command),
             Action::SelectScopeMere(id) => self.select_scope_mere(id),
-            Action::BackTo(stop) => self.back_to(stop),
+            Action::HistoryTo(stop) => self.history_to(stop),
             Action::TabHistory(forward) => self.tab_history(forward),
             Action::NavBack => self.history_command(false),
             Action::NavForward => self.history_command(true),

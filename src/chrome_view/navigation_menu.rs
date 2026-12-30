@@ -282,8 +282,8 @@ pub(super) fn append_navigation_menu(
         )));
         let mut rows: Vec<ChromeView> = Vec::new();
         match menu {
-            ChromeMenu::Back => rows.extend(state.back_rows.iter().map(|stop| {
-                browser_control(stop.text(), &stop.name(), Some(ChromeIntent::BackTo(stop.clone())))
+            ChromeMenu::History(_) => rows.extend(state.history_rows.iter().map(|stop| {
+                browser_control(stop.text(), &stop.name(), Some(ChromeIntent::HistoryTo(stop.clone())))
             })),
             ChromeMenu::Activity(id, _) => {
                 use crate::panes::ActivityPlacement::*;
@@ -540,7 +540,7 @@ pub(super) fn append_navigation_menu(
             let bottom = (win.h - bottom_status - 116.0 * zoom).max(title_height);
             (left.min(right), (y as f32).clamp(title_height, bottom))
         } else {
-            (if menu == ChromeMenu::Back { right.min(8.0) } else { right }, top)
+            (if matches!(menu, ChromeMenu::History(_)) { right.min(8.0) } else { right }, top)
         };
         let rows = rows
             .into_iter()
@@ -562,7 +562,7 @@ pub(super) fn append_navigation_menu(
             .collect::<Vec<_>>();
         let popup = cambium::shell_popup(
             match menu {
-                ChromeMenu::Back => "Back history",
+                ChromeMenu::History(direction) => direction.heading(),
                 ChromeMenu::Activity(..) => "Place activity",
                 ChromeMenu::Panes => "Panes and layout",
                 ChromeMenu::Connections => "Page connections",

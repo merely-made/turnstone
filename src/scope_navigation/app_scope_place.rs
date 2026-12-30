@@ -184,7 +184,7 @@ impl App {
         };
         let trail = if let Some(forward) = history {
             match self.compass_step(&origin.place, forward, false) {
-                Some(CompassStep::Arrangement(..)) => return self.traverse_arrangement(forward),
+                Some(CompassStep::Arrangement(..)) => return self.traverse_arrangement(forward, 1),
                 Some(CompassStep::Reader(target)) => return self.reader_step(target, forward),
                 Some(CompassStep::Page) if forward => return self.nav_forward(),
                 Some(CompassStep::Page) => return self.nav_back(),

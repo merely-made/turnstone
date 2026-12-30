@@ -104,12 +104,12 @@ impl ApplicationHandler for Shell {
         #[cfg(feature = "audio")]
         let active = active || self.audio.has_recorder();
         let now = std::time::Instant::now();
-        if self.chrome.poll_back(now) { self.request_redraw(); }
+        if self.chrome.poll_history(now) { self.request_redraw(); }
         let deadline = self
             .surface_poll_clock
             .deadline(active, now)
             .into_iter()
-            .chain(self.chrome.back_deadline())
+            .chain(self.chrome.history_deadline())
             .chain(self.document_clock.deadline(now))
             .chain(std::iter::once(self.engine_pack_poll))
             .min()
@@ -348,7 +348,7 @@ impl ApplicationHandler for Shell {
         }
         match event {
             WindowEvent::Focused(focused) => {
-                if !focused { self.chrome.cancel_back(); }
+                if !focused { self.chrome.cancel_history(); }
                 self.primary_focused = focused;
                 self.native_input_focus(0, focused);
                 self.refresh_a11y_tree();
@@ -417,7 +417,7 @@ impl ApplicationHandler for Shell {
             WindowEvent::PointerLeft {
                 kind: winit::event::PointerKind::Mouse,
                 ..
-            } => { self.chrome.cancel_back(); self.reset_surface_cursor(); },
+            } => { self.chrome.cancel_history(); self.reset_surface_cursor(); },
             WindowEvent::MouseWheel { delta, .. } => {
                 let (dx, dy) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x * WHEEL_PAN_SCALE, y * WHEEL_PAN_SCALE),

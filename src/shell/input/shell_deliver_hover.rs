@@ -75,7 +75,7 @@ impl Shell {
     }
 
     pub(in super::super) fn deliver_move(&mut self, x: f32, y: f32) {
-        self.chrome.move_back(None, x, y);
+        self.chrome.move_history(None, x, y);
         if self.move_contributed_pointer(0, x, y) {
             return;
         }
