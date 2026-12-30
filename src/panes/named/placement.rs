@@ -3,7 +3,11 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Placement {
-    panes: Value,
+    // An absent choice is a pre-D125 snapshot. Leave unrelated entries
+    // byte-for-value intact when updating a different named layout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) opens_on: Option<Opening>,
+    pub(super) panes: Value,
     reading: Value,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     live_documents: BTreeMap<Uuid, Uuid>,
@@ -55,6 +59,7 @@ impl Workspace<'_> {
             .collect();
         Ok(Placement {
             live_documents,
+            opens_on: Some(Opening::Current),
             panes: serde_json::to_value(frame).map_err(|e| e.to_string())?,
             reading: serde_json::from_str(&json).map_err(|e| e.to_string())?,
         })

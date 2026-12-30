@@ -149,6 +149,56 @@ impl WorkspaceRecord {
         Ok(pane)
     }
 
+    // Named opening changes the base stack and its source, not the saved
+    // keyboard focus of a separate split. A live identity is reusable only
+    // in the base or when entirely absent from the restored placement.
+    pub(super) fn open_base(
+        &mut self,
+        role: &str,
+        graph: GraphId,
+        retained: Option<&Self>,
+    ) -> Result<(), String> {
+        let peer = (!self.layout.in_base(self.current)).then_some(self.current);
+        let previous = retained.map(|r| r.layout.outer_workspace()).transpose()?;
+        let live = previous.as_ref().and_then(|outer| outer.base_pane());
+        let mut cursor = self.next;
+        if let Some(id) = live {
+            if self.layout.in_base(id) {
+                self.layout.activate(id)?;
+            } else if !self.layout.outer_workspace()?.panes.contains_key(&id.0) {
+                cursor = id.0;
+            }
+        }
+        let pane =
+            self.layout
+                .place_activity(role, graph, &mut cursor, super::ActivityPlacement::Base)?;
+        self.next = self.next.max(cursor);
+        if let Some(previous) = previous
+            && Some(pane) == live
+        {
+            let outer = self.layout.workspace_mut().ok_or("Invalid workspace")?;
+            if let Some(binding) = previous.panes.get(&pane.0) {
+                outer.panes.insert(pane.0, binding.clone());
+            }
+            if let Some(descriptor) = previous.descriptors.get(&pane.0) {
+                outer.descriptors.insert(pane.0, descriptor.clone());
+            }
+            if let Some(state) = previous.view_states.get(&pane.0) {
+                outer.view_states.insert(pane.0, state.clone());
+            }
+        }
+        if let Some(source) = retained.and_then(|r| r.primary)
+            && self.layout.iter_leaves().any(|(id, _, _)| id == source)
+        {
+            self.primary = Some(source);
+        }
+        self.focus(pane);
+        if let Some(peer) = peer {
+            self.current = peer;
+        }
+        Ok(())
+    }
+
     pub fn active(&self, role: &str) -> bool {
         self.layout
             .iter_leaves()

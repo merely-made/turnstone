@@ -55,7 +55,7 @@ impl Personal {
         }
     }
 
-    pub(crate) fn controls(&self) -> Controls {
+    pub(crate) fn controls(&self, app: &super::Application) -> Controls {
         if let Some(error) = &self.error {
             return Controls {
                 broken: true,
@@ -63,7 +63,7 @@ impl Personal {
                 ..Default::default()
             };
         }
-        self.editor.controls(self.saved.as_ref())
+        self.editor.controls(self.saved.as_ref(), app)
     }
 
     fn save(&mut self, target: &Path, data: Value) -> Result<(), String> {

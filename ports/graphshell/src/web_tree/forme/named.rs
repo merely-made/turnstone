@@ -17,7 +17,10 @@ pub(in crate::web_tree) fn controls(page: &TreePage) -> Option<Child> {
     let pane = page.forme.as_ref()?;
     let key = pane.stage.key.as_ref()?;
     let saved = pane.session.committed().preferences.named_layouts.get(key);
-    let props = pane.named.editor.controls(saved);
+    let props = pane
+        .named
+        .editor
+        .controls(saved, page.product.as_ref()?.project.as_ref()?);
     let owner = Rc::downgrade(&pane.completed);
     Some(named::view(props, move |page: &mut TreePage, command| {
         if let Some(pane) = &page.forme

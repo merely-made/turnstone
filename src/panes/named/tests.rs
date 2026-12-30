@@ -75,7 +75,7 @@ fn saving_is_explicit_recoverable_and_excludes_closed_views_and_private_state() 
     f.editor.finish_save(Err("disk full".into()));
     assert!(
         f.editor
-            .controls(None)
+            .controls(None, &f.app)
             .notice
             .unwrap()
             .contains("disk full")
@@ -130,7 +130,13 @@ fn undo_redo_and_discard_do_not_publish_a_draft() {
     f.run(Command::Edit("Study".into())).unwrap();
     f.reading.close_tile(Uuid::from_u128(2));
     f.run(Command::Capture).unwrap();
-    let changed = |f: &Fixture| f.editor.controls(f.saved.as_ref()).draft.unwrap().changed;
+    let changed = |f: &Fixture| {
+        f.editor
+            .controls(f.saved.as_ref(), &f.app)
+            .draft
+            .unwrap()
+            .changed
+    };
     assert!(changed(&f));
     f.run(Command::Undo).unwrap();
     assert!(!changed(&f));
@@ -179,7 +185,7 @@ fn desktop_restores_closed_views_from_a_cold_catalog() {
     assert!(
         effects.contains(&Effect::SaveSession),
         "{:?}",
-        app.reading.named.controls()
+        app.reading.named.controls(&app.project)
     );
     let restored = app.workbench_for_pane(pane).unwrap();
     assert_eq!(restored.open_members(), expected);
@@ -188,8 +194,14 @@ fn desktop_restores_closed_views_from_a_cold_catalog() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save_notes(app: &mut crate::app::App) {
+    save_with_opening(app, Opening::Current);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn save_with_opening(app: &mut crate::app::App, opening: Opening) {
     use crate::action::{Action, Effect};
     app.update(Action::NamedArrangement(Command::Create("Notes".into())));
+    app.update(Action::NamedArrangement(Command::OpensOn(opening)));
     let effects = app.update(Action::NamedArrangement(Command::Apply));
     let write = effects
         .into_iter()
@@ -197,7 +209,7 @@ fn save_notes(app: &mut crate::app::App) {
             Effect::SaveArrangement(write) => Some(write),
             _ => None,
         })
-        .unwrap_or_else(|| panic!("{:?}", app.reading.named.controls()));
+        .unwrap_or_else(|| panic!("{:?}", app.reading.named.controls(&app.project)));
     app.write_arrangement(*write);
 }
 
@@ -258,7 +270,7 @@ fn opening_a_named_layout_restores_the_hidden_publisher_not_the_intervening_map(
     let read = app.focused_read_target().unwrap();
     app.update(Action::Activity(kind::INSPECTOR, Base));
     let inspect = app.active_pane.unwrap();
-    save_notes(&mut app);
+    save_with_opening(&mut app, Opening::Activity(kind::INSPECTOR.to_owned()));
     app.update(Action::Activity(kind::GRAPH, Base));
     let map = app.active_pane.unwrap();
     assert_eq!(app.primary_publisher(), Some(map));
@@ -287,6 +299,7 @@ fn named_placement_keeps_the_base_separate_from_a_focused_peer() {
     };
     let mut frame = layout.frame;
     assert_eq!(frame.current, peer);
+    assert_eq!(frame.layout.base_activity().unwrap().as_str(), kind::GRAPH);
     assert_eq!(frame.layout.drawer_tile(None), None);
     frame.activity(kind::WORKBENCH, f.graph, Base).unwrap();
     assert!(frame.layout.showing(peer));
@@ -297,3 +310,5 @@ fn named_placement_keeps_the_base_separate_from_a_focused_peer() {
     );
     assert!(frame.layout.showing(peer));
 }
+
+mod openings;

@@ -102,6 +102,8 @@ set.
 
 ## Current implementation plans and product direction
 
+- [Opening a named arrangement](2026-12-29_arrangement_activity_plan.md): per-arrangement base activity and source selection (synthesis D125).
+
 - [Activity rail and placement](2026-12-29_activity_rail_plan.md): base stack identity, activity switching and deliberate split, window and drop destinations (synthesis D124).
 
 - [HTML link actions, graph history, and record forms](2026-12-02_browser_graph_actions_plan.md) covers Genet page links, historical graph selection, native Inspect submissions, and their combined desktop verification.

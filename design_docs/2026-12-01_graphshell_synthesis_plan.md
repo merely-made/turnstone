@@ -916,6 +916,16 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area panes · amends graphshell-synthesis D3 · amends graphshell-synthesis D47 · draws on graphshell-synthesis D96 · plans graphshell-synthesis P2 · summary the rail switches a persistent base stack and explicit placement opens additional views
 
+- **D125. A named arrangement chooses its opening activity separately (Mark, 2026-12-29).**
+
+  Mark: “Yeah, keep Read and show B and C if you're just opening the arrangement” and “The documents belong to the arrangement. Let's go with your recommendations and implement it.”
+
+  Outcome: refines D85, D90 and D124. Each named arrangement has **Opens on**: Current activity by default for new arrangements, or an admitted activity. The current activity is the base, not the focused peer. Capture does not change this choice. Older arrangements keep the activity they were saved on. Opening restores the arrangement's documents and placements, even when keeping Read. It does not substitute the previously open document.
+
+  If only the preferred opening activity is unavailable, explain and keep the current activity without rewriting the preference. D91 still refuses a missing required pane or document. Followers use the retained activity’s source, keeping a valid prior source for a retained follower. Explicit bindings and pins take precedence. This changes named Open, not personal session resume.
+
+  Links: area panes · amends graphshell-synthesis D85 · amends graphshell-synthesis D90 · amends graphshell-synthesis D124 · draws on graphshell-synthesis D91 · plans graphshell-synthesis P7 · summary named layouts choose a base activity separately from their documents and panes
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -1772,6 +1782,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-29: D125. [Opening a named arrangement](2026-12-29_arrangement_activity_plan.md) separates the base activity from the saved documents and splits.
 - 2026-12-29: D124. [Activity rail and placement](2026-12-29_activity_rail_plan.md) separates activity choice from navigation, toggling tools and placing additional views. The personal and named layouts use the same base role.
 - 2026-12-25: Recorded D98–D123 from the unmerged synthesis branch and Mark's answers on it. These are rulings, not code.
 - 2026-12-22: In Companion and `index.html` the Map covered the left edge of the docked inspector: 56 px, or 200 px with Tabs open. [`view`](../ports/graphshell/src/web_tree.rs) gave the Map the window width less the inspector and left out the rails. Since `1951f2cf` the Map takes the width its flex row leaves it, as the shared workspace already did, so no host computes that width. The scope trail had shrunk to its minimum and read `Me › Loca`; it now fills the [location slot](../ports/graphshell/src/web_tree/instrument.rs). Headless Chrome 159 measured the packaged Companion at 900, 1,283 and 1,920 logical pixels and scales of 1, 1.25, 1.5 and 2, with the inspector open, closed and reopened and with Tabs open. The Map ended where the inspector began, and clicks 14 px inside the inspector's left edge reached it. Below 900 px the inspector still overlays the Map by design. `turnstone.html` and the read-only viewer kept their Map layout. The Companion was measured again on `ca7821d0` with the trail change; the web pages were measured on the older `c451f6b0`. Both were development builds on Windows, not Firefox.

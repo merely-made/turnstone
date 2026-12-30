@@ -11,8 +11,10 @@ pub(crate) mod native;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Write as ArrangementWrite;
 mod editor;
+mod opening;
 mod placement;
 pub use editor::view;
+pub use opening::Opening;
 use placement::Placement;
 pub use placement::{Restored, Workspace};
 
@@ -22,6 +24,7 @@ pub enum Command {
     Open(String),
     Edit(String),
     Capture,
+    OpensOn(Opening),
     Undo,
     Redo,
     Discard,
@@ -38,7 +41,8 @@ pub enum Outcome {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Controls {
-    names: Vec<String>,
+    names: Vec<(String, Option<String>)>,
+    choices: Vec<(Opening, &'static str)>,
     draft: Option<Preview>,
     notice: Option<String>,
     busy: bool,
@@ -48,6 +52,7 @@ pub struct Controls {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Preview {
     name: String,
+    opening: Opening,
     undo: bool,
     redo: bool,
     changed: bool,
@@ -81,6 +86,14 @@ struct Draft {
 }
 
 impl Draft {
+    fn replace(&mut self, next: Placement) {
+        if self.current != next {
+            self.previous
+                .push(std::mem::replace(&mut self.current, next));
+            self.next.clear();
+        }
+    }
+
     fn undo(&mut self, redo: bool) {
         let (take, keep) = if redo {
             (&mut self.next, &mut self.previous)
@@ -101,12 +114,14 @@ pub struct Editor {
 }
 
 impl Editor {
-    pub fn controls(&self, saved: Option<&Value>) -> Controls {
+    pub fn controls(&self, saved: Option<&Value>, app: &Application) -> Controls {
         let mut result = Controls {
+            choices: Opening::choices(app),
             busy: self.saving,
             notice: self.notice.clone(),
             draft: self.draft.as_ref().map(|draft| Preview {
                 name: draft.name.clone(),
+                opening: draft.current.opening(),
                 undo: !draft.previous.is_empty(),
                 redo: !draft.next.is_empty(),
                 changed: draft.baseline.as_ref() != Some(&draft.current),
@@ -116,7 +131,14 @@ impl Editor {
         if let Some(value) = saved {
             match value.get("layouts").and_then(Value::as_object) {
                 Some(layouts) if value["version"] == 1 => {
-                    result.names.extend(layouts.keys().cloned());
+                    for (name, layout) in layouts {
+                        // Warn before Open can replace the Arrange pane itself.
+                        let warning = layout
+                            .get("opens_on")
+                            .and_then(|value| serde_json::from_value::<Opening>(value.clone()).ok())
+                            .and_then(|choice| choice.warning(&result.choices));
+                        result.names.push((name.clone(), warning));
+                    }
                 },
                 _ => {
                     result.broken = true;
@@ -188,11 +210,19 @@ impl Editor {
             match command {
                 Command::Undo | Command::Redo => draft.undo(command == Command::Redo),
                 Command::Capture => {
-                    let next = context.capture()?;
-                    draft
-                        .previous
-                        .push(std::mem::replace(&mut draft.current, next));
-                    draft.next.clear();
+                    let mut next = context.capture()?;
+                    next.opens_on = Some(draft.current.opening());
+                    draft.replace(next);
+                },
+                Command::OpensOn(choice) => {
+                    if let Some(reason) = choice.warning(&Opening::choices(context.app)) {
+                        return Err(reason);
+                    }
+                    if choice != draft.current.opening() {
+                        let mut next = draft.current.clone();
+                        next.opens_on = Some(choice);
+                        draft.replace(next);
+                    }
                 },
                 Command::Apply => {
                     if catalog.layouts.get(&draft.name) != draft.baseline.as_ref() {
@@ -228,7 +258,9 @@ impl Editor {
                         .remove(&name)
                         .ok_or_else(|| format!("No arrangement named {name}"))?;
                     if opening {
-                        return Ok(Outcome::Open(Box::new(context.open(&layout)?)));
+                        let mut restored = context.open(&layout)?;
+                        self.notice = context.choose_opening(&layout, &mut restored.frame)?;
+                        return Ok(Outcome::Open(Box::new(restored)));
                     }
                     (name, Some(layout.clone()), layout)
                 },

@@ -33,10 +33,14 @@ impl Choice {
             } else {
                 String::new()
             };
-            format!("{active_fields}/{} active · {}{more}", fields.len(), names.join(", "))
+            format!(
+                "{active_fields}/{} active · {}{more}",
+                fields.len(),
+                names.join(", ")
+            )
         };
         Self {
-            named: app.reading.named.controls(),
+            named: app.reading.named.controls(&app.project),
             minimums: app.project.minimum_controls(),
             layout: canvas
                 .layout_strategy()
