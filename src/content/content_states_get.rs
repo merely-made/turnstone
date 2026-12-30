@@ -27,6 +27,7 @@ impl ContentStates {
         self.surface_traversals.insert(
             node,
             SurfaceTraversal {
+                distance: 1,
                 from,
                 target,
                 back,

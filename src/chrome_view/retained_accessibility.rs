@@ -1,6 +1,7 @@
 use super::*;
 
 enum RetainedAction {
+    BackMenu,
     ActivityMenu(&'static str),
     Focus,
     Click,
@@ -28,7 +29,7 @@ impl ChromeSurfaces {
         let menu_open = matches!(
             self.runner.state().menu,
             Some(
-                ChromeMenu::Panes
+                ChromeMenu::Panes | ChromeMenu::Back
                     | ChromeMenu::Connections
                     | ChromeMenu::ConnectionReport
                     | ChromeMenu::Activity(..)
@@ -134,6 +135,7 @@ impl ChromeSurfaces {
     ) -> Option<RetainedAction> {
         use accesskit::Action;
         match action {
+            Action::ShowContextMenu if self.back_control() == Some(node) => Some(RetainedAction::BackMenu),
             Action::ShowContextMenu => self
                 .activity_control(node)
                 .map(RetainedAction::ActivityMenu),
@@ -165,6 +167,11 @@ impl ChromeSurfaces {
         }
         let projection = *self.projections.first()?;
         match self.retained_action(node, action)? {
+            RetainedAction::BackMenu => {
+                self.focus_for_reader(node);
+                self.open_back_menu();
+                Some(vec![ChromeIntent::MenuChanged])
+            },
             RetainedAction::ActivityMenu(role) => {
                 self.focus_for_reader(node);
                 self.activity_menu(role, None);

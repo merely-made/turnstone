@@ -404,54 +404,7 @@ impl App {
                 return vec![Effect::Redraw];
             },
             C::ShowGraph => return self.reveal_reading_on_graph(target),
-            C::Back | C::Forward => {
-                let Some(mut trail) = self.reading.trails.get(&target).cloned() else {
-                    return vec![Effect::Redraw];
-                };
-                let Some(visit) = trail.step(command == C::Forward) else {
-                    return vec![Effect::Redraw];
-                };
-                if self.graph_for_pane(target.pane) != Some(visit.graph)
-                    || !self
-                        .graph_runtimes
-                        .canvas(visit.graph)
-                        .is_some_and(|canvas| canvas.graph().get_node_by_id(visit.member).is_some())
-                {
-                    return vec![Effect::Redraw];
-                }
-                let anchor = trail.current_anchor().cloned();
-                let destination = ReadTarget {
-                    pane: target.pane,
-                    member: visit.member,
-                    view: visit.view,
-                    detached: false,
-                };
-                let Some(mut effects) = self.show_reading_view(destination, None) else {
-                    return vec![Effect::Redraw];
-                };
-                self.reading.trails.insert(destination, trail);
-                let forward = command == C::Forward;
-                let crossing = self.reading.scope.crossing(forward).is_some();
-                let scope = &mut self.reading.scope.navigation;
-                if !crossing && scope.destination(forward).is_some_and(|next| {
-                    next.place.level == crate::scope_navigation::ScopeLevel::Document
-                        && next.place.graph == visit.graph
-                        && next.place.focus == Some(visit.member)
-                        && next.anchor.as_ref().and_then(|a| a.view).unwrap_or(visit.member)
-                            == destination.id()
-                }) {
-                    scope.step(forward);
-                }
-                if let Some(anchor) = anchor {
-                    self.reading.anchors.insert(destination, anchor.clone());
-                    effects.push(Effect::RestoreReadingAnchor {
-                        target: destination,
-                        anchor,
-                    });
-                }
-                self.capture_scope_origin();
-                return effects;
-            },
+            C::Back | C::Forward => return self.step_reader_by(target, command == C::Forward, 1),
             C::Smaller => preferences.step_text(false),
             C::Larger => preferences.step_text(true),
             C::Narrower => preferences.step_column(false),

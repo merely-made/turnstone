@@ -6,6 +6,7 @@ type Navigation = ScopeNavigation<tabard::ReadingAnchor>;
 type Visit = ScopeVisit<tabard::ReadingAnchor>;
 #[derive(Default)]
 pub(super) struct State {
+    back: back_menu::Back,
     owner: Option<Uuid>,
     navigation: Navigation,
     hint: Option<ScopeDirection>,
@@ -214,6 +215,7 @@ pub(super) fn label(page: &TreePage, place: &ScopePlace<Uuid, Uuid>) -> String {
     }
 }
 mod history;
+pub(super) mod back_menu;
 use history::history_target;
 pub(super) use history::{crossing, reader_step};
 
@@ -229,7 +231,7 @@ pub(super) fn controls(page: &TreePage) -> Child {
             .map(|p| label(page, &p)),
         hint: page.instrument.scope.hint,
     };
-    cambium::scope_navigation::scope_controls(snapshot, command)
+    back_menu::source(cambium::scope_navigation::scope_controls(snapshot, command))
 }
 pub(super) fn trail(page: &TreePage) -> Option<Child> {
     let place = place(page)?;
@@ -257,6 +259,9 @@ pub(super) fn trail(page: &TreePage) -> Option<Child> {
 }
 
 pub(super) fn command(page: &mut TreePage, command: ScopeCommand) {
+    if command == ScopeCommand::Navigate(ScopeDirection::Back) && back_menu::shown(page) {
+        return;
+    }
     if command == ScopeCommand::EditLocation {
         super::location::edit(page);
         return;
@@ -286,7 +291,7 @@ pub(super) fn command(page: &mut TreePage, command: ScopeCommand) {
     };
     if let Some(forward) = history && crossing(page, forward).is_some() {
         page.instrument.scope.hint = None;
-        super::forme::named::traverse(page, forward);
+        super::forme::named::traverse(page, forward, 1);
         return;
     }
     page.instrument.scope.navigation.capture(origin.clone());
@@ -476,7 +481,8 @@ pub(super) fn refresh(page: &TreePage) {
     }
 }
 pub(super) fn needs_poll(page: &TreePage) -> bool {
-    owner(page).is_some()
+    back_menu::due(page)
+        || owner(page).is_some()
         && (page.instrument.scope.owner != owner(page)
             || page.forme.as_ref().is_some_and(|p| p.available())
                 && (page.instrument.scope.dirty
@@ -484,6 +490,7 @@ pub(super) fn needs_poll(page: &TreePage) -> bool {
                     || !page.instrument.scope.pending_closes.is_empty()))
 }
 pub(super) fn poll(page: &mut TreePage) {
+    if back_menu::due(page) { back_menu::open(page); }
     initialize(page);
     if page.forme.as_ref().is_none_or(|p| !p.available()) {
         return;

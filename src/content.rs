@@ -137,6 +137,7 @@ pub struct OutlineFact {
 
 #[derive(Debug)]
 pub(crate) struct SurfaceTraversal {
+    pub distance: usize,
     pub from: String,
     pub target: String,
     pub back: bool,

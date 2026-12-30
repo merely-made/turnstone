@@ -942,6 +942,14 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area chrome · amends graphshell-synthesis D88 · amends graphshell-synthesis D125 · draws on graphshell-synthesis D89 · draws on graphshell-synthesis D91 · plans graphshell-synthesis P7 · summary Named Open adds one compass step and leaves tab histories available
 
+- **D128. Choose a page or arrangement from Back (Mark, 2026-12-30).**
+
+  Mark: “Can we make it so right-clicking or long pressing Back shows the tab’s history, with the arrangement steps in there too, distinguished by the doubled arrow?”
+
+  Outcome: refines D127 and applies D87–D89. Open one menu from Back by secondary click or hold. Put the ordinary Back destination first. A single arrow names a page of this showing. Double the arrow and name the wider destination for an arrangement crossing. Choosing a page does not rewind its peers. Choosing a layout reuses the saved crossing rather than opening its catalog entry again. The menu is a view onto existing visits, not another history. Release after opening it must not navigate.
+
+  Links: area chrome · amends graphshell-synthesis D127 · draws on graphshell-synthesis D87 · draws on graphshell-synthesis D88 · draws on graphshell-synthesis D89 · plans graphshell-synthesis P7 · summary Choose tab pages and layout crossings from the Back menu
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -1798,6 +1806,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-30: D128. [Back menu](2026-12-30_back_menu_plan.md) puts tab history and arrangement crossings on the compass.
 - 2026-12-30: D127. [Arrangement history](2026-12-30_arrangement_history_plan.md) gives Back and Forward the two sides of a named Open.
 - 2026-12-29: D126. [Reading tab size](2026-12-29_reading_tabs_plan.md) sets the reading strip’s height and tab width cap independently of other headers.
 - 2026-12-29: D125. [Opening a named arrangement](2026-12-29_arrangement_activity_plan.md) separates the base activity from the saved documents and splits.

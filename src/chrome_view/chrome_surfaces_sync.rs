@@ -253,14 +253,22 @@ impl ChromeSurfaces {
             }
         });
         let asked = self.runner.state().connection.panel.is_some();
+        let opening_back = self.runner.state().menu == Some(ChromeMenu::Back)
+            && self.runner.state().back_rows.is_empty();
         self.runner.update(|state| {
-            if (open && !(state.open && matches!(state.menu, Some(ChromeMenu::Activity(..)))))
+            if (open && !(state.open && matches!(state.menu, Some(ChromeMenu::Activity(..) | ChromeMenu::Back))))
                 || decision.is_some()
                 || state.layout != chrome.layout
                 || state.focused_node != focused
             {
                 state.menu = None;
                 state.documents_start = 0;
+            }
+            if state.menu != Some(ChromeMenu::Back) {
+                state.back_rows.clear();
+            } else if opening_back {
+                state.back_rows = app.back_stops();
+                if state.back_rows.is_empty() { state.menu = None; }
             }
             state.focus_cards = app.focus_card_views();
             state.connection.sync(app.connection_panel());
@@ -414,6 +422,7 @@ impl ChromeSurfaces {
             }
         }
         self.appearance = chrome.appearance.clone();
+        if opening_back { self.settle_menu_keys(); }
         self.settle_shown_menu();
         self.hold_menu(menu_offset, false);
         self.absorb_dom_mutations();

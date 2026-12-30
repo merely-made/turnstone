@@ -399,6 +399,7 @@ pub(super) fn view(
 }
 
 pub(super) fn measure(ctx: &mut AppCtx<TreePage, Logic, Child>) {
+    scope_navigation::back_menu::measure(ctx);
     let page = ctx.runner.state();
     if !active(page) {
         return;

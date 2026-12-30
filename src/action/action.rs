@@ -110,6 +110,7 @@ pub enum Action {
     NavBack,
     NavForward,
     TabHistory(bool),
+    BackTo(crate::panes::named::history::menu::Stop),
     Reload,
     Stop,
     KeepNode {

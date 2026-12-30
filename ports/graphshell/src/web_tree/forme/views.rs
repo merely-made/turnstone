@@ -165,55 +165,82 @@ fn open_documents(page: &mut TreePage, members: Vec<Uuid>, stack: bool) {
 }
 
 pub(in crate::web_tree) fn step_reading(page: &mut TreePage, view: Uuid, forward: bool) {
-    let Some(pane) = page
-        .forme
-        .as_ref()
-        .filter(|p| p.available() && p.model().members().contains(&view))
-    else {
-        return;
-    };
-    let Some(mut trail) = pane.model().preferences.trail_for_view(view).cloned() else {
-        return;
-    };
-    let (mut anchors, active) = reading::capture_progress(page);
-    if let Some(anchor) = anchors.get(&view) {
-        trail.anchor_current(anchor.clone());
-    }
-    let Some(destination) = trail.step(forward) else {
-        return;
-    };
-    let anchor = trail.current_anchor().cloned();
-    if let Some(anchor) = &anchor {
-        anchors.insert(destination, anchor.clone());
-    }
-    let mut scope = scope_navigation::copy_scope(page);
-    if scope_navigation::crossing(page, forward).is_none()
-        && scope.destination(forward).is_some_and(|next| {
-        next.place.level == graphshell::scope_policy::ScopeLevel::Document
-            && next.place.focus == Some(destination)
-            && next.place.graph == pane.model().document.graph_id
-    }) {
-        scope.step(forward);
-    }
-    if let Some(mut current) = scope.current().cloned() {
-        current.place = current.place.reading(current.place.graph, destination);
-        current.anchor = anchor.clone();
-        scope.capture(current);
-    }
-    let mut moved = false;
-    edit(page, None, true, |workspace, graph| {
-        workspace.preferences.reading_anchors = anchors;
-        workspace.preferences.reading_trail = active;
-        workspace.open_view(destination, graph)?;
-        workspace.preferences.reading_trail = trail;
-        workspace.preferences.scope_navigation = scope;
-        moved = true;
-        Ok(())
-    });
-    if moved {
-        scope_navigation::adopt_reading_scope(page);
-        if let Some(anchor) = anchor {
-            reading::restore_anchor(page, destination, anchor);
+    page.step_reading_by(view, forward, 1);
+}
+
+impl TreePage {
+    pub(in crate::web_tree) fn step_reading_by(
+        &mut self,
+        view: Uuid,
+        forward: bool,
+        distance: usize,
+    ) {
+        let page = self;
+        let Some(pane) = page
+            .forme
+            .as_ref()
+            .filter(|p| p.available() && p.model().members().contains(&view))
+        else {
+            return;
+        };
+        let Some(mut trail) = pane.model().preferences.trail_for_view(view).cloned() else {
+            return;
+        };
+        let (mut anchors, active) = reading::capture_progress(page);
+        if let Some(anchor) = anchors.get(&view) {
+            trail.anchor_current(anchor.clone());
+        }
+        let Some(path) = (0..distance)
+            .map(|_| trail.step(forward))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        let Some(&destination) = path.last() else {
+            return;
+        };
+        let anchor = trail.current_anchor().cloned();
+        if let Some(anchor) = &anchor {
+            anchors.insert(destination, anchor.clone());
+        }
+        let mut scope = scope_navigation::copy_scope(page);
+        for member in path {
+            if turnstone::panes::named::history::crossing(
+                &scope,
+                &pane.model().preferences.arrangement_crossings,
+                forward,
+            )
+            .is_some()
+                || !scope.destination(forward).is_some_and(|next| {
+                    next.place.level == graphshell::scope_policy::ScopeLevel::Document
+                        && next.place.focus == Some(member)
+                        && next.place.graph == pane.model().document.graph_id
+                })
+            {
+                break;
+            }
+            scope.step(forward);
+        }
+        if let Some(mut current) = scope.current().cloned() {
+            current.place = current.place.reading(current.place.graph, destination);
+            current.anchor = anchor.clone();
+            scope.capture(current);
+        }
+        let mut moved = false;
+        edit(page, None, true, |workspace, graph| {
+            workspace.preferences.reading_anchors = anchors;
+            workspace.preferences.reading_trail = active;
+            workspace.open_view(destination, graph)?;
+            workspace.preferences.reading_trail = trail;
+            workspace.preferences.scope_navigation = scope;
+            moved = true;
+            Ok(())
+        });
+        if moved {
+            scope_navigation::adopt_reading_scope(page);
+            if let Some(anchor) = anchor {
+                reading::restore_anchor(page, destination, anchor);
+            }
         }
     }
 }

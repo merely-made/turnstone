@@ -47,6 +47,7 @@ pub enum ChromeIntent {
     ToggleKeep(usize),
     Scope(crate::scope_navigation::ScopeCommand),
     TabHistory(bool),
+    BackTo(crate::panes::named::history::menu::Stop),
     FocusCard(crate::focus_card::Command),
     Connection(crate::connection_answer::Command),
     Reload,
@@ -137,6 +138,7 @@ struct ChromeState {
     )>,
     menu: Option<ChromeMenu>,
     menu_selected: usize,
+    back_rows: Vec<crate::panes::named::history::menu::Stop>,
     documents_start: usize,
     relationships_start: usize,
     relationship_source: Option<crate::relationship_navigation::RelationshipSource>,
@@ -191,6 +193,7 @@ struct FormeFieldControl {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ChromeMenu {
+    Back,
     Activity(&'static str, u32),
     Panes,
     Connections,
@@ -210,6 +213,7 @@ pub struct ChromeSurfaces {
     appearance: crate::shell_services::AppearanceConfig,
     card_leaves: sprigging::LeafRegistry<u64>,
     card_paint: sprigging::RenderedLeaves,
+    back_press: Option<back_button::Press>,
     menu_opener: Option<genet_scripted_dom::NodeId>,
     page_list: page_list::PageList,
     /// The open connection answer takes the keys until a press lands elsewhere.
@@ -284,6 +288,7 @@ mod menu_button;
 use menu_button::menu_button;
 #[path = "chrome_view/activity_button.rs"]
 mod activity_button;
+mod back_button;
 use activity_button::activity_button;
 #[path = "chrome_view/navigation_height.rs"]
 mod navigation_height;

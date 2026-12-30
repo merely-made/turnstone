@@ -541,11 +541,19 @@ impl App {
     }
 
     pub(in super::super) fn step_page(&mut self, node: Uuid, back: bool) -> Vec<Effect> {
+        self.step_page_by(node, back, 1)
+    }
+
+    pub(crate) fn step_page_by(&mut self, node: Uuid, back: bool, distance: usize) -> Vec<Effect> {
         let Some(graph) = self.graph_runtimes.graph_containing_member(node) else {
             return vec![Effect::Redraw];
         };
         let Some(url) = self.graph_runtimes.canvas_mut(graph).and_then(|canvas| {
             leave_page(canvas, node, |canvas| {
+                // Multi-stop jumps are prevalidated against this projection.
+                for _ in 1..distance {
+                    canvas.member_history_back(node)?;
+                }
                 if back {
                     canvas.member_history_back(node)
                 } else {

@@ -3,6 +3,8 @@
 use super::*;
 use cambium::scope_navigation::{ScopeNavigation, ScopeValue, ScopeVisit};
 
+pub mod menu;
+
 pub type Crossings = BTreeMap<usize, Value>;
 
 #[derive(Serialize, Deserialize)]

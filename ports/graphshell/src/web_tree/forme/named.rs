@@ -38,11 +38,11 @@ pub(in crate::web_tree) fn controls(page: &TreePage) -> Option<Child> {
 
 enum Request {
     Edit(Command),
-    Traverse(bool),
+    Traverse(bool, usize),
 }
 
-pub(in crate::web_tree) fn traverse(page: &mut TreePage, forward: bool) {
-    if let Err(message) = dispatch(page, Request::Traverse(forward))
+pub(in crate::web_tree) fn traverse(page: &mut TreePage, forward: bool, distance: usize) {
+    if let Err(message) = dispatch(page, Request::Traverse(forward, distance))
         && let Some(pane) = &mut page.forme
     {
         pane.named.editor.notice(message.clone());
@@ -74,7 +74,7 @@ fn dispatch(page: &mut TreePage, request: Request) -> Result<(), String> {
     if pane.stage.detached.is_some()
         && matches!(
             &request,
-            Request::Edit(Command::Open(_)) | Request::Traverse(_)
+            Request::Edit(Command::Open(_)) | Request::Traverse(..)
         )
     {
         return Err("Return the detached pane before reopening an arrangement".into());
@@ -99,15 +99,12 @@ fn dispatch(page: &mut TreePage, request: Request) -> Result<(), String> {
     };
     let preferred = workspace.preferences.focused_reading;
     let command = match request {
-        Request::Traverse(forward) => {
-            let value = history::crossing(
-                &navigation,
-                &workspace.preferences.arrangement_crossings,
-                forward,
-            )
-            .ok_or("That arrangement is no longer on this path")?;
+        Request::Traverse(forward, distance) => {
+            let (navigation, value) = history::menu::destination(
+                navigation, &workspace.preferences.arrangement_crossings, forward, distance,
+            )?;
             let (layout, focus) = context.traverse(value, forward)?;
-            return open(page, &key, layout, focus, Transition::Step(forward));
+            return open(page, &key, layout, focus, Transition::Step(Box::new(navigation)));
         },
         Request::Edit(command) => command,
     };
@@ -138,7 +135,7 @@ fn dispatch(page: &mut TreePage, request: Request) -> Result<(), String> {
 
 enum Transition {
     Open(serde_json::Value),
-    Step(bool),
+    Step(Box<graphshell::scope_policy::ScopeNavigation<tabard::ReadingAnchor>>),
 }
 
 fn open(
@@ -146,20 +143,20 @@ fn open(
     key: &str,
     layout: named::Restored,
     preferred: Option<Uuid>,
-    transition: Transition,
+    mut transition: Transition,
 ) -> Result<(), String> {
     let named::Restored { frame, reading, .. } = layout;
     let saved = serde_json::to_value(&frame).map_err(|e| e.to_string())?;
     let (anchors, trail) = reading::capture_progress(page);
-    let mut scope = scope_navigation::copy_scope(page);
     let origin = scope_navigation::capture(page).ok_or("No active workspace")?;
-    if let Transition::Step(forward) = transition {
-        if !scope.step(forward) {
-            return Err("That arrangement is no longer on this path".into());
-        }
-    } else {
-        scope.capture(origin.clone());
-    }
+    let scope = match &mut transition {
+        Transition::Step(saved) => std::mem::take(&mut **saved),
+        Transition::Open(_) => {
+            let mut scope = scope_navigation::copy_scope(page);
+            scope.capture(origin.clone());
+            scope
+        },
+    };
     let pane = page.forme.as_mut().ok_or("Workbench is unavailable")?;
     let update = pane.session.personal_edit(|workspace| {
         workspace.preferences.reading_anchors = anchors;

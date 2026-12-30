@@ -102,6 +102,7 @@ set.
 
 ## Current implementation plans and product direction
 
+- [Back menu](2026-12-30_back_menu_plan.md): tab pages and layout crossings on Back (synthesis D128).
 - [Arrangement history](2026-12-30_arrangement_history_plan.md): one compass step for a named Open, with each tab’s own history intact (synthesis D127).
 - [Reading tab size](2026-12-29_reading_tabs_plan.md): compact document handles in Read (synthesis D126).
 

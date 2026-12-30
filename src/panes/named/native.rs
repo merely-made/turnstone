@@ -164,7 +164,7 @@ impl super::Workspace<'_> {
 
 enum Request {
     Edit(Command),
-    Traverse(bool),
+    Traverse(bool, usize),
 }
 
 impl App {
@@ -186,7 +186,11 @@ impl App {
     }
 
     pub(crate) fn traverse_arrangement(&mut self, forward: bool) -> Vec<Effect> {
-        self.arrangement_request(Request::Traverse(forward))
+        self.arrangement_request(Request::Traverse(forward, 1))
+    }
+
+    pub(crate) fn prior_arrangement(&mut self, distance: usize) -> Vec<Effect> {
+        self.arrangement_request(Request::Traverse(false, distance))
     }
 
     fn arrangement_request(&mut self, request: Request) -> Vec<Effect> {
@@ -266,12 +270,16 @@ impl App {
                     .editor
                     .command(command, named.saved.as_ref(), workspace.clone())?
             },
-            Request::Traverse(forward) => {
-                let value = history::crossing(&scope.navigation, &scope.crossings, forward)
-                    .ok_or("That arrangement is no longer on this path")?;
+            Request::Traverse(forward, distance) => {
+                let (navigation, value) = history::menu::destination(
+                    scope.navigation.clone(),
+                    &scope.crossings,
+                    forward,
+                    distance,
+                )?;
                 let (restored, previous) = workspace.traverse(value, forward)?;
                 focus = previous;
-                step = Some(forward);
+                step = Some(navigation);
                 Outcome::Open(Box::new(restored))
             },
         };
@@ -296,11 +304,7 @@ impl App {
                 {
                     return Err("Wait for navigation to finish".into());
                 }
-                let (navigation, edge) = if let Some(forward) = step {
-                    let mut navigation = scope.navigation.clone();
-                    if !navigation.step(forward) {
-                        return Err("That arrangement is no longer on this path".into());
-                    }
+                let (navigation, edge) = if let Some(navigation) = step {
                     (navigation, None)
                 } else {
                     let edge = workspace.crossing(

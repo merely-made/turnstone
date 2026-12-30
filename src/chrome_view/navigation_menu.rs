@@ -282,6 +282,9 @@ pub(super) fn append_navigation_menu(
         )));
         let mut rows: Vec<ChromeView> = Vec::new();
         match menu {
+            ChromeMenu::Back => rows.extend(state.back_rows.iter().map(|stop| {
+                browser_control(stop.text(), &stop.name(), Some(ChromeIntent::BackTo(stop.clone())))
+            })),
             ChromeMenu::Activity(id, _) => {
                 use crate::panes::ActivityPlacement::*;
                 rows.push(browser_button("Open beside", Some(ChromeIntent::Activity(id, Beside))));
@@ -512,14 +515,8 @@ pub(super) fn append_navigation_menu(
                 ));
             },
         }
-        let width = (win.w - 16.0).clamp(
-            0.0,
-            if menu == ChromeMenu::Panes {
-                420.0
-            } else {
-                360.0
-            },
-        );
+        let cap = if menu == ChromeMenu::Panes { 420.0 } else { 360.0 };
+        let width = (win.w - 16.0).clamp(0.0, cap);
         let row_count = if menu == ChromeMenu::Panes {
             rows.len().div_ceil(2)
         } else {
@@ -543,7 +540,7 @@ pub(super) fn append_navigation_menu(
             let bottom = (win.h - bottom_status - 116.0 * zoom).max(title_height);
             (left.min(right), (y as f32).clamp(title_height, bottom))
         } else {
-            (right, top)
+            (if menu == ChromeMenu::Back { right.min(8.0) } else { right }, top)
         };
         let rows = rows
             .into_iter()
@@ -565,6 +562,7 @@ pub(super) fn append_navigation_menu(
             .collect::<Vec<_>>();
         let popup = cambium::shell_popup(
             match menu {
+                ChromeMenu::Back => "Back history",
                 ChromeMenu::Activity(..) => "Place activity",
                 ChromeMenu::Panes => "Panes and layout",
                 ChromeMenu::Connections => "Page connections",

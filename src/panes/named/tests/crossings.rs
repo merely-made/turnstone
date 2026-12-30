@@ -209,6 +209,7 @@ fn failed_traversal_and_failed_open_leave_both_levels_and_cursor_untouched() {
     let edge = app.reading.scope.crossings.values_mut().next().unwrap();
     edge["before"]["panes"] = serde_json::Value::Null;
     for action in [
+        Action::BackTo(app.back_stops()[0].clone()),
         Action::NavBack,
         Action::NamedArrangement(Command::Open("Gone".into())),
     ] {
@@ -288,8 +289,14 @@ fn a_surface_that_attaches_after_open_steps_its_link_before_the_layout() {
     app.update(commit("https://study.test/d"));
     assert_ne!(app.live_document(target), b);
     assert_eq!(app.scope_controls().back, Some(HistoryTarget::Page));
+    let rows = app.back_stops();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(matches!(rows[0].jump, history::menu::Jump::Surface {from, ..} if from == b));
+    assert!(matches!(rows[1].jump, history::menu::Jump::Layout { .. }));
     app.update(Action::NavBack);
     assert_eq!(app.scope_controls().back, None);
+    assert!(app.back_stops().is_empty());
+    app.update(Action::BackTo(rows[1].clone()));
     app.update(Action::NavBack);
     assert!(app.workbench_for_pane(pane).unwrap().has_tile(c));
     app.update(commit("https://study.test/b"));
@@ -300,4 +307,80 @@ fn a_surface_that_attaches_after_open_steps_its_link_before_the_layout() {
     ));
     app.update(Action::NavBack);
     assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
+}
+
+#[test]
+fn back_menu_interleaves_the_layout_with_one_tabs_pages() {
+    use history::menu::Jump;
+    let Study {
+        mut app,
+        pane,
+        members: [a, b, c, d, x],
+        root: _root,
+    } = study();
+    open(&mut app);
+    let peer = ReadTarget::primary(pane, c);
+    let other = app.reading.trails[&peer].clone();
+    let rows = app.back_stops();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(rows[0].text().starts_with('«') && rows[0].name().contains("layout"));
+    assert!(rows[1].text().starts_with('‹'));
+    assert!(matches!(rows[1].jump, Jump::Reader {to,..} if to==x));
+    app.update(Action::ReadGraphMember(d));
+    let newer = app.back_stops();
+    assert_eq!(newer.len(), 3, "{newer:?}");
+    assert!(matches!(newer[0].jump, Jump::Reader {to,..} if to==b));
+    assert!(matches!(newer[1].jump, Jump::Layout { distance: 2, .. }));
+    app.update(Action::BackTo(rows[1].clone()));
+    assert_eq!(
+        app.focused_read_target().unwrap().member,
+        d,
+        "stale selection"
+    );
+    app.update(Action::BackTo(newer[2].clone()));
+    assert_eq!(app.focused_read_target().unwrap().member, x);
+    assert_eq!(app.reading.trails[&peer], other);
+    assert!(app.workbench_for_pane(pane).unwrap().has_tile(c));
+    for dest in [b, d] {
+        app.update(Action::NavForward);
+        assert_eq!(app.focused_read_target().unwrap().member, dest);
+    }
+    let layout = app
+        .back_stops()
+        .into_iter()
+        .find(|s| matches!(s.jump, Jump::Layout { .. }))
+        .unwrap();
+    app.update(Action::BackTo(layout));
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
+    app.update(Action::NavForward);
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [b, c]);
+}
+
+#[test]
+fn back_menu_repeated_layouts_choose_an_exact_crossing() {
+    use history::menu::Jump;
+    let Study {
+        mut app,
+        pane,
+        members: [a, b, c, ..],
+        root: _root,
+    } = study();
+    for _ in 0..3 {
+        open(&mut app);
+    }
+    let layouts: Vec<_> = app
+        .back_stops()
+        .into_iter()
+        .filter(|s| matches!(s.jump, Jump::Layout { .. }))
+        .collect();
+    assert_eq!(layouts.len(), 3);
+    assert_eq!(layouts[0].text(), layouts[1].text());
+    assert_ne!(layouts[0].jump, layouts[1].jump);
+    app.update(Action::BackTo(layouts[2].clone()));
+    assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [a]);
+    for _ in 0..3 {
+        app.update(Action::NavForward);
+        assert_eq!(app.workbench_for_pane(pane).unwrap().open_members(), [b, c]);
+    }
+    assert!(app.reading.scope.crossing(true).is_none());
 }

@@ -1,3 +1,4 @@
+mod back_menu;
 use crate::action::{ContentControl, Effect};
 use crate::app::App;
 use crate::observe::AppEvent;
@@ -121,6 +122,28 @@ impl Page {
         step: Option<super::SurfaceTraversal>,
     ) {
         let now = crate::denizen::now_ms();
+        if let Some(step) = step
+            .as_ref()
+            .filter(|s| s.distance > 1 && s.back && s.target == url)
+        {
+            let trail = self.projection(view);
+            if trail.entries.get(trail.current_index) == Some(&step.from)
+                && trail
+                    .current_index
+                    .checked_sub(step.distance)
+                    .is_some_and(|i| trail.entries[i] == url)
+            {
+                for _ in 0..step.distance {
+                    self.history.back(view, now);
+                }
+                // The engine received one Navigate, not N native Backs.
+                self.native_back = 0;
+                self.native_forward = 0;
+                self.current = current;
+                self.projection.take();
+                return;
+            }
+        }
         let step = step.filter(|s| {
             s.target == url
                 && self
@@ -216,6 +239,7 @@ impl App {
             let step = [true, false].into_iter().find_map(|back| {
                 let (from, target) = page.step(view, back)?;
                 (target == address).then_some(super::SurfaceTraversal {
+                    distance: 1,
                     from,
                     target,
                     back,
@@ -285,12 +309,16 @@ impl App {
             return false;
         }
         if !self.reading.pages.contains(view)
-            && [false, true].into_iter().any(|forward| self.reading.scope.crossing(forward).is_some())
+            && [false, true]
+                .into_iter()
+                .any(|forward| self.reading.scope.crossing(forward).is_some())
             && self.frisket.iter_leaves().any(|(pane, content, _)| {
                 matches!(content, PaneContent::Workbench)
-                    && self.workbench_for_pane(pane)
+                    && self
+                        .workbench_for_pane(pane)
                         .is_some_and(|w| w.has_tile(view) && w.document_for_view(view) == view)
-            }) {
+            })
+        {
             self.ensure_live_origin(view);
         }
         self.reading.pages.contains(view)

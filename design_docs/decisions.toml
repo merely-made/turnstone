@@ -1056,6 +1056,15 @@ draws_on = ["graphshell-synthesis D89", "graphshell-synthesis D91"]
 amends = ["graphshell-synthesis D88", "graphshell-synthesis D125"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D128"]
+title = "Choose a page or arrangement from Back (Mark, 2026-12-30)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Choose tab pages and layout crossings from the Back menu"
+draws_on = ["graphshell-synthesis D87", "graphshell-synthesis D88", "graphshell-synthesis D89"]
+amends = ["graphshell-synthesis D127"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

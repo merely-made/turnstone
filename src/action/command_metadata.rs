@@ -50,6 +50,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::NavBack
         | Action::NavForward
         | Action::TabHistory(_)
+        | Action::BackTo(_)
         | Action::Reload
         | Action::Stop
         | Action::SubscribeFocusedFeed { .. }

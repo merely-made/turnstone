@@ -406,3 +406,58 @@ fn rail_keyboard_and_accessibility_context_use_the_same_placement_menu() {
     );
     assert!(!chrome.has_menu());
 }
+
+#[test]
+fn back_menu_keyboard_context_accessibility_hold_short_press_and_cancel() {
+    let mut app = railed_app();
+    let first = app.graph_runtimes.focused_member().unwrap();
+    app.update(Action::ReadGraphMember(first));
+    app.graph_runtimes.visit("https://example.test/second");
+    app.update(Action::ReadGraphMember(
+        app.graph_runtimes.focused_member().unwrap(),
+    ));
+    let mut chrome = shown(&app);
+    let node = chrome.back_control().unwrap();
+    let (_, button, _, generation, _) = chrome
+        .accessibility_controls(SIZE.0, SIZE.1)
+        .into_iter()
+        .find(|(_, _, source, _, _)| *source == node)
+        .unwrap();
+    let context = accesskit::Action::ShowContextMenu;
+    assert!(button.supports_action(context));
+    assert!(
+        chrome
+            .accessibility_action(node, generation, context, SIZE.0, SIZE.1)
+            .is_some()
+    );
+    sync(&mut chrome, &app);
+    assert!(chrome.back_menu_shown());
+    assert!(chrome.is_in_menu(chrome.focused_control().unwrap()));
+    chrome.menu_key("escape");
+    sync(&mut chrome, &app);
+    assert!(chrome.held_back_menu());
+    sync(&mut chrome, &app);
+    assert_eq!(
+        chrome.menu_key("enter"),
+        Some(vec![ChromeIntent::BackTo(app.back_stops()[0].clone())])
+    );
+    sync(&mut chrome, &app);
+    let root = chrome.runner.window_root(chrome.projections[0]).unwrap();
+    let (l, t, w, h) = chrome.layouts[0]
+        .placed_rect(&chrome.dom.borrow(), root, chrome.back_control().unwrap())
+        .unwrap();
+    let (x, y) = (l + w / 2., t + h / 2.);
+    chrome.start_back(None, x, y);
+    chrome.move_back(None, x + 100., y);
+    assert_eq!(chrome.release_back(None, x, y), Some(false));
+    chrome.start_back(None, x, y);
+    assert_eq!(chrome.release_back(None, x, y), Some(true));
+    chrome.start_back(Some(1), x, y);
+    let deadline = chrome.back_deadline().unwrap();
+    assert!(!chrome.poll_back(deadline - std::time::Duration::from_millis(1)));
+    assert!(chrome.poll_back(deadline));
+    assert_eq!(chrome.release_back(Some(2), x, y), None);
+    assert_eq!(chrome.release_back(Some(1), x, y), Some(false));
+    sync(&mut chrome, &app);
+    assert!(chrome.back_menu_shown());
+}

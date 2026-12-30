@@ -49,3 +49,4 @@
   cold personal layout without a catalog. Checked the browser workspace
   model and WebAssembly build. Saved placements survive constrained display
   as tabs and return to columns when space permits.
+- 2026-12-30: [D128](2026-12-30_back_menu_plan.md) adds direct choices from Back alongside the single-step commands.
