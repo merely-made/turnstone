@@ -84,3 +84,78 @@ commands passed with warnings. Manifests unchanged.
 Evidence: `Code/testing/turnstone/2026-12-29-d10-lint/`, including `diag`,
 `integrated`, `verify-plain`, `verify-lint` and `verify-comparison.json`.
 The earlier survey and separate Workshop receipts stand as recorded.
+
+## 2026-12-29: complete D7 shell and separate Workshop
+
+O-PC, inventory at 6df1da04, before the fixes. The debug diagnostic build
+recorded each finding's address, role, action kinds and admission class
+without copying node text. It used the normal native lint step and
+presentation guard. The output is local, not a second checker.
+
+| Source | Reports | Diagnosis |
+| --- | ---: | --- |
+| Embedded documents and contributed panes | 804 | The observer indexed only the host. Of these nodes, 570 had no action admission, 163 had document routes and 71 had contributed routes. Use the producer's revision, tree ID and local ID. |
+| Page zoom | 15 | Lint missed the existing leaf handler for three actions at five captures. Increment, decrement and setting a value reach the dial. |
+| Contributed window roots | 7 | Missing geometry on two Nodes viewer and five dial captures. Publish the local pane bounds once. |
+| Filter-list page | 9 | The survey substitute repeated one unlabeled image. The shipped local site provides labels and real resources. Keep the original negative control. |
+
+That is 835 reports on 63 checks in 19 scripts, not 835 independent defects.
+The first pass covered 371 shell captures and two standalone checks. Its
+224 separate scenario failures across 45 scripts were not lint reports.
+Workshop CF8 independently reported 61, 65 and 65 faults. Cambium 8b5c501e
+corrected the focus colours, field edges, language and semantics of the two
+previews. See its conformance plan receipt for the breakdown.
+
+Regression controls: the missing window bounds test failed before the
+fix. A child deliberately missing bounds still fails. Measured bounds,
+overlapping guest IDs, protected text and stale or unsupported actions
+remain covered. The Sky scripts need the Sky feature. An unoptimized
+astronomy calculation tripped the ten-second presentation deadline before
+their first capture. Optimizing only `sofars` in the dev build let both
+scripts present, without moving the deadline or changing the calculation.
+Knot used the writable temporary copies and file origin of its own runner.
+The integration test for the token inventory includes the three reading-tab
+tokens introduced by bb83a3d9 and still rejects duplicate names.
+
+### Integrated checks
+
+Turnstone on bb83a3d9 plus these changes, Cambium 8b5c501e, native debug
+builds with `--features sky,authoring`. Each script counts once. The
+first 11 completed scripts supplied 65 checks (binary SHA-256
+`ae0513338bb0d5f90d069b12954f2d859bd59ee226258ffdb883faeec0f24c1e`).
+The build with the Sky optimization supplied the other 308 checks across
+80 scripts, including both Sky retries and the local Knot file, plus CF8
+(SHA-256 `44b34fa47dfbcb79af35441b427835b63829c85ff069a5429dc6def0bc511b56`).
+The two attempts stopped by the presentation guard do not count. Each
+launch used a disposable profile after ten minutes of desktop idle. The
+source workflow used the synthetic test custodian. Network fixtures were
+local. The earlier failed receipts remain intact.
+
+| Host | Verified | Accessibility findings | Other failures |
+| --- | ---: | ---: | ---: |
+| Shell | 371 capture pairs + 2 standalone | 0 | 183 across 42 scripts |
+| Workshop CF8 | 3 captures, 263 / 272 / 270 nodes | 0, none waived | 0 |
+
+The script hashes, ordered capture names, lint markers, adjacent capture
+receipts and nonblank presentations were checked separately from process
+status. These results describe the trees that were presented. They do
+not certify every requested application state. The 183 other failures
+include 164 assertions, among them theme selection and historical Sky
+digests, and 19 other step failures, including two frame action targets.
+
+Final `cargo test -p turnstone --lib`: 2,103 passed, 20 ignored; with
+`--features sky,authoring`: 2,177 passed, 30 ignored. Earlier runs hit an
+intermittent two-device clip timeout; the isolated retry and both final
+suites passed. `cargo test -p graphshell-mcp --test server`: 16 passed.
+Clippy with the two features passed with warnings. Dependency declarations
+unchanged. Local evidence: `Code/testing/turnstone/2026-12-29-shell-workshop/`
+on O-PC. Compare `audit-before.json` and `audit-verified.json`; the latter
+uses `audit.py after verified` and points to each selected receipt. The
+three Workshop screenshots are in `verified/workshop/`.
+
+2026-12-30 integration: the convergence hook found two split sources in
+the local lock. After the headed runs, `cargo update --offline -p mere-edit
+-p mere-shex` aligned them with their already resolved siblings (Eidetic
+b1706ba3 and Mere 8b6e5519). The Shex source tree was identical. The edit
+crate added APIs. The native feature suite passed again with that lock
+(2,177 passed, 30 ignored; `converged-suite.log`).

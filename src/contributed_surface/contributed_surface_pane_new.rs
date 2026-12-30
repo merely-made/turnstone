@@ -108,11 +108,18 @@ impl ContributedSurfacePane {
     pub(crate) fn accessibility_tree(
         &self,
     ) -> Option<(accesskit::TreeUpdate, HashMap<accesskit::NodeId, NodeId>)> {
+        self.accessibility_tree_observing(|_| {})
+    }
+
+    pub(crate) fn accessibility_tree_observing(
+        &self,
+        observe: impl FnOnce(&document_session_api::DocumentA11yProjection),
+    ) -> Option<(accesskit::TreeUpdate, HashMap<accesskit::NodeId, NodeId>)> {
+        let projection = self.document_projection()?;
+        observe(&projection);
         let dom = self.session.dom();
         let dom = dom.borrow();
-        let (mut tree, nodes) = self
-            .layout
-            .accessibility_tree(&dom, self.session.focus())?;
+        let (mut tree, nodes) = RetainedLayout::lower_accessibility(&dom, projection);
         self.describe_leaves(&dom, &mut tree, &nodes);
         Some((tree, nodes))
     }
@@ -362,40 +369,48 @@ impl ContributedSurfacePane {
         self.apply(effects)
     }
 
+    fn document_action(
+        action: accesskit::Action,
+    ) -> Option<document_session_api::DocumentA11yAction> {
+        use document_session_api::DocumentA11yAction;
+        match action {
+            accesskit::Action::Click => Some(DocumentA11yAction::Click),
+            accesskit::Action::Focus => Some(DocumentA11yAction::Focus),
+            _ => None,
+        }
+    }
+
+    /// Lint asks only about advertised actions. A mounted leaf has its own
+    /// semantic input route. Delivery still checks the current offer.
+    pub(crate) fn routes_accessibility_action(
+        &self,
+        node: NodeId,
+        action: accesskit::Action,
+    ) -> bool {
+        Self::document_action(action).is_some() || self.is_leaf(node)
+    }
+
     pub(crate) fn accessibility_action(
         &mut self,
         action: accesskit::Action,
         node: NodeId,
         data: Option<accesskit::ActionData>,
     ) -> Option<SurfaceRequest> {
-        if !matches!(action, accesskit::Action::Click | accesskit::Action::Focus) {
+        let Some(required) = Self::document_action(action) else {
             return self.leaf_access(node, action, data);
-        }
-        let Some(projected) = self.document_projection() else {
-            return None;
         };
+        let projected = self.document_projection()?;
         let dom = self.dom.borrow();
         let Some(semantic) = projected.nodes().iter().find(|candidate| {
             candidate.id.get() == layout_dom_api::LayoutDom::opaque_id(&*dom, node)
         }) else {
             return None;
         };
-        if semantic.state.hidden || semantic.state.disabled {
+        if semantic.state.hidden || semantic.state.disabled || !semantic.actions.contains(&required)
+        {
             return None;
         }
-        let allowed = match action {
-            accesskit::Action::Click => semantic
-                .actions
-                .contains(&document_session_api::DocumentA11yAction::Click),
-            accesskit::Action::Focus => semantic
-                .actions
-                .contains(&document_session_api::DocumentA11yAction::Focus),
-            _ => false,
-        };
         drop(dom);
-        if !allowed {
-            return None;
-        }
         match action {
             accesskit::Action::Click => Some(self.dispatch(ResolvedSurfaceEvent::Click {
                 target: node,

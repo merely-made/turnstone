@@ -86,6 +86,7 @@ pub(crate) fn project(
     sessions: &ContributedSurfaceSessions,
     pane_rects: &HashMap<PaneId, Rect>,
     focused_pane: Option<PaneId>,
+    mut observations: Option<&mut crate::a11y::Observations>,
 ) -> ContributedA11yProjection {
     let mut trees = HashMap::new();
     let mut guests = Vec::new();
@@ -99,17 +100,20 @@ pub(crate) fn project(
         }) else {
             continue;
         };
-        let Some((update, action_map)) = session.accessibility_tree() else {
+        let scope = namespace(pane, session.generation());
+        let Some(local) = session.accessibility_tree_observing(|projection| {
+            if let Some(observations) = observations.as_deref_mut() {
+                observations.document(scope.tree_id, projection);
+            }
+        }) else {
             continue;
         };
-        let source = std::sync::Arc::new(update.clone());
+        let source = std::sync::Arc::new(local.0.clone());
         let (tree, guest, pane_routes, pane_focus) = namespace_tree(
-            pane,
-            session.generation(),
+            scope,
             session.descriptor().label.as_str(),
             rect,
-            update,
-            action_map,
+            local,
             focused_pane == Some(pane) && session.accessibility_focus().is_some(),
         );
         routes.extend(pane_routes.into_iter().map(|(id, route)| {
@@ -136,13 +140,28 @@ pub(crate) fn project(
     }
 }
 
-fn namespace_tree(
+struct Namespace {
     pane: PaneId,
     generation: u64,
+    root: NodeId,
+    tree_id: accesskit::TreeId,
+}
+
+fn namespace(pane: PaneId, generation: u64) -> Namespace {
+    let path = format!("turnstone/contributed/{}/admission/{generation}", pane.0);
+    Namespace {
+        pane,
+        generation,
+        root: node_id_for_path(&path),
+        tree_id: uxtree::graft::tree_id_for_path(&path),
+    }
+}
+
+fn namespace_tree(
+    scope: Namespace,
     label: &str,
     rect: Rect,
-    update: TreeUpdate,
-    action_map: HashMap<NodeId, DomNodeId>,
+    (update, action_map): (TreeUpdate, HashMap<NodeId, DomNodeId>),
     carries_focus: bool,
 ) -> (
     UxTree,
@@ -150,9 +169,12 @@ fn namespace_tree(
     HashMap<NodeId, ContributedA11yRoute>,
     Option<NodeId>,
 ) {
-    let path = format!("turnstone/contributed/{}/admission/{generation}", pane.0);
-    let tree_id = uxtree::graft::tree_id_for_path(&path);
-    let root = node_id_for_path(&path);
+    let Namespace {
+        pane,
+        generation,
+        root,
+        tree_id,
+    } = scope;
     let mut graft = uxtree::graft::graft_node(
         Role::Group,
         tree_id,
@@ -166,6 +188,13 @@ fn namespace_tree(
         && node.role() == Role::Window
     {
         node.set_role(Role::Group);
+        // An embedded window fills its pane. Its origin is already on the
+        // graft transform; only the local viewport belongs on this group.
+        if node.bounds().is_none()
+            && let Some(viewport) = graft.bounds()
+        {
+            node.set_bounds(viewport);
+        }
     }
     let routes = action_map
         .into_iter()

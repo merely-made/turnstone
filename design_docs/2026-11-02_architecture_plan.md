@@ -58,6 +58,15 @@ and tooling, an observation confers no action, and the checker distinguishes
 a real rail menu route from unsupported requests. Keep graft ownership,
 redaction, generation checks and the original scenario assertions intact.
 
+### Complete D7 follow-up (landed 2026-12-29)
+
+Check the full shell inventory at the original capture points, including
+the two scripts with only lens pictures. Keep the Workshop's three CF8
+reports separate. Done when each check is attested at its own state,
+repeated findings are traced to their producers or to the reporting code,
+and regression controls still catch missing semantics. Keep operational
+scenario failures separate from the accessibility assessment.
+
 ## Open work
 
 ### O1. Rung 4 remainder: re-verify, then gate or drop
@@ -136,6 +145,20 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Findings
 
+- 2026-12-29: The full D7 rerun exposed a second observation gap. The host
+  knew about its own nodes but not the document and contributed trees it
+  embedded. Their [producer identities](../src/a11y.rs) are scoped to a
+  projection revision within a graft. A node with no action is still
+  observable. Lint also overlooked the existing [semantic input route](../src/contributed_surface/leaf_input.rs)
+  on mounted leaves. These were false positives about the controls, but the
+  missing guest metadata also affected tooling.
+- 2026-12-29: A [contributed window](../src/contributed_a11y.rs) becomes a
+  group inside its pane. A window can rely on its host for geometry. A
+  group needs its own bounds. Supply the local viewport when missing,
+  preserving measured bounds, child positions and the graft's transform.
+  The filter-list image warning belonged to a stand-in page. Use the
+  [existing test site](../scripts/check_filter_lists.py), including its
+  image labels and distinct origins, rather than inventing labels in the browser.
 - 2026-12-29: The D10 missing-envelope reports were false positives. The
   [primary projection](../src/shell/shell_push_primary_a11y_tree.rs) supplies
   Derived observations even for labels and groups. Lint and the
@@ -173,10 +196,15 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Progress
 
+- 2026-12-29: The [full D7 rerun](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md#2026-12-29-complete-d7-shell-and-separate-workshop)
+  is clear on both hosts. Shell lint and snapshots include scoped guest
+  observations. The dial's mounted leaf handles assistive adjustments,
+  and contributed groups have local bounds. The Workshop uses Cambium's
+  corrected controls and previews. Other scenario failures are recorded
+  separately. They can affect which content was visible at a capture.
 - 2026-12-29: The D10 [two-script rerun](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md)
   is clear. Lint and tooling share the primary projection's observations.
-  Retained controls use the same action lookup for lint and dispatch. The
-  rest of the conformance survey has not been reclassified.
+  Retained controls use the same action lookup for lint and dispatch.
 - 2026-12-29: The native driver can resize a named window. The lens scenario
   now checks the restored split's movement and focus in each window. The
   source scenario checks the full suggestion lists with the default provider setting.

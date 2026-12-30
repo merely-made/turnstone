@@ -371,12 +371,13 @@ impl Shell {
 
     pub(super) fn projected_a11y_tree(&mut self) -> document_a11y::Projected {
         let plan = self.surface_plan();
-        self.projected_a11y_tree_in(&plan)
+        self.projected_a11y_tree_in(&plan, None)
     }
 
     pub(super) fn projected_a11y_tree_in(
         &mut self,
         plan: &[crate::surface::Surface],
+        mut observations: Option<&mut crate::a11y::Observations>,
     ) -> document_a11y::Projected {
         let pane_rects = plan
             .iter()
@@ -393,6 +394,7 @@ impl Shell {
             &self.renderers.contributed,
             &pane_rects,
             focused_pane,
+            observations.as_deref_mut(),
         );
         let contributed_focus = contributed.focus;
         let mut trees = contributed.trees;
@@ -464,7 +466,7 @@ impl Shell {
         } else {
             None
         };
-        self.project_document_accessibility(&mut frame, plan);
+        self.project_document_accessibility(&mut frame, plan, observations);
         frame.focus = frame_keys::accessibility_focus(
             crate::a11y::host_input_focus(&self.app),
             header_focus,

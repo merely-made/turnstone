@@ -40,12 +40,10 @@ fn native_graft_composes_nested_transforms_and_keeps_dom_focus() {
         .1
         .set_transform(accesskit::Affine::translate((3.0, 4.0)));
     let (tree, guest, _, focus) = namespace_tree(
-        PaneId(9),
-        1,
+        namespace(PaneId(9), 1),
         "pane",
         Rect::new(100.0, 40.0, 300.0, 200.0),
-        update,
-        actions,
+        (update, actions),
         true,
     );
     let mut root = accesskit::Node::new(Role::Window);
@@ -76,12 +74,10 @@ fn contributed_relations_resolve_inside_the_published_tree() {
     let (mut update, actions) = local_tree();
     update.nodes[0].1.set_labelled_by(vec![NodeId(1)]);
     let (_, tree, _, _) = namespace_tree(
-        PaneId(9),
-        1,
+        namespace(PaneId(9), 1),
         "document",
         Rect::new(100.0, 40.0, 300.0, 200.0),
-        update,
-        actions,
+        (update, actions),
         false,
     );
     let button = tree
@@ -101,15 +97,20 @@ fn contributed_relations_resolve_inside_the_published_tree() {
 #[test]
 fn namespacing_places_bounds_and_preserves_distinct_actions() {
     let (tree, guest, routes, focus) = namespace_tree(
-        PaneId(9),
-        1,
+        namespace(PaneId(9), 1),
         "Knot document",
         Rect::new(100.0, 40.0, 300.0, 200.0),
-        local_tree().0,
-        local_tree().1,
+        local_tree(),
         true,
     );
     assert_eq!(focus, Some(tree.root));
+    let root = guest.tree.as_ref().unwrap().root;
+    let (_, group) = guest.nodes.iter().find(|(id, _)| *id == root).unwrap();
+    assert_eq!(group.role(), Role::Group);
+    assert_eq!(
+        group.bounds(),
+        Some(accesskit::Rect::new(0.0, 0.0, 300.0, 200.0))
+    );
     let focus = guest.focus;
     let (_, button) = guest
         .nodes
@@ -126,23 +127,42 @@ fn namespacing_places_bounds_and_preserves_distinct_actions() {
 }
 
 #[test]
+fn graft_keeps_measured_root_bounds_and_leaves_missing_child_geometry_visible_to_lint() {
+    let (mut update, actions) = local_tree();
+    let measured = accesskit::Rect::new(1.0, 2.0, 90.0, 60.0);
+    update.nodes[1].1.set_bounds(measured);
+    update.nodes[0].1.clear_bounds();
+    let (_, guest, _, _) = namespace_tree(
+        namespace(PaneId(9), 1),
+        "pane",
+        Rect::new(100.0, 40.0, 300.0, 200.0),
+        (update, actions),
+        false,
+    );
+    assert_eq!(guest.nodes[1].1.bounds(), Some(measured));
+    let report = uxtree::lint::inspect(guest.tree_id, &[guest], |_| true, |_, _| true);
+    assert_eq!(report.findings.len(), 1);
+    assert_eq!(report.findings[0].node, Some(NodeId(2)));
+    assert_eq!(
+        report.findings[0].kind,
+        uxtree::lint::FindingKind::MissingBounds
+    );
+}
+
+#[test]
 fn equal_dom_ids_in_two_panes_never_collide() {
     let (left, left_guest, _, _) = namespace_tree(
-        PaneId(1),
-        1,
+        namespace(PaneId(1), 1),
         "left",
         Rect::new(0.0, 0.0, 100.0, 100.0),
-        local_tree().0,
-        local_tree().1,
+        local_tree(),
         false,
     );
     let (right, right_guest, _, _) = namespace_tree(
-        PaneId(2),
-        1,
+        namespace(PaneId(2), 1),
         "right",
         Rect::new(100.0, 0.0, 100.0, 100.0),
-        local_tree().0,
-        local_tree().1,
+        local_tree(),
         false,
     );
     assert_ne!(left_guest.tree_id, right_guest.tree_id);
@@ -157,21 +177,17 @@ fn equal_dom_ids_in_two_panes_never_collide() {
 #[test]
 fn a_new_admission_never_reuses_the_old_platform_action_id() {
     let (_, first_guest, first, _) = namespace_tree(
-        PaneId(7),
-        1,
+        namespace(PaneId(7), 1),
         "provider",
         Rect::new(0.0, 0.0, 100.0, 100.0),
-        local_tree().0,
-        local_tree().1,
+        local_tree(),
         false,
     );
     let (_, second_guest, second, _) = namespace_tree(
-        PaneId(7),
-        2,
+        namespace(PaneId(7), 2),
         "provider",
         Rect::new(0.0, 0.0, 100.0, 100.0),
-        local_tree().0,
-        local_tree().1,
+        local_tree(),
         false,
     );
     assert_ne!(first_guest.tree_id, second_guest.tree_id);
@@ -203,6 +219,8 @@ fn queued_old_admission_cannot_activate_a_current_runner_control() {
     let node = pane.session().root();
     let generation = pane.generation();
     assert_ne!(old_generation, generation);
+    assert!(pane.routes_accessibility_action(node, Action::Click));
+    assert!(!pane.routes_accessibility_action(node, Action::Increment));
     let queued = ContributedA11yRoute {
         pane: spec.id,
         generation: old_generation,
@@ -385,12 +403,10 @@ fn test_provider_without_host_effects_still_admits_current_actions() {
 #[test]
 fn an_unfocused_dom_does_not_invent_focus_and_its_root_uses_the_pane_rect() {
     let (tree, _, _, focus) = namespace_tree(
-        PaneId(3),
-        1,
+        namespace(PaneId(3), 1),
         "Knot document",
         Rect::new(30.0, 50.0, 400.0, 250.0),
-        local_tree().0,
-        local_tree().1,
+        local_tree(),
         false,
     );
     assert_eq!(focus, None);

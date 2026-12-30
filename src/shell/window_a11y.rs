@@ -50,6 +50,7 @@ impl Shell {
             &self.renderers.contributed,
             &pane_rects,
             focused_pane,
+            None,
         );
         let guests = contributed.guests;
         let admissions = contributed
@@ -118,7 +119,7 @@ impl Shell {
         };
         let plan = self.lens_plan(ordinal, w, h);
         let header = focused.then_some(frame.focus).flatten();
-        self.project_document_accessibility(&mut frame, &plan);
+        self.project_document_accessibility(&mut frame, &plan, None);
         frame.focus = super::frame_keys::accessibility_focus(None, header, frame.focus);
         let mounted: std::collections::HashSet<_> = frame
             .tree

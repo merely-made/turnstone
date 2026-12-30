@@ -10,7 +10,7 @@ impl ContributedSurfacePane {
         self.stylesheet.push_str(css);
     }
 
-    fn is_leaf(&self, node: NodeId) -> bool {
+    pub(super) fn is_leaf(&self, node: NodeId) -> bool {
         self.session.shown_leaves().is_some_and(|leaves| {
             custom_leaf_key(&*self.dom.borrow(), node).is_some_and(|key| leaves.contains(&key))
         })

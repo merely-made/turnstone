@@ -379,7 +379,24 @@ fn real_protocol_projections_keep_link_names_in_document_order() {
         let projection = controller
             .accessibility_projection()
             .expect("laid-out source");
-        let update = projection_tree(&projection).expect("host publishes source projection");
+        let id = uxtree::graft::tree_id_for_path(address);
+        let mut observations = crate::a11y::Observations::default();
+        let update = document_guest(&projection, id, Some(&mut observations))
+            .expect("host publishes source projection");
+        assert_eq!(update.tree_id, id);
+        for (local, _) in &update.nodes {
+            let envelope = observations.get((id, *local)).expect("scoped guest");
+            assert_eq!(envelope.address.tree_address(), Some((id, *local)));
+            assert_eq!(
+                envelope.stability,
+                uxtree::envelope::Stability::Scoped {
+                    revision: projection.revision()
+                }
+            );
+            assert!(envelope.action_ids.is_empty());
+            assert!(observations.get((TreeId::ROOT, *local)).is_none());
+        }
+        assert!(observations.get((id, NodeId(u64::MAX))).is_none());
         let tree = uxtree::UxTree {
             root: update.tree.unwrap().root,
             nodes: update.nodes,

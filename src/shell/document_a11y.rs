@@ -187,11 +187,24 @@ pub(super) fn request_action(action: Action) -> Option<DocumentA11yAction> {
     })
 }
 
+fn document_guest(
+    projection: &DocumentA11yProjection,
+    tree_id: TreeId,
+    observations: Option<&mut crate::a11y::Observations>,
+) -> Option<TreeUpdate> {
+    let source = projection_tree(projection)?;
+    if let Some(observations) = observations {
+        observations.document(tree_id, projection);
+    }
+    Some(uxtree::graft::as_subtree(source, tree_id))
+}
+
 impl super::Shell {
     pub(super) fn project_document_accessibility(
         &mut self,
         frame: &mut Projected,
         plan: &[Surface],
+        mut observations: Option<&mut crate::a11y::Observations>,
     ) {
         use crate::surface::{FocusTarget, SurfaceKind};
         let mut documents: Vec<_> = self
@@ -240,10 +253,11 @@ impl super::Shell {
                     continue;
                 };
                 let projection = snapshot.projection();
-                let Some(source_tree) = projection_tree(projection) else {
+                let tree_id = guest_id(key, snapshot.identity(), placement.id);
+                let Some(guest) = document_guest(projection, tree_id, observations.as_deref_mut())
+                else {
                     continue;
                 };
-                let tree_id = guest_id(key, snapshot.identity(), placement.id);
                 let graft_id = uxtree::node_id_for_path(&format!(
                     "turnstone/doc/{key}/placement/{}",
                     placement.id.0
@@ -279,9 +293,7 @@ impl super::Shell {
                 }
                 children.push(graft_id);
                 nodes.push((graft_id, graft));
-                frame
-                    .guests
-                    .push(uxtree::graft::as_subtree(source_tree, tree_id));
+                frame.guests.push(guest);
             }
             if children.is_empty() {
                 parent.set_description(format!(

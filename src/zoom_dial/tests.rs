@@ -224,10 +224,11 @@ fn assistive_technology_finds_reads_and_steps_the_dial() {
     let bounds = said.bounds().expect("bounds");
     assert!(bounds.width() > 100.0 && bounds.height() > 100.0);
     assert_eq!(said.numeric_value(), Some(100.0));
+    let dial = shown.dial();
     for action in [Access::Increment, Access::Decrement, Access::SetValue] {
         assert!(said.supports_action(action), "{action:?}");
+        assert!(shown.pane.routes_accessibility_action(dial, action));
     }
-    let dial = shown.dial();
     assert!(shown.pane.accessibility_action(Access::Increment, dial, None).is_some());
     shown.turn_of_the_loop();
     shown.engine_answers();

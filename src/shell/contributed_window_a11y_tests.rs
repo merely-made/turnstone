@@ -113,7 +113,7 @@ fn publish(
             _ => None,
         })
         .collect();
-    let projected = crate::contributed_a11y::project(&f.sessions, &pane_rects, None);
+    let projected = crate::contributed_a11y::project(&f.sessions, &pane_rects, None, None);
     let (tree, target) = projected
         .guests
         .iter()
@@ -355,7 +355,16 @@ fn contributed_graft_resolves_each_published_node_by_tree_and_local_id() {
     let f = fixture();
     let plan = lens::lens_content_plan(&f.app, &f.contents, 0, 800, 600);
     let pane_rects = [(f.pane, pane_rect(&plan, f.pane).unwrap())].into();
-    let projected = crate::contributed_a11y::project(&f.sessions, &pane_rects, None);
+    let mut observations = crate::a11y::Observations::default();
+    let projected =
+        crate::contributed_a11y::project(&f.sessions, &pane_rects, None, Some(&mut observations));
+    let revision = f
+        .sessions
+        .get(f.pane)
+        .unwrap()
+        .document_projection()
+        .unwrap()
+        .revision();
     let (host, _) =
         crate::a11y::project_lens_with_contributions(&f.app, 0, projected.trees).unwrap();
     let host = host.to_tree_update(None);
@@ -379,6 +388,13 @@ fn contributed_graft_resolves_each_published_node_by_tree_and_local_id() {
         let (tree, local) = address.tree_address().unwrap();
         let resolved = consumer.state().node_by_tree_local_id(local, tree).unwrap();
         assert_eq!(resolved.role(), node.role());
+        let envelope = observations.get((tree, local)).expect("contributed node");
+        assert_eq!(envelope.address.tree_address(), Some((tree, local)));
+        assert_eq!(
+            envelope.stability,
+            uxtree::envelope::Stability::Scoped { revision }
+        );
+        assert!(observations.get((TreeId::ROOT, local)).is_none());
     }
 
     let (empty, _) =

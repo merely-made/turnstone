@@ -2,41 +2,18 @@ use std::io::Write;
 
 use accesskit::{Node, NodeId, TreeId, TreeUpdate};
 use serde_json::{Value, json};
-use uxtree::envelope::{AddressSpace, Envelope, Stability, TreeAddress};
+use uxtree::envelope::{AddressSpace, Stability};
 use uxtree::lint::ADVERTISED_ACTIONS;
 
 use super::{PrimaryA11yFrame, Shell};
-use crate::a11y::{ActionEnvelope, ActionEnvelopes};
-
-type Observation = Envelope<AddressSpace<NodeId>, (), ()>;
-
-/// The producer supplies identity even for a heading or a container. Keep
-/// these observations out of the action admission and generation tables.
-#[derive(Default)]
-pub(super) struct HostObservations(std::collections::HashMap<NodeId, Observation>);
-
-impl HostObservations {
-    pub(super) fn collect_from(&mut self, tree: &uxtree::UxTree) {
-        self.0 = tree
-            .derived_envelopes(AddressSpace::Producer(tree.root))
-            .map(|envelope| (envelope.address.local, envelope))
-            .collect();
-    }
-
-    pub(super) fn get(&self, (tree, id): TreeAddress) -> Option<&Observation> {
-        if tree != TreeId::ROOT {
-            return None;
-        }
-        self.0.get(&id)
-    }
-}
+use crate::a11y::{ActionEnvelope, ActionEnvelopes, Observation, Observations};
 
 impl Shell {
-    pub(super) fn observed_primary_a11y(&mut self) -> (PrimaryA11yFrame, HostObservations) {
+    pub(super) fn observed_primary_a11y(&mut self) -> (PrimaryA11yFrame, Observations) {
         self.sync_content_placements();
         self.drain_surface_accessibility();
         let plan = self.surface_plan();
-        let mut observations = HostObservations::default();
+        let mut observations = Observations::default();
         let frame = self.primary_a11y_frame(None, &plan, Some(&mut observations));
         (frame, observations)
     }
@@ -73,7 +50,7 @@ impl Shell {
 
 fn tooling_snapshot(
     forest: &[TreeUpdate],
-    observations: &HostObservations,
+    observations: &Observations,
     routes: &ActionEnvelopes,
     public_fixture: bool,
 ) -> Value {
@@ -142,9 +119,11 @@ fn observed_envelope(
     text_allowed: bool,
 ) -> Value {
     let route = route.filter(|action| action.address == envelope.address);
-    let address = match envelope.address.instance {
-        AddressSpace::Producer(NodeId(instance)) => json!({"producer": instance.to_string()}),
-        AddressSpace::Grafted(tree) => json!({"tree_id": tree.0}),
+    let (address, provenance) = match envelope.address.instance {
+        AddressSpace::Producer(NodeId(instance)) => {
+            (json!({"producer": instance.to_string()}), "turnstone")
+        },
+        AddressSpace::Grafted(tree) => (json!({"tree_id": tree.0}), "document"),
     };
     let stability = match route.map_or(envelope.stability, |action| action.stability) {
         Stability::Life => json!({"kind": "life"}),
@@ -164,7 +143,7 @@ fn observed_envelope(
     json!({
         "address": {"instance": address, "node_id": envelope.address.local.0.to_string()},
         "stability": stability,
-        "provenance": "turnstone",
+        "provenance": provenance,
         "action_ids": action_ids,
         "domain_ref": domain_ref,
         "authored_key": authored_key,

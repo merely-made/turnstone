@@ -366,6 +366,9 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.glamx]
 opt-level = 3
+# Sky's ephemeris evaluation must fit the native presentation deadline.
+[profile.dev.package.sofars]
+opt-level = 3
 
 [workspace.package]
 rust-version = "1.97.1"

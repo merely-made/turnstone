@@ -1,10 +1,41 @@
 use crate::panes::PaneContent;
-use accesskit::{Node, NodeId, Role};
-use uxtree::envelope::{AddressSpace, Envelope, FederatedAddress};
+use accesskit::{Node, NodeId, Role, TreeId};
+use uxtree::envelope::{AddressSpace, Envelope, FederatedAddress, TreeAddress};
 use uxtree::{UxTree, node_id_for_path, stitch};
 
 use crate::app::App;
 use crate::content::{NodeContent, OutlineFact};
+
+pub(crate) type Observation = Envelope<AddressSpace<NodeId>, (), ()>;
+
+/// One diagnostic frame, populated by the producers before lowering. A node
+/// can be observed even when it admits no action. Never share local IDs
+/// between placements, or infer an envelope from the forest being checked.
+#[derive(Default)]
+pub(crate) struct Observations(std::collections::HashMap<TreeAddress, Observation>);
+
+impl Observations {
+    pub(crate) fn host(&mut self, tree: &UxTree) {
+        self.0.extend(
+            tree.derived_envelopes(AddressSpace::Producer(tree.root))
+                .map(|e| ((TreeId::ROOT, e.address.local), e)),
+        );
+    }
+
+    pub(crate) fn document(&mut self, tree: TreeId, projection: &inker::DocumentA11yProjection) {
+        debug_assert_ne!(tree, TreeId::ROOT);
+        let revision = projection.revision();
+        self.0.extend(projection.nodes().iter().map(|node| {
+            let address = (tree, NodeId(node.id.get()));
+            let envelope = Envelope::scoped(FederatedAddress::grafted(address), revision, ());
+            (address, envelope)
+        }));
+    }
+
+    pub(crate) fn get(&self, address: TreeAddress) -> Option<&Observation> {
+        self.0.get(&address)
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum A11yRoute {

@@ -5,7 +5,7 @@ use uuid::Uuid;
 const GOLDEN: &str = include_str!("../../tests/fixtures/uxtree-snapshot.json");
 const SECRET: &str = "P10-PLANTED-PRIVATE-TEXT";
 
-fn fixture() -> (Vec<TreeUpdate>, HostObservations, ActionEnvelopes) {
+fn fixture() -> (Vec<TreeUpdate>, uxtree::UxTree, ActionEnvelopes) {
     let guest_id = TreeId(Uuid::from_u128(1));
     let mut root = Node::new(Role::Window);
     root.set_children(vec![NodeId(2), NodeId(3)]);
@@ -32,8 +32,6 @@ fn fixture() -> (Vec<TreeUpdate>, HostObservations, ActionEnvelopes) {
             (NodeId(4), graft),
         ],
     };
-    let mut observations = HostObservations::default();
-    observations.collect_from(&host);
     let root_update = host.to_tree_update(Some(NodeId(3)));
     let guest_update = TreeUpdate {
         tree_id: guest_id,
@@ -53,14 +51,16 @@ fn fixture() -> (Vec<TreeUpdate>, HostObservations, ActionEnvelopes) {
     protected.action_ids.push(SECRET.into());
     (
         forest,
-        observations,
+        host,
         [(NodeId(2), public), (NodeId(3), protected)].into(),
     )
 }
 
 #[test]
 fn uxtree_snapshot_checks_redaction_before_reading_and_matches_golden() {
-    let (forest, observations, routes) = fixture();
+    let (forest, host, routes) = fixture();
+    let mut observations = Observations::default();
+    observations.host(&host);
     assert!(forest.iter().any(|tree| {
         tree.nodes
             .iter()
@@ -84,7 +84,10 @@ fn uxtree_snapshot_checks_redaction_before_reading_and_matches_golden() {
 fn observations_are_neither_action_routes_nor_evidence_for_another_tree() {
     use uxtree::lint::{Finding, FindingKind};
 
-    let (mut forest, mut observations, mut routes) = fixture();
+    let (mut forest, mut host, mut routes) = fixture();
+    host.nodes.retain(|(id, _)| *id != NodeId(4));
+    let mut observations = Observations::default();
+    observations.host(&host);
     for tree in &mut forest {
         for (_, node) in &mut tree.nodes {
             node.set_bounds(accesskit::Rect::new(0.0, 0.0, 10.0, 10.0));
@@ -95,9 +98,8 @@ fn observations_are_neither_action_routes_nor_evidence_for_another_tree() {
     assert!(observations.get((guest, NodeId(1))).is_none());
     assert!(!routes.contains_key(&NodeId(1)));
 
-    // Remove one identity and a different node's route. The checker must
-    // still report both, plus the guest with the host root's local ID.
-    observations.0.remove(&NodeId(4)).unwrap();
+    // Node 4 is absent from the producer. Remove a different node's route.
+    // Both must fail, plus the guest with the host root's local ID.
     routes.remove(&NodeId(2)).unwrap();
     let report = uxtree::lint::inspect(
         TreeId::ROOT,

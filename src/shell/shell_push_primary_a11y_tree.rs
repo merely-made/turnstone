@@ -37,7 +37,7 @@ impl Shell {
         &mut self,
         override_placements: Option<Vec<(uuid::Uuid, accesskit::Rect)>>,
         plan: &[crate::surface::Surface],
-        observations: Option<&mut shell_uxtree_snapshot::HostObservations>,
+        mut observations: Option<&mut crate::a11y::Observations>,
     ) -> PrimaryA11yFrame {
         let placements = override_placements
             .unwrap_or_else(|| self.window_foreign_a11y_placements_with(0, plan.to_vec()));
@@ -47,7 +47,7 @@ impl Shell {
             mut focus,
             guests,
             admissions,
-        } = self.projected_a11y_tree_in(plan);
+        } = self.projected_a11y_tree_in(plan, observations.as_deref_mut());
         let chrome_root = uxtree::node_id_for_path("turnstone/chrome");
         let mut chrome_focus = None;
         for (id, node, source, generation, focused) in
@@ -139,7 +139,7 @@ impl Shell {
         .filter(|id| published.contains(id));
         routes.retain(|id, _| published.contains(id));
         if let Some(observations) = observations {
-            observations.collect_from(&tree);
+            observations.host(&tree);
         }
         let mut update = tree.to_tree_update(focus);
         let bounds = accesskit::Rect {
@@ -295,8 +295,12 @@ impl Shell {
                     Some(a11y_bridge::Admission::PoolDocument(_)) => {
                         document_a11y::request_action(action).is_some()
                     },
-                    Some(a11y_bridge::Admission::Contributed(_)) => {
-                        matches!(action, Action::Click | Action::Focus)
+                    Some(a11y_bridge::Admission::Contributed(published)) => {
+                        let route = published.route;
+                        self.renderers.contributed.get(route.pane).is_some_and(|pane| {
+                            pane.generation() == route.generation
+                                && pane.routes_accessibility_action(route.node, action)
+                        })
                     },
                     _ => forward.contains(&tree),
                 }
