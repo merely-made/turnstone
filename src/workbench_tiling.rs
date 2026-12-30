@@ -5,6 +5,10 @@ use crate::surface::Rect;
 
 pub const WB_SEAM: f32 = crate::pane::DIVIDER_WIDTH;
 
+// Logical height of one row inside Read. Roster and outer panes use the
+// separate shell metric. The painted size is checked in workbench_pane.
+const READING_TAB_HEIGHT: f32 = 24.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CellPlacement {
     pub chrome_scale: f32,
@@ -79,7 +83,7 @@ impl CellPlacement {
         if !self.tab_policy.visible(self.members.len()) {
             return Rect::new(self.rect.x, self.rect.y, 0.0, 0.0);
         }
-        let height = (crate::ui::TABLIST_HEIGHT * self.chrome_scale).min(self.rect.h);
+        let height = (READING_TAB_HEIGHT * self.chrome_scale).min(self.rect.h);
         let width = (cambium::ShellMetrics::DOCUMENT_RAIL_MAX_WIDTH * self.chrome_scale)
             .min(self.rect.w * 0.30);
         match self.tab_edge {

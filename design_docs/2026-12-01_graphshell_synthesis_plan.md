@@ -926,6 +926,14 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area panes · amends graphshell-synthesis D85 · amends graphshell-synthesis D90 · amends graphshell-synthesis D124 · draws on graphshell-synthesis D91 · plans graphshell-synthesis P7 · summary named layouts choose a base activity separately from their documents and panes
 
+- **D126. Compact reading tabs (Mark, 2026-12-29).**
+
+  Mark: “Yeah, let's go with 24 and 180.”
+
+  Outcome: refines D9. Reading tabs are 24 logical pixels high and at most 180 wide. Keep short titles compact, make room for the close control and retain the full title as the accessible name. This sizes the handles inside Read, not the surrounding pane or Roster headers.
+
+  Links: area chrome · amends graphshell-synthesis D9 · draws on graphshell-synthesis D72 · plans graphshell-synthesis P7 · summary reading tabs use a 24 pixel row and a 180 pixel width cap
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -1782,6 +1790,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-29: D126. [Reading tab size](2026-12-29_reading_tabs_plan.md) sets the reading strip’s height and tab width cap independently of other headers.
 - 2026-12-29: D125. [Opening a named arrangement](2026-12-29_arrangement_activity_plan.md) separates the base activity from the saved documents and splits.
 - 2026-12-29: D124. [Activity rail and placement](2026-12-29_activity_rail_plan.md) separates activity choice from navigation, toggling tools and placing additional views. The personal and named layouts use the same base role.
 - 2026-12-25: Recorded D98–D123 from the unmerged synthesis branch and Mark's answers on it. These are rulings, not code.

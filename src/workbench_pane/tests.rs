@@ -579,3 +579,6 @@ fn mounted_failure_body_scrolls_in_shared_scaled_layout() {
         "body remains visible after scrolling"
     );
 }
+
+#[path = "tests/tab_size.rs"]
+mod tab_size;

@@ -3,6 +3,9 @@
 .grid-cell { padding: var(--turnstone-grid-cell-padding); white-space: nowrap; overflow: hidden; }
 .tablist { display: flex; height: 26px; }
 .tab { font-size: var(--turnstone-tab-font-size); padding: 4px 9px; white-space: nowrap; }
+.cambium-document-rail .wb-tabs-horizontal .tablist { height: var(--turnstone-reading-tab-height); }
+.forme-workbench.cambium-document-rail .frisket-tabbar[role=tablist] { height: var(--turnstone-reading-tab-height); min-height: var(--turnstone-reading-tab-height); flex-basis: var(--turnstone-reading-tab-height); padding: 0; margin: 0; border-bottom-width: 0; }
+.cambium-document-rail .wb-tabs-horizontal .tab, .cambium-document-rail .wb-tabs-vertical .tab, .forme-workbench.cambium-document-rail .frisket-tab.tab { box-sizing: border-box; height: var(--turnstone-reading-tab-height); max-width: var(--turnstone-reading-tab-max-width); padding: var(--turnstone-reading-tab-padding); }
 .wb-tabs-vertical .tablist { flex-direction: column; width: 100%; height: 100%; }
 .wb-tabs-vertical .tab { flex-shrink: 0; overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; }
 .pane-empty { font-size: var(--turnstone-pane-empty-font-size); padding: var(--turnstone-pane-empty-padding); }

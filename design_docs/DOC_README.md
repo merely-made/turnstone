@@ -102,6 +102,8 @@ set.
 
 ## Current implementation plans and product direction
 
+- [Reading tab size](2026-12-29_reading_tabs_plan.md): compact document handles in Read (synthesis D126).
+
 - [Opening a named arrangement](2026-12-29_arrangement_activity_plan.md): per-arrangement base activity and source selection (synthesis D125).
 
 - [Activity rail and placement](2026-12-29_activity_rail_plan.md): base stack identity, activity switching and deliberate split, window and drop destinations (synthesis D124).

@@ -111,7 +111,7 @@ fn a_stack_is_one_cell_with_its_active_tab() {
     assert_eq!(t.cells[0].members, vec![a, b]);
     assert_eq!(t.cells[0].active, 1);
     assert_eq!(t.cells[0].active_member(), Some(b));
-    assert_eq!(t.cells[0].body().y, crate::ui::TABLIST_HEIGHT);
+    assert_eq!(t.cells[0].body().y, 24.0);
 }
 
 #[test]

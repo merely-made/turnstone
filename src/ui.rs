@@ -118,6 +118,7 @@ pub const SEAM_CLEAR: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
+#[cfg(test)]
 pub const TABLIST_HEIGHT: f32 = cambium::ShellMetrics::DOCUMENT_ROW_HEIGHT;
 
 #[cfg(test)]
