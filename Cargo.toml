@@ -294,8 +294,6 @@ cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" 
 workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 hest = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-script-wire = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-script-witgen = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 esp = { git = "https://github.com/merely-made/distillery.git", branch = "main" }
 armillary = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
