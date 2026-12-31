@@ -261,12 +261,21 @@ impl HistoryPageState {
     }
 }
 
+pub(crate) fn fallback_title(url: &str) -> String {
+    let short = incipit::trail::short_url(url);
+    if short.trim().is_empty() {
+        url.to_owned()
+    } else {
+        short
+    }
+}
+
 pub(crate) fn site_label(url: &str) -> String {
     if let Ok(parsed) = url::Url::parse(url) {
         if let Some(host) = parsed.host_str()
             && !host.is_empty()
         {
-            return host.to_owned();
+            return host.strip_prefix("www.").unwrap_or(host).to_owned();
         }
         let scheme = parsed.scheme();
         if !scheme.is_empty() {

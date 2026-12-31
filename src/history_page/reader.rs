@@ -12,7 +12,8 @@ pub(crate) use super::digest::{
 };
 use super::digest::{
     CachedSession, FileStamp, RawNodes, ScoredAddress, SessionDigest, UnfinishedCandidate,
-    collect_live_graph_nodes, collect_snapshot_nodes, map_transition,
+    access_sequence, collect_live_graph_nodes, collect_snapshot_nodes, map_access_transition,
+    map_transition,
 };
 use super::forgotten::ForgottenSites;
 use super::trail::{TrailBuildInput, build_last_trail};
@@ -48,42 +49,107 @@ fn digest_from_parts(
         foreign_session: foreign_tag,
     });
 
-    let mut events = Vec::new();
+    let mut ordered_events = Vec::new();
+    let mut seen_visit_stamps = BTreeSet::new();
     let mut latest_by_url: BTreeMap<String, u64> = BTreeMap::new();
     let mut latest_by_node: BTreeMap<String, u64> = BTreeMap::new();
     for (node_id, trail) in trails {
         if !nodes.live_nodes.contains(node_id) {
             continue;
         }
-        for visit in &trail.visits {
+        for (visit_idx, visit) in trail.visits.iter().enumerate() {
             let url = visit.url.trim();
             if url.is_empty() || forgotten.is_forgotten(url, visit.at_ms) {
                 continue;
             }
+            seen_visit_stamps.insert((url.to_owned(), visit.at_ms));
             let entry = latest_by_url.entry(url.to_owned()).or_insert(0);
             *entry = (*entry).max(visit.at_ms);
             let node_entry = latest_by_node.entry(node_id.clone()).or_insert(0);
             *node_entry = (*node_entry).max(visit.at_ms);
-            events.push(TraceEvent {
-                from: None,
-                to: PageRef {
-                    url: url.to_owned(),
-                    title: nodes.titles_by_url.get(url).cloned(),
+            let referring_url = visit
+                .parent
+                .and_then(|parent_idx| trail.visits.get(parent_idx as usize))
+                .map(|parent| parent.url.trim())
+                .or_else(|| {
+                    trail
+                        .opened_from
+                        .as_ref()
+                        .filter(|from| nodes.live_nodes.contains(&from.node_id))
+                        .map(|from| from.url.trim())
+                })
+                .filter(|from_url| !from_url.is_empty() && *from_url != url);
+            ordered_events.push((
+                (visit.at_ms, visit.seen_ms, visit_idx as u64, node_id.clone()),
+                TraceEvent {
+                    from: referring_url.map(|from_url| PageRef {
+                        url: from_url.to_owned(),
+                        title: None,
+                    }),
+                    to: PageRef {
+                        url: url.to_owned(),
+                        title: None,
+                    },
+                    transition: map_transition(visit.transition),
+                    at_ms: visit.at_ms,
+                    dwell_ms: None,
+                    candidates: Vec::new(),
                 },
-                transition: map_transition(visit.transition),
-                at_ms: visit.at_ms,
-                dwell_ms: None,
-                candidates: Vec::new(),
-            });
+            ));
         }
     }
+    for record in &nodes.facet_records {
+        let url = record.address.trim();
+        if url.is_empty()
+            || forgotten.is_forgotten(url, record.at_ms)
+            || !seen_visit_stamps.insert((url.to_owned(), record.at_ms))
+        {
+            continue;
+        }
+        let node_id = record.container_id.to_string();
+        let entry = latest_by_url.entry(url.to_owned()).or_insert(0);
+        *entry = (*entry).max(record.at_ms);
+        let node_entry = latest_by_node.entry(node_id).or_insert(0);
+        *node_entry = (*node_entry).max(record.at_ms);
+        let (seg, idx) = access_sequence(record);
+        ordered_events.push((
+            (record.at_ms, seg, idx, record.record_id.to_string()),
+            TraceEvent {
+                from: record
+                    .referring_address
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|u| !u.is_empty())
+                    .map(|u| PageRef {
+                        url: u.to_owned(),
+                        title: None,
+                    }),
+                to: PageRef {
+                    url: url.to_owned(),
+                    title: None,
+                },
+                transition: map_access_transition(record.transition),
+                at_ms: record.at_ms,
+                dwell_ms: record.dwell_ms,
+                candidates: Vec::new(),
+            },
+        ));
+    }
 
-    let ref_ms = events.iter().map(|e| e.at_ms).max().unwrap_or(0);
+    ordered_events.sort_by(|a, b| a.0.cmp(&b.0));
+    let events: Vec<TraceEvent> = ordered_events.into_iter().map(|(_, ev)| ev).collect();
+    let ref_ms = events.last().map_or(0, |e| e.at_ms);
     let frecency_cfg = FrecencyConfig::default();
     let scored = if events.is_empty() {
         Vec::new()
     } else {
-        let trace = BrowsingTrace::from_events(session_id.as_uuid().to_string(), events);
+        let titles: std::collections::HashMap<&str, &str> = nodes
+            .titles_by_url
+            .iter()
+            .map(|(u, t)| (u.as_str(), t.as_str()))
+            .collect();
+        let trace = BrowsingTrace::from_events(session_id.as_uuid().to_string(), events)
+            .with_titles(&titles);
         frecency_by(&[trace], ref_ms, &frecency_cfg, |e| e.to.url.clone())
             .into_iter()
             .filter(|(_, score)| *score > 0.0)
@@ -92,7 +158,7 @@ fn digest_from_parts(
                     .titles_by_url
                     .get(&url)
                     .cloned()
-                    .unwrap_or_else(|| url.clone()),
+                    .unwrap_or_else(|| super::fallback_title(&url)),
                 latest_at_ms: latest_by_url.get(&url).copied().unwrap_or(0),
                 url,
                 score_at_ref,

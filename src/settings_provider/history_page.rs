@@ -184,7 +184,8 @@ impl ApplicationSettingsProvider {
                 SettingValue::Number(n)
                     if n.is_finite() && (1.0..=MAX_LIST_ROWS as f64).contains(n) =>
                 {
-                    hp.list_rows = Some(n.round() as usize);
+                    let rows = n.round() as usize;
+                    hp.list_rows = (rows != DEFAULT_LIST_ROWS).then_some(rows);
                     Ok(())
                 },
                 other => Err(SettingsError::InvalidValue {
@@ -196,7 +197,8 @@ impl ApplicationSettingsProvider {
                 SettingValue::Number(n)
                     if n.is_finite() && (1.0..=MAX_TRAIL_PAGES as f64).contains(n) =>
                 {
-                    hp.trail_pages = Some(n.round() as usize);
+                    let pages = n.round() as usize;
+                    hp.trail_pages = (pages != DEFAULT_TRAIL_PAGES).then_some(pages);
                     Ok(())
                 },
                 other => Err(SettingsError::InvalidValue {
@@ -206,7 +208,8 @@ impl ApplicationSettingsProvider {
             }),
             UNFINISHED_PERCENT => Some(match value {
                 SettingValue::Number(n) if n.is_finite() && (10.0..=99.0).contains(n) => {
-                    hp.unfinished_percent = Some(n.round() as u8);
+                    let pct = n.round() as u8;
+                    hp.unfinished_percent = (pct != DEFAULT_UNFINISHED_PERCENT).then_some(pct);
                     Ok(())
                 },
                 other => Err(SettingsError::InvalidValue {
@@ -260,5 +263,40 @@ mod tests {
         assert_eq!(reopened.settings().history_page.sessions, HistorySessions::Current);
         assert!(!reopened.settings().history_page.unfinished);
         assert_eq!(reopened.settings().history_page.list_rows, Some(8));
+
+        // Shipped numbers and defaults are stored as unset so `history_page` stays out of the file.
+        provider
+            .apply(&reference, SESSIONS, SettingValue::Text("all".into()))
+            .unwrap();
+        provider
+            .apply(&reference, UNFINISHED, SettingValue::Boolean(true))
+            .unwrap();
+        provider
+            .apply(
+                &reference,
+                LIST_ROWS,
+                SettingValue::Number(DEFAULT_LIST_ROWS as f64),
+            )
+            .unwrap();
+        provider
+            .apply(
+                &reference,
+                TRAIL_PAGES,
+                SettingValue::Number(DEFAULT_TRAIL_PAGES as f64),
+            )
+            .unwrap();
+        provider
+            .apply(
+                &reference,
+                UNFINISHED_PERCENT,
+                SettingValue::Number(f64::from(DEFAULT_UNFINISHED_PERCENT)),
+            )
+            .unwrap();
+        assert_eq!(provider.settings().history_page.list_rows, None);
+        assert_eq!(provider.settings().history_page.trail_pages, None);
+        assert_eq!(provider.settings().history_page.unfinished_percent, None);
+        let written =
+            std::fs::read_to_string(pandect::application_settings_path(root.path())).unwrap();
+        assert!(!written.contains("history_page"));
     }
 }

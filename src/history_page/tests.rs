@@ -287,9 +287,11 @@ fn trail_branches_within_a_page_and_exposes_screen_reader_visit_order() {
     assert!(trail.columns[1][1].is_current);
 
     assert_eq!(trail.visit_order.len(), 3);
-    assert!(trail.visit_order[1].accessible_label().contains("from https://docs.test/start"));
+    assert!(trail.visit_order[1].accessible_label().contains("from docs.test/start"));
     assert!(trail.visit_order[2].accessible_label().contains("(current page)"));
-    assert!(trail.visit_order[2].accessible_label().contains("from https://docs.test/start"));
+    assert!(trail.visit_order[2].accessible_label().contains("from docs.test/start"));
+    assert_eq!(site_label("https://www.iana.org/help"), "iana.org");
+    assert_eq!(fallback_title("https://www.iana.org/help"), "www.iana.org/help");
 }
 
 #[test]
@@ -557,4 +559,27 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
             .is_some_and(|w| !w.open_members().is_empty()),
         "opened in a Read tile of the current session"
     );
+}
+
+#[test]
+fn synced_access_history_node_facets_fold_into_frecency_without_double_counting() {
+    use incipit_session::access::{AccessContext, record_access};
+
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::test_stub_at(root.path().to_path_buf());
+    app.now_ms = Some(50_000);
+    let mut graph = Graph::new();
+    let synced = add_node(&mut graph, Some(Uuid::from_u128(0x7001)), "https://synced.test/doc".into(), PortablePoint::zero());
+    for at_ms in [10_000, 20_000, 30_000] {
+        record_access(&mut graph, synced, &AccessContext { persona: "p".into(), device: "d".into(), at_ms }, "turnstone").unwrap();
+    }
+    add_visited(&mut graph, Uuid::from_u128(0x7002), "https://trail.test/latest", None, 40_000);
+    app.graph_runtimes.set_graph(graph);
+
+    let mut cache = DigestCache::default();
+    app.update(Action::NewTile);
+    app.compute_history_page_now(&mut cache);
+    assert_eq!(app.history_page.model.keep_coming_back.len(), 1);
+    assert_eq!(app.history_page.model.keep_coming_back[0].url, "https://synced.test/doc");
+    assert_eq!(app.history_page.model.keep_coming_back[0].title, "synced.test/doc");
 }

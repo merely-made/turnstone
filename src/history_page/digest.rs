@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use eidetic::browsing::TraceTransition;
-use kernel::graph::{Graph, NodeHistoryTransitionKind, NodeTrail};
+use incipit_session::access::{AccessAction, AccessRecord, AccessTransition, access_history};
+use kernel::graph::{Graph, NodeHistoryTransitionKind};
 use kernel::persistence::GraphSnapshot;
 use pandect::PersonaId;
 use uuid::Uuid;
@@ -89,6 +90,7 @@ pub struct RawNodes {
     pub(super) titles_by_url: BTreeMap<String, String>,
     pub(super) titles_by_node: BTreeMap<String, String>,
     pub(super) url_by_uuid: BTreeMap<Uuid, (String, String)>,
+    pub(super) facet_records: Vec<AccessRecord>,
 }
 
 #[derive(Clone)]
@@ -150,12 +152,39 @@ pub(super) fn map_transition(kind: Option<NodeHistoryTransitionKind>) -> TraceTr
     }
 }
 
+pub(super) fn map_access_transition(transition: AccessTransition) -> TraceTransition {
+    match transition {
+        AccessTransition::LinkClick => TraceTransition::LinkClick,
+        AccessTransition::UrlTyped => TraceTransition::UrlTyped,
+        AccessTransition::Back => TraceTransition::Back,
+        AccessTransition::Forward => TraceTransition::Forward,
+        AccessTransition::Reload => TraceTransition::Reload,
+        AccessTransition::Redirect => TraceTransition::Redirect,
+        AccessTransition::TabSpawn => TraceTransition::TabSpawn,
+        AccessTransition::Restore => TraceTransition::Restore,
+        AccessTransition::Imported => TraceTransition::Imported,
+        AccessTransition::Unknown => TraceTransition::Unknown,
+    }
+}
+
+pub(super) fn access_sequence(record: &AccessRecord) -> (u64, u64) {
+    record
+        .source_event_id
+        .as_deref()
+        .and_then(|id| {
+            let (segment, index) = id.split_once(':')?;
+            Some((segment.parse().ok()?, index.parse().ok()?))
+        })
+        .unwrap_or((u64::MAX, u64::MAX))
+}
+
 pub(super) fn collect_live_graph_nodes(graph: &Graph, removed: &BTreeSet<String>) -> RawNodes {
     let mut live_nodes = BTreeSet::new();
     let mut titles_by_url = BTreeMap::new();
     let mut titles_by_node = BTreeMap::new();
     let mut url_by_uuid = BTreeMap::new();
-    for (_, node) in graph.nodes() {
+    let mut facet_records = Vec::new();
+    for (key, node) in graph.nodes() {
         let id_str = node.id.to_string();
         if removed.contains(&id_str) {
             continue;
@@ -163,20 +192,29 @@ pub(super) fn collect_live_graph_nodes(graph: &Graph, removed: &BTreeSet<String>
         live_nodes.insert(id_str.clone());
         let url = node.url().to_owned();
         let trimmed = node.title.trim();
-        let display = if trimmed.is_empty() {
-            url.clone()
+        let display = if trimmed.is_empty() || trimmed == url {
+            super::fallback_title(&url)
         } else {
             titles_by_node.insert(id_str, trimmed.to_owned());
             titles_by_url.insert(url.clone(), trimmed.to_owned());
             trimmed.to_owned()
         };
         url_by_uuid.insert(node.id, (url, display));
+        if let Ok(history) = access_history(graph, key) {
+            facet_records.extend(
+                history
+                    .records
+                    .into_iter()
+                    .filter(|r| r.action == AccessAction::Open),
+            );
+        }
     }
     RawNodes {
         live_nodes,
         titles_by_url,
         titles_by_node,
         url_by_uuid,
+        facet_records,
     }
 }
 
@@ -188,8 +226,8 @@ pub(super) fn collect_snapshot_nodes(snapshot: &GraphSnapshot) -> RawNodes {
     for node in &snapshot.nodes {
         live_nodes.insert(node.node_id.clone());
         let trimmed = node.title.trim();
-        let display = if trimmed.is_empty() {
-            node.url.clone()
+        let display = if trimmed.is_empty() || trimmed == node.url {
+            super::fallback_title(&node.url)
         } else {
             titles_by_node.insert(node.node_id.clone(), trimmed.to_owned());
             titles_by_url.insert(node.url.clone(), trimmed.to_owned());
@@ -204,6 +242,7 @@ pub(super) fn collect_snapshot_nodes(snapshot: &GraphSnapshot) -> RawNodes {
         titles_by_url,
         titles_by_node,
         url_by_uuid,
+        facet_records: Vec::new(),
     }
 }
 

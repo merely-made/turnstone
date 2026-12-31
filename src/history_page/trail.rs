@@ -125,7 +125,7 @@ fn resolve_title(
     {
         return node_title.clone();
     }
-    url.to_owned()
+    super::fallback_title(url)
 }
 
 pub(crate) fn build_last_trail(input: &TrailBuildInput<'_>) -> Option<(u64, DrawnTrail)> {
