@@ -1,6 +1,6 @@
 # Large graphs in the desktop app
 
-**Status:** in progress, 2026-12-23.
+**Status (2026-12-31).** In progress. The default Companion pacing run now covers a page write on O-PC.
 **For:** the native app when a graph is a linked dataset instead of one
 person's tabs, and Companion, whose map had to keep up at 500 pages first. The
 map's own half is in Graphshell, in
@@ -278,6 +278,12 @@ step's middle and longest frame. It needs the log of a run with
 
 ## Findings
 
+- 2026-12-31. Companion's pacing scenario counts rendered frames. The
+  interaction loop in `qualify-pacing.mjs` waits at least 200 ms between
+  steps. A fast display can finish before the first page write at step 60.
+  The driver now schedules it between the first drag and open, then every
+  60 steps. Receipts count steps and write attempts separately from completions.
+
 1. **2026-12-22.** The Roster could show only its first screen of rows. Its
    scroll position was always 0, and no key reached a row.
 2. **2026-12-22.** A snapshot of 10,000 pages took 40.6 seconds, because the
@@ -436,3 +442,7 @@ step's middle and longest frame. It needs the log of a run with
   the accessibility tree
   ([Turnstone's surfaces in Cambium](2026-07-15_turnstone_surfaces_in_cambium.md)). The
   Open item about it is gone.
+
+- 2026-12-31. Reproduced the missing page write with counters. Both
+  the ordinary and profiled Chromium runs passed at the default frame
+  count with the earlier first write. Timing targets are unchanged.

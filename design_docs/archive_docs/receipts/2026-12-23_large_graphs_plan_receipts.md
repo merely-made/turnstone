@@ -446,3 +446,25 @@ receipt does not correlate them to one frame. The raw receipts, active
 profile and build counts are under
 `Code/testing/turnstone/browser-standards-1228/current/companion1/` on O-PC
 in `run1`, `profile1` and `extended` and their adjacent logs.
+
+## Companion at 900 frames on O-PC, 2026-12-31
+
+Turnstone `8a05b8a4`. The web source was unchanged from the Chromium
+package built at `e4c3953dc078`. Same package, signed-in desktop and fresh
+profiles. All samples had zero builds in the one-second counts. The
+control only recorded the interaction times. Step 44 began at 10,521 ms
+and was the last. Step 60 requires at least 11,800 ms of waiting alone.
+The write was never issued. In both changed runs it began at step 20.
+The driver still waits for it to complete and requires a drag and an open.
+
+| Run | Steps | Write ms | Interval p95 ms | Interval p99 ms | Input p95 ms | Missed at 60 Hz | Result |
+|---|---|---|---|---|---|---|---|
+| Control | 44 | None | 12.9 | 17.1 | 42.8 | 2/903 | Fail |
+| Earlier first write | 47 | 1373 | 14.4 | 18.8 | 42.7 | 5/906 | Pass |
+| Earlier with active CPU profile | 48 | 701 | 14.5 | 19.2 | 40.7 | 6/907 | Pass |
+
+Each run logged one drag and one open. All four timing checks passed in
+all three runs. The longest changed intervals were 63.1 and 59.4 ms.
+Raw receipts, images, build counts and profile are under the preceding
+O-PC path in control900, shift900 and profile900. The T-PC copies of
+the receipts are in Code/testing/genet/window-followup-1231.
