@@ -235,7 +235,8 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 - 2026-12-30: [Servo geometry](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md#2026-12-30-servo-text-geometry)
   passed in all four mixed-view states on macOS. Cambium native lint
   follows inherited visibility. Servo reports each rendered run's own
-  bounds and omits collapsed whitespace. Physical VoiceOver remains open.
+  bounds and omits collapsed whitespace. For the distinct VoiceOver
+  result and remaining human checks, see [O7](2026-11-02_browser_surface_implementation_plan.md#o7-accessibility).
 
 - 2026-12-30: [D7 behavior](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md#2026-12-30-d7-scenario-behavior)
   passed on 41 Windows scripts and the native macOS Servo script. The

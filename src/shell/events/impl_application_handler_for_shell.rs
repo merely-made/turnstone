@@ -19,9 +19,15 @@ impl ApplicationHandler for Shell {
         self.service_audio(now);
         self.poll_engine_pack(now);
         let document_due = self.document_clock.poll_due(now);
+        let holding_frame = self.defer_file_wait_frame();
         if document_due {
             self.pump_visible_documents();
-            self.refresh_a11y_tree();
+            // A document timer can fire at display rate even when nothing
+            // changes. While an observer holds the frame, let the next paint
+            // publish it. Focus, action and actor wakes still refresh directly.
+            if !holding_frame {
+                self.refresh_a11y_tree();
+            }
         }
         let active = self.content_sessions.surface_count() > 0
             || self.shared_scenario.is_some()
@@ -38,7 +44,7 @@ impl ApplicationHandler for Shell {
             if let Some(window) = &self.window
                 && self.native_frames.wants(
                     window.id(),
-                    self.shared_scenario.is_some() || dirty.contains(&0),
+                    !holding_frame && (self.shared_scenario.is_some() || dirty.contains(&0)),
                 )
             {
                 window.request_redraw();
@@ -484,6 +490,10 @@ impl ApplicationHandler for Shell {
                     self.act(Action::OmnibarEdit(command));
                 }
             },
+            // Native invalidations can arrive independently of the scenario
+            // clock. Coalesce them, but never strand a queued GPU owner.
+            WindowEvent::RedrawRequested
+                if !self.native_frames.active() && self.defer_file_wait_frame() => {},
             WindowEvent::RedrawRequested => {
                 self.observe_physics_display_rate(false);
                 tracing::debug!(target: "turnstone::selfdrive", "begin render");

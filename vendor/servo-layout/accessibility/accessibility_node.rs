@@ -33,6 +33,9 @@ use crate::cell::WeakRefCell;
 use crate::flow::inline::construct::InlineFormattingContextBuilder;
 use crate::query::{BoxAreaInclusion, process_box_area_request};
 
+#[path = "html.rs"]
+mod html;
+
 /// Convert a rectangle as layout reports it into the one [`accesskit`] wants.
 fn au_rect_to_accesskit_rect(rect: Rect<Au, CSSPixel>) -> accesskit::Rect {
     accesskit::Rect::new(
@@ -62,6 +65,7 @@ pub(super) struct AccessibilityNode {
     parent_node: Option<WeakRefCell<AccessibilityNode>>,
     /// All this node's children.
     child_nodes: Vec<ArcRefCell<AccessibilityNode>>,
+    control: Option<Box<html::Control>>,
     /// The [`OpaqueNode`] for the DOM node which corresponds to this accessibility node, if any.
     /// An accessibility node may not correspond to a DOM node if it corresponds to a
     /// pseudo-element, or in a test.
@@ -84,6 +88,7 @@ impl AccessibilityNode {
             accesskit_node: accesskit::Node::new(role),
             parent_node: None,
             child_nodes: vec![],
+            control: None,
             opaque_node: None,
             scroll_offset: None,
             dirty_state: DirtyState::empty(),
@@ -350,6 +355,9 @@ impl AccessibilityNode {
             local_name!("a") => {
                 local_damage.insert(self.set_properties_from_anchor_element(element, role));
             },
+            local_name!("input") | local_name!("label") | local_name!("button") => {
+                local_damage.insert(self.set_control(element, role));
+            },
             _ => local_damage.insert(self.set_role(role.unwrap_or(Role::GenericContainer))),
         }
 
@@ -445,7 +453,6 @@ impl AccessibilityNode {
                     !rendered_text.chars().all(InlineFormattingContextBuilder::is_document_white_space))
             {
                 trace!("node text content = {rendered_text:?}");
-                // FIXME: this should take into account editing selection units (grapheme clusters?)
                 local_damage.insert(self.set_value(rendered_text.as_str()));
                 local_damage.insert(self.clear_hidden());
             } else {
@@ -506,9 +513,16 @@ impl AccessibilityNode {
     }
 
     fn label_from_descendants(&self) -> Option<String> {
+        if let Some(html::Control::Button(Some(name))) = self.control.as_deref() {
+            return Some(name.clone());
+        }
         if !NAME_FROM_CONTENTS_ROLES.contains(&self.role()) {
             return None;
         }
+        Some(self.rendered_descendants())
+    }
+
+    fn rendered_descendants(&self) -> String {
         let mut children = VecDeque::from_iter(self.children().cloned());
         let mut text = String::new();
         while let Some(child) = children.pop_front() {
@@ -517,7 +531,9 @@ impl AccessibilityNode {
                 continue;
             }
             match child.role() {
-                Role::TextRun => {
+                // A field's current contents are not part of its wrapping label.
+                Role::TextInput | Role::SearchInput | Role::PasswordInput => {},
+                Role::TextRun | Role::Label => {
                     if let Some(child_text) = child.value() {
                         text.push_str(child_text);
                     }
@@ -529,7 +545,7 @@ impl AccessibilityNode {
                 },
             }
         }
-        Some(text.trim().to_owned())
+        text.trim().to_owned()
     }
 
     pub(super) fn print(&self, print_tree: &mut PrintTree, tree: &AccessibilityTree) {
@@ -554,7 +570,18 @@ impl AccessibilityNode {
     }
 
     pub(super) fn clone_accesskit_node(&self) -> accesskit::Node {
-        self.accesskit_node.clone()
+        let mut node = self.accesskit_node.clone();
+        if node.role() == Role::TextRun {
+            // AccessKit's text-range walker visits even hidden TextRuns. An
+            // empty input's unlaid-out DOM child must not promise a text range.
+            if let Some(text) = node.value().filter(|_| !node.is_hidden()) {
+                node.set_character_lengths(html::character_lengths(text));
+            } else {
+                node.set_role(Role::GenericContainer);
+                node.clear_value();
+            }
+        }
+        node
     }
 
     pub(super) fn id(&self) -> NodeId {
@@ -980,4 +1007,4 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
 
 /// <https://w3c.github.io/aria/#namefromcontent>
 static NAME_FROM_CONTENTS_ROLES: LazyLock<FxHashSet<Role>> =
-    LazyLock::new(|| [(Role::Heading), (Role::Link)].into_iter().collect());
+    LazyLock::new(|| [Role::Heading, Role::Link, Role::Button].into_iter().collect());

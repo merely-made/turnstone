@@ -57,7 +57,9 @@ impl Shell {
         if self.native_frames.has(window_id) {
             let (completed, continue_render) = self.poll_native_frame(window_id);
             presented = completed;
-            if !continue_render {
+            // A completed batch also has a direct resubmit path, bypassing
+            // RedrawRequested. Honor an external observer here as well.
+            if !continue_render || self.defer_file_wait_frame() {
                 return presented;
             }
         }

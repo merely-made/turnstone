@@ -75,7 +75,25 @@ Default-mode stale resized Servo pixels remain reproducible after the repin (sur
 
 ### O7. Accessibility
 
-Foreign browser-tree admission, ordered updates and tree-aware action routing; real joined-tree walks with Narrator or NVDA, VoiceOver and Orca (E1b, Mark's) (L289-292, L317-321, L362). Servo 0.7 forwards only Click and the producer never advertises it; CEF callback export and the Scry bridges stay Unsupported (L306-314). Physical assistive technology on all three systems is unqualified in every Cue section. AC6 cross-process transport is research (L301).
+**Mixed Servo (2026-12-30, landed).** The
+[automated VoiceOver walk](archive_docs/receipts/2026-11-02_browser_surface_implementation_plan_receipts.md#2026-12-30-mixed-servo-and-voiceover)
+distinguishes native content from retained content and chrome at the
+`cue_ui_mixed.scn` checkpoints. Preserve the original assertions and
+teardown. Compare the platform result with the composed tree and actual
+page behavior. This is distinct from Mark's human E1b walk.
+
+Foreign browser-tree admission, ordered updates and tree-aware action routing;
+real joined-tree walks with Narrator or NVDA, VoiceOver and Orca (E1b, Mark's)
+(L289-292, L317-321, L362). Servo 0.9 handles only Click on the script
+thread. Treat action advertisement and delivery as separate gates. CEF
+callback export and the Scry bridges stay Unsupported (L306-314). AC6
+cross-process transport is research (L301).
+
+VoiceOver can activate the visible fixture button. The Servo adapter
+still refuses typed accessibility actions. Keep those actions unadvertised
+until the adapter can deliver an admitted tree and node to Servo and
+the same press still navigates exactly once. Focus, editing and scrolling
+also need live checks.
 
 **Done when:** a portable joined-tree and action check with identity and lifecycle refusal controls passes, then the real walks per platform have receipts (L317-321).
 
@@ -135,6 +153,21 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 
 ## Findings
 
+- 2026-12-30: Native lint can check only what the producer exports. Servo
+  exposed heading text but its ordinary text runs had no independently
+  navigable role. The controls in `scenarios/fixtures/browser_servo/page-a.html`
+  were generic containers. Resolve their names once in the producer
+  (`vendor/servo-layout/accessibility/html.rs`), not again in the host.
+  AccessKit's range reader can visit even a hidden TextRun under an empty
+  input. `AccessibilityNode::clone_accesskit_node` omits that range and
+  supplies UTF-8 lengths for real runs.
+- 2026-12-30: `src/shell/shell_push_primary_a11y_tree.rs` can reuse a
+  served frame with foreign content only when Cambium's forest is clean
+  and placement, visibility, routes, admissions and trees still match.
+  A file barrier can hold a presentation for inspection without continually
+  repainting it. Drain queued frames, keep the watchdog active, and resume
+  when the file is populated.
+
 - 2026-11-18: Ladybird documents `ViewImplementation` as its frontend seam. `PageBackingStores` exposes displayed images, and the view can defer backing-store release. `SharedImageBuffer` exposes DMA-BUF, IOSurface and Direct3D handles on the relevant builds. Ladybird documents WSL2 as its supported Windows build route and native Windows as experimental. [Frontend porting](https://github.com/LadybirdBrowser/ladybird/blob/master/Documentation/Porting.md), [view interface](https://github.com/LadybirdBrowser/ladybird/blob/master/Libraries/LibWebView/ViewImplementation.h), [backing stores](https://github.com/LadybirdBrowser/ladybird/blob/master/Libraries/LibWebView/PageBackingStores.h), [shared images](https://github.com/LadybirdBrowser/ladybird/blob/master/Libraries/LibGfx/SharedImageBuffer.h), [Windows build instructions](https://github.com/LadybirdBrowser/ladybird/blob/master/Documentation/BuildInstructionsLadybird.md#windows).
 - 2026-11-18: Mozilla packages GeckoView for Android and retired XULRunner. Firefox desktop has a remote browser element and a parent-process snapshot API. WebRender has its own rendering and compositor path. Amethyst implements a Firefox frontend through source patches. The source review found no supported desktop equivalent to CEF’s offscreen API. [GeckoView](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/index.html), [XULRunner removal](https://bugzilla.mozilla.org/show_bug.cgi?id=1221724), [browser element](https://searchfox.org/firefox-main/source/toolkit/content/widgets/browser-custom-element.mjs), [snapshot API](https://searchfox.org/firefox-main/source/dom/chrome-webidl/WindowGlobalActors.webidl), [WebRender](https://github.com/mozilla-firefox/firefox/blob/main/gfx/docs/RenderingOverview.md), [Amethyst](https://github.com/webdino/amethyst), [CEF offscreen rendering](https://github.com/chromiumembedded/cef/blob/master/docs/general_usage.md#off-screen-rendering).
 
@@ -145,6 +178,10 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 - 2026-11-02: Linux physical IME is not a complete four-stage run on one executable (first three paths on A, repaired Sky on B, L84-89); display scale 1 only is exercised natively (L47-48).
 
 ## Progress
+
+- 2026-12-30: O7 mixed Servo reading, activation and update verified with
+  VoiceOver. Added named controls, navigable static text, safe text ranges,
+  publication reuse and a regression check over existing fixture snapshots.
 
 - 2026-11-02: plan cut from the browser surfaces implementation plan; decisions D1 to D4 recorded. The evidence index and old-to-main hash table are in the receipts file.
 - 2026-11-18: drafted O11 with a Linux Ladybird proof and an independent desktop Gecko feasibility gate.

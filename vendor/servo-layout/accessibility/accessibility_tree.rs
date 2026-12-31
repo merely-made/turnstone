@@ -245,6 +245,11 @@ impl AccessibilityTree {
         );
 
         damage_root.borrow().update_ancestors(local_damage, update);
+        if !local_damage.is_empty() &&
+            let Some(root) = self.root_node.as_ref()
+        {
+            AccessibilityNode::resolve_content(root, update);
+        }
     }
 
     /// Read all scroll offsets directly from the scroll tree, and use them to populate

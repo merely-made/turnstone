@@ -13,5 +13,16 @@ unions a text node's own fragments in document CSS pixels.
 Document whitespace is hidden only when line layout discarded it.
 Scroll and host transforms remain with the existing tree owners.
 
-Retire the patch when upstream supplies text bounds and the four
-`cue_ui_mixed.scn` captures pass native accessibility lint with that version.
+`accessibility/html.rs` resolves text field and button names when the
+document changes. Static text is navigable except where a control or heading
+already speaks it. Hidden or empty runs must not offer text ranges. The
+host adapter currently rejects actions even though Servo's script thread
+can handle Click. The new controls expose their semantics, not actions.
+This is not a complete HTML accessibility mapping.
+
+Retire the corresponding changes as upstream supplies them. Check all four
+`cue_ui_mixed.scn` captures with native lint and
+`scripts/check-cue-mixed-a11y.py <receiving>`, then verify with VoiceOver:
+read the heading, field, button and paragraph once each. After the final
+capture use VO-Space once and check the result page's click count. Tree
+checks alone cannot verify speech or activation.
