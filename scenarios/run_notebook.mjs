@@ -48,6 +48,26 @@ try {
     assert.equal(record.provenance.source_url, base + "/source.html");
     assert.ok(record.provenance.selectors.some(selector => selector.exact === selected));
   }
+  const refused = join(outPath, "link-partial", "evidence");
+  mkdirSync(refused, { recursive: true });
+  writeFileSync(join(refused, "citation-context-v1"), "not a directory");
+  await run("link-partial", "notebook_link_partial.scn", {});
+  checkNote(pinned(join(outPath, "link-partial", "notes")), "Research note", "Mind the bins");
+  await run("linked", "notebook_link.scn", {});
+  const text = readFileSync(pinned(join(outPath, "linked", "notes")), "utf8");
+  const evidence = join(outPath, "linked", "evidence", "citation-context-v1");
+  const files = readdirSync(evidence, { recursive: true }).filter(s => s.endsWith(".json"));
+  const rows = files.map(s => JSON.parse(readFileSync(join(evidence,s),"utf8")));
+  const citationsAt = rows.filter(row => row.authored_range);
+  assert.equal(citationsAt.length, 2);
+  const prior = rows.filter(row => row.previous);
+  assert.equal(prior.length, 1);
+  const later = citationsAt.find(row => row.revision === prior[0].revision);
+  const earlier = citationsAt.find(row => row.revision !== prior[0].revision);
+  assert.equal(earlier.provenance.selectors.some(s=>s.exact==="Mind the bins"), true);
+  assert.equal(later.provenance.selectors.some(s=>s.exact==="Turn them weekly."), true);
+  assert.equal(Buffer.from(text).subarray(prior[0].range.start,prior[0].range.end).toString(), earlier.authored_passage);
+  assert.equal(text.split("Mind the bins").length, 2);
 } finally {
   stop();
 }

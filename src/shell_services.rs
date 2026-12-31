@@ -125,7 +125,18 @@ pub enum ShellIntent {
 pub enum ShellOutcome {
     Pending,
     #[cfg(feature = "authoring")]
+    Compound {
+        note: Box<ShellOutcome>,
+        link: authoring_host::Outcome<(), String>,
+    },
+    #[cfg(feature = "authoring")]
+    Unattempted,
+    #[cfg(feature = "authoring")]
     SavedWithoutCitation { revision: String },
+    #[cfg(feature = "authoring")]
+    AppendPresent { revision: String },
+    #[cfg(feature = "authoring")]
+    SavedWithoutContinuity { revision: String },
     #[cfg(feature = "authoring")]
     Unconfirmed,
     #[cfg(feature = "authoring")]

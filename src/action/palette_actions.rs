@@ -80,6 +80,8 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         shared(Action::ClipToNotebook { choose: false }),
         #[cfg(feature = "authoring")]
         shared(Action::ClipToNotebook { choose: true }),
+        #[cfg(feature = "authoring")]
+        shared(Action::ClipAndLink),
         ("Open research note", Action::OpenResearchNote),
         #[cfg(feature = "audio")]
         (

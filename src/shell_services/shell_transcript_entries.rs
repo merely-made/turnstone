@@ -79,7 +79,7 @@ impl ShellEntry {
         if matches!(
             &self.resolved_intent,
             ShellIntent::Command {
-                action: crate::action::Action::ClipToNotebook { .. }
+                action: crate::action::Action::ClipAndLink | crate::action::Action::ClipToNotebook { .. }
                     | crate::action::Action::ClipDestination { .. },
                 ..
             }

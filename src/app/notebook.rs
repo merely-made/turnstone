@@ -12,6 +12,15 @@ use crate::{
 use authoring_host::command::{EffectClass, Operation};
 use uuid::Uuid;
 
+pub(crate) const LINK: Operation = Operation {
+    id: "knot:clip-and-link",
+    label: "Clip and link",
+    schema: "knot.clip-and-link/1",
+    effect: EffectClass::DomainTruth,
+    role: "knot.clip-and-link",
+    output: "knot.clip-and-link.results",
+};
+
 pub(crate) fn operation(choose: bool) -> Operation {
     Operation {
         id: if choose {
@@ -35,6 +44,7 @@ pub(crate) fn operation(choose: bool) -> Operation {
 pub struct Request {
     pub entry: ShellEntryId,
     pub choose: bool,
+    pub link: bool,
     pub source: Source,
 }
 
@@ -44,11 +54,21 @@ impl Request {
             .entry(self.entry)
             .is_some_and(|entry| {
                 entry.outcome == ShellOutcome::Pending
-                    && matches!(
-                        &entry.resolved_intent,
-                        ShellIntent::Command { action: Action::ClipToNotebook { choose }, .. }
-                            if *choose == self.choose
-                    )
+                    && if self.link {
+                        matches!(
+                            &entry.resolved_intent,
+                            ShellIntent::Command {
+                                action: Action::ClipAndLink,
+                                ..
+                            }
+                        )
+                    } else {
+                        matches!(
+                            &entry.resolved_intent,
+                            ShellIntent::Command { action: Action::ClipToNotebook { choose }, .. }
+                                if *choose == self.choose
+                        )
+                    }
             })
     }
 
@@ -76,7 +96,7 @@ impl Request {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Source {
     showing: ReadTarget,
-    document: NoteChoice,
+    pub(crate) document: NoteChoice,
     pub controller: Uuid,
 }
 
@@ -140,15 +160,19 @@ impl NoteChoice {
 }
 
 impl App {
-    pub(super) fn begin_notebook_clip(&mut self, choose: bool) -> Vec<Effect> {
-        let label = operation(choose).label.to_owned();
+    pub(super) fn begin_notebook_clip(&mut self, choose: bool, link: bool) -> Vec<Effect> {
+        let label = if link { LINK } else { operation(choose) }.label.to_owned();
         let entry = self.shell.record_omnibar(
             ShellInput::Redacted {
                 label: "Clip".into(),
             },
             ShellIntent::Command {
                 label,
-                action: Action::ClipToNotebook { choose },
+                action: if link {
+                    Action::ClipAndLink
+                } else {
+                    Action::ClipToNotebook { choose }
+                },
             },
             self.fallback_shell_context(),
             EntryPrivacy::Redacted,
@@ -166,6 +190,7 @@ impl App {
             Effect::ClipToNotebook(Box::new(Request {
                 entry,
                 choose,
+                link,
                 source,
             })),
             Effect::Redraw,
@@ -173,14 +198,31 @@ impl App {
     }
 
     pub(crate) fn finish_notebook_clip(&mut self, entry: ShellEntryId, outcome: ShellOutcome) {
-        if self
+        let Some(row) = self
             .shell
             .transcript()
             .entry(entry)
-            .is_some_and(|e| e.outcome == ShellOutcome::Pending)
+            .filter(|e| e.outcome == ShellOutcome::Pending)
+        else {
+            return;
+        };
+        // Capture and cancellation can finish before a graph offer exists.
+        let outcome = if matches!(
+            &row.resolved_intent,
+            ShellIntent::Command {
+                action: Action::ClipAndLink,
+                ..
+            }
+        ) && !matches!(outcome, ShellOutcome::Compound { .. })
         {
-            self.shell.complete(entry, outcome);
-        }
+            ShellOutcome::Compound {
+                note: Box::new(outcome),
+                link: authoring_host::Outcome::Unattempted,
+            }
+        } else {
+            outcome
+        };
+        self.shell.complete(entry, outcome);
     }
 
     pub(crate) fn show_clip_destinations(&mut self, prompt: Uuid, labels: Vec<String>) {

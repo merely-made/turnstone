@@ -1,5 +1,20 @@
 use super::*;
 
+// File names and the source of a reviewed link must remain visible.
+fn wrap_review_row(s: &Suggestion) -> bool {
+    #[cfg(feature = "authoring")]
+    if matches!(
+        s,
+        Suggestion::Act {
+            action: crate::action::Action::ClipDestination { .. },
+            ..
+        }
+    ) {
+        return true;
+    }
+    is_install_review(s)
+}
+
 impl ChromeSurfaces {
     pub fn sync(&mut self, app: &App, sizes: &[(usize, f32, f32)]) {
         for &(slot, _, _) in sizes {
@@ -42,10 +57,10 @@ impl ChromeSurfaces {
                         "omni-row omni-row-research"
                     },
                     Suggestion::Hint(_) | Suggestion::Prompt(_) => "omni-row-muted",
-                    _ if is_install_review(s) && i == omnibar.selected => {
+                    _ if wrap_review_row(s) && i == omnibar.selected => {
                         "omni-row-sel omni-row-review"
                     },
-                    _ if is_install_review(s) => "omni-row omni-row-review",
+                    _ if wrap_review_row(s) => "omni-row omni-row-review",
                     _ if i == omnibar.selected => "omni-row-sel",
                     _ => "omni-row",
                 },

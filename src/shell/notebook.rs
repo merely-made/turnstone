@@ -1,5 +1,6 @@
 //! The picker only holds labels and a one-use prompt id. Selection bytes,
 //! destination admissions and the Incipit call stay in this shell.
+mod compound;
 use super::Shell;
 use crate::{
     app::{
@@ -55,6 +56,7 @@ fn destination_labels<'a>(addresses: impl Iterator<Item = &'a str>) -> Vec<Strin
 }
 
 struct Prompt {
+    link: Option<compound::Link>,
     id: Uuid,
     request: Request,
     admission: Uuid,
@@ -64,6 +66,7 @@ struct Prompt {
 }
 
 struct Write {
+    link: Option<compound::Link>,
     entry: ShellEntryId,
     call: Pending,
     replies: Receiver<(Ticket, KnotClipStatus)>,
@@ -115,14 +118,19 @@ impl Shell {
                 .ok_or("Choose a research note first.")?;
             vec![self.clip_destination(note)?]
         };
-        let offer = operation(request.choose)
-            .offer(self.app.project.revision(), NATIVE)
-            .map_err(|error| error.to_string())?;
+        let offer = (if request.link {
+            crate::app::notebook::LINK
+        } else {
+            operation(request.choose)
+        })
+        .offer(self.app.project.revision(), NATIVE)
+        .map_err(|error| error.to_string())?;
         let invocation = offer.invocation().clone();
         let call = offer
             .activate(&invocation, NATIVE)
             .map_err(|error| error.to_string())?;
         Ok(Prompt {
+            link: None,
             id: Uuid::new_v4(),
             request,
             admission,
@@ -157,6 +165,36 @@ impl Shell {
             Err(message) => self
                 .app
                 .finish_notebook_clip(entry, ShellOutcome::Rejected { message }),
+            Ok(mut prompt) if prompt.request.link => {
+                match compound::capture(
+                    &self.app,
+                    &prompt.request,
+                    &prompt.choices[0].note,
+                    &prompt.call,
+                ) {
+                    Ok(link) => {
+                        let summary = compound::review(&link, &prompt.clip);
+                        prompt.link = Some(link);
+                        self.app.show_clip_destinations(prompt.id, vec![summary]);
+                        self.notebook.prompt = Some(prompt);
+                    },
+                    Err(reason) => {
+                        let _ = prompt.call.finish(
+                            prompt.call.ticket().clone(),
+                            NATIVE,
+                            End::Refused(reason.clone()),
+                            (),
+                        );
+                        self.app.finish_notebook_clip(
+                            entry,
+                            ShellOutcome::Compound {
+                                note: Box::new(ShellOutcome::Unattempted),
+                                link: authoring_host::Outcome::Refused(reason),
+                            },
+                        );
+                    },
+                }
+            },
             Ok(prompt) if prompt.request.choose => {
                 let labels = destination_labels(
                     prompt
@@ -220,6 +258,14 @@ impl Shell {
     }
 
     fn send_notebook_clip(&mut self, mut prompt: Prompt, index: usize) {
+        if prompt.link.is_some() {
+            if index == 0 {
+                compound::begin(self, prompt)
+            } else {
+                self.cancel_notebook_clip(prompt)
+            }
+            return;
+        }
         let ticket = prompt.call.ticket().clone();
         let entry = prompt.request.entry;
         let result = self
@@ -227,6 +273,7 @@ impl Shell {
             .and_then(|handle| handle.insert_command(prompt.clip, ticket.clone()));
         match result {
             Ok(replies) => self.notebook.writes.push(Write {
+                link: None,
                 entry,
                 call: prompt.call,
                 replies,
@@ -241,6 +288,26 @@ impl Shell {
         }
     }
 
+    /// Scenario observation reads held Map statements independently of
+    /// ticket completion or transcript text.
+    pub(super) fn pinned_citation_count(&self) -> Option<usize> {
+        use mere::profile::core;
+        let note = self.app.research_note().ok()??;
+        let g = self.app.graph_runtimes.canvas(note.graph)?.graph();
+        let id = g.shown_resource_id(g.get_node_key_by_id(note.member)?)?;
+        let author = g.write_author().asserter_iri();
+        Some(
+            g.resource_relations()
+                .filter(|(_, from, _, _)| *from == id)
+                .flat_map(|(_, _, _, payload)| payload.held_semantic_statements())
+                .filter(|s| {
+                    s.predicate == core::iri(core::ids::REL_CITES)
+                        && s.provenance_iri.as_deref() == Some(author.as_str())
+                })
+                .count(),
+        )
+    }
+
     pub(super) fn drain_notebook_commands(&mut self) {
         if self.notebook.prompt.as_ref().is_some_and(|p| {
             !self.app.omnibar.open
@@ -251,14 +318,25 @@ impl Shell {
             self.cancel_notebook_clip(prompt);
         }
         let mut changed = false;
+        let mut save_graph = false;
         self.notebook.writes.retain_mut(|write| {
-            let Some(outcome) = write.poll() else {
+            let Some(outcome) = write.poll_with(Some(&mut self.app)) else {
                 return true;
             };
+            save_graph |= matches!(
+                outcome,
+                ShellOutcome::Compound {
+                    link: authoring_host::Outcome::Applied(_),
+                    ..
+                }
+            );
             self.app.finish_notebook_clip(write.entry, outcome);
             changed = true;
             false
         });
+        if save_graph {
+            self.run_effects(vec![crate::action::Effect::SaveSession]);
+        }
         if changed {
             self.request_redraw();
         }
@@ -266,7 +344,12 @@ impl Shell {
 }
 
 impl Write {
+    #[cfg(test)]
     fn poll(&mut self) -> Option<ShellOutcome> {
+        self.poll_with(None)
+    }
+
+    fn poll_with(&mut self, app: Option<&mut crate::app::App>) -> Option<ShellOutcome> {
         let (ticket, status) = match self.replies.try_recv() {
             Ok(reply) => reply,
             Err(TryRecvError::Empty) => return None,
@@ -282,12 +365,43 @@ impl Write {
                 End::Refused(message.clone()),
                 ShellOutcome::Rejected { message },
             ),
+            KnotClipStatus::AppendPresent { revision } => (
+                End::Incomplete(message),
+                ShellOutcome::AppendPresent { revision },
+            ),
+            KnotClipStatus::SavedWithoutContinuity { revision } => (
+                End::Incomplete(message),
+                ShellOutcome::SavedWithoutContinuity { revision },
+            ),
             KnotClipStatus::SavedWithoutCitation { revision } => (
                 End::Incomplete(message),
                 ShellOutcome::SavedWithoutCitation { revision },
             ),
             KnotClipStatus::Ready | KnotClipStatus::Sending => return None,
             KnotClipStatus::Unconfirmed => (End::Incomplete(message), ShellOutcome::Unconfirmed),
+        };
+        let (end, outcome) = if let Some(link) = &self.link {
+            let outcome =
+                if &ticket == self.call.ticket() && link.request_id == self.call.request_id() {
+                    outcome
+                } else {
+                    ShellOutcome::Unconfirmed
+                };
+            let result = compound::finish(app?, link, outcome);
+            let end = match &result {
+                ShellOutcome::Compound {
+                    link: authoring_host::Outcome::Applied(()),
+                    ..
+                } => End::Done,
+                _ => End::Incomplete("See note and link results".into()),
+            };
+            // A foreign ticket cannot publish a graph edit or complete another call.
+            if &ticket != self.call.ticket() {
+                return Some(result);
+            }
+            (end, result)
+        } else {
+            (end, outcome)
         };
         Some(match self.call.finish(ticket, NATIVE, end, outcome) {
             Ok(done) => done.result,
@@ -326,6 +440,7 @@ mod tests {
     fn notebook_does_not_complete_on_enqueue_or_accept_someone_elses_reply() {
         let (send, replies) = mpsc::channel();
         let mut write = Write {
+            link: None,
             entry: ShellEntryId(7),
             call: begin(),
             replies,
@@ -346,6 +461,7 @@ mod tests {
         ] {
             let (send, replies) = mpsc::channel();
             let mut write = Write {
+                link: None,
                 entry: ShellEntryId(9),
                 call: begin(),
                 replies,

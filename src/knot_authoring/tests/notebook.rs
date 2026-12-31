@@ -41,7 +41,7 @@ fn check_owner_reply(program: Option<PathBuf>) {
         if fail_index {
             fs::write(evidence.join("citation-context-v1"), b"not a directory").unwrap();
         }
-        let path = root.join("note.djot");
+        let path = root.join("Field 雪.djot");
         fs::write(&path, "# Notes\n").unwrap();
         let pinned_path = root.join("pinned.djot");
         fs::write(&pinned_path, "# Pinned\n").unwrap();
@@ -105,9 +105,16 @@ fn check_owner_reply(program: Option<PathBuf>) {
             assert!(status.label().contains("Citation not retained"));
         } else {
             assert_eq!(status, KnotClipStatus::Saved);
+            // Standalone Knot must recover the very same occurrence even
+            // for non-ASCII filenames, without a second evidence index.
+            let reopened = knot_document::KnotDocumentSession::open(&path).unwrap();
+            let snapshot = reopened.source_snapshot();
+            assert_eq!(snapshot.stamp().document, address);
+            assert_eq!(snapshot.source(), saved);
             let citations = knot::KnotClipCitationIndex::new(evidence)
-                .citations(&address, &saved)
+                .citations(&snapshot.stamp().document, snapshot.source())
                 .unwrap();
+            assert!(citations[0].range.is_some());
             assert_eq!(citations.len(), 1);
             assert_eq!(citations[0].citation.source_url, passage().source_url);
         }

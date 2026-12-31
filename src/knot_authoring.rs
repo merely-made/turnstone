@@ -127,6 +127,7 @@ pub(crate) struct KnotHub {
 
 #[derive(Clone)]
 struct PendingClip {
+    require_receipt: bool,
     source_url: String,
     title: Option<String>,
     selector: Option<String>,
@@ -144,6 +145,8 @@ pub enum KnotClipStatus {
     Sending,
     Saved,
     SavedWithoutCitation { revision: String },
+    AppendPresent { revision: String },
+    SavedWithoutContinuity { revision: String },
     Unconfirmed,
     Stale,
     Rejected(String),

@@ -4,6 +4,8 @@ pub fn shared_command_id(action: &Action) -> Option<&'static str> {
     use cambium::catalogue::ids;
     Some(match action {
         #[cfg(feature = "authoring")]
+        Action::ClipAndLink => crate::app::notebook::LINK.id,
+        #[cfg(feature = "authoring")]
         Action::ClipToNotebook { choose } => crate::app::notebook::operation(*choose).id,
         Action::HistoryMenu(false) => "nav:back-history",
         Action::HistoryMenu(true) => "nav:forward-history",

@@ -161,7 +161,7 @@ impl App {
                 }
                 self.record_command_use(&label);
                 #[cfg(feature = "authoring")]
-                if matches!(action, Action::ClipToNotebook { .. }) {
+                if matches!(action, Action::ClipAndLink | Action::ClipToNotebook { .. }) {
                     // The owner, not this palette dispatch, completes the entry.
                     self.omnibar = OmnibarState::default();
                     return self.update(action);

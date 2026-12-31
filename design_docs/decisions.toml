@@ -1,5 +1,21 @@
 schema = 1
 
+[decisions."authoring-commands D1"]
+title = "Compound notebook command (Mark, 2026-12-30)"
+source = "design_docs/2026-12-30_authoring_commands_plan.md"
+area = "The stack"
+summary = "Keep the single-owner options and offer a separately reviewed citation link."
+draws_on = ["graphshell:common-authoring D4"]
+plans = ["authoring-commands"]
+
+[decisions."authoring-commands D2"]
+title = "Partial save (Mark, 2026-12-30)"
+source = "design_docs/2026-12-30_authoring_commands_plan.md"
+area = "The stack"
+summary = "Wait for complete owner evidence before adding the graph relation."
+draws_on = ["authoring-commands D1", "graphshell:common-authoring D3"]
+plans = ["authoring-commands"]
+
 [decisions."browser-graph-actions D1"]
 title = "Reopen a saved graph revision in its workspace pane (Mark, 2026-12-02)"
 source = "design_docs/2026-12-02_browser_graph_actions_plan.md"

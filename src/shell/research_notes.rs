@@ -39,10 +39,17 @@ impl ClipOffer {
         let available = match status {
             KnotClipStatus::Sending => false,
             #[cfg(feature = "authoring")]
-            KnotClipStatus::Unconfirmed | KnotClipStatus::SavedWithoutCitation { .. } => false,
+            KnotClipStatus::AppendPresent { .. }
+            | KnotClipStatus::SavedWithoutContinuity { .. }
+            | KnotClipStatus::Unconfirmed
+            | KnotClipStatus::SavedWithoutCitation { .. } => false,
             _ => true,
         };
-        (Some(self.target.target().into()), available.then_some(self.id), status.label())
+        (
+            Some(self.target.target().into()),
+            available.then_some(self.id),
+            status.label(),
+        )
     }
 
     fn same_source(&self, other: &Self) -> bool {
@@ -180,7 +187,10 @@ impl Shell {
         })
     }
 
-    pub(super) fn clip_note_handle(&self, note: Option<&NoteChoice>) -> Result<KnotClipHandle, String> {
+    pub(super) fn clip_note_handle(
+        &self,
+        note: Option<&NoteChoice>,
+    ) -> Result<KnotClipHandle, String> {
         if let Some(note) = note {
             if self.app.note_choice(note.member).as_ref() != Some(note) {
                 return Err("The research note binding changed.".into());
@@ -197,7 +207,11 @@ impl Shell {
         }
     }
 
-    pub(super) fn capture_document_clip(&self, member: uuid::Uuid, controller: uuid::Uuid) -> Result<inker::DocumentClip, String> {
+    pub(super) fn capture_document_clip(
+        &self,
+        member: uuid::Uuid,
+        controller: uuid::Uuid,
+    ) -> Result<inker::DocumentClip, String> {
         if let Some(reader) = self.app.saved_readers.get(&member) {
             if self
                 .app

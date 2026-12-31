@@ -21,6 +21,7 @@ fn editable_projection_fixture(
         source: "# Field\n".to_owned(),
         base_token,
         public_revision,
+        clip_receipt: None,
         derived: None,
     }
 }

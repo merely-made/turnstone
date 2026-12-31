@@ -51,8 +51,34 @@ fn input_text(entry: &ShellEntry) -> String {
 }
 
 fn outcome_text(entry: &ShellEntry) -> String {
-    match &entry.outcome {
+    describe_outcome(&entry.outcome)
+}
+
+fn describe_outcome(outcome: &ShellOutcome) -> String {
+    match outcome {
+        #[cfg(feature = "authoring")]
+        ShellOutcome::Compound { note, link } => {
+            use authoring_host::Outcome;
+            let link = match link {
+                Outcome::Applied(_) | Outcome::Durable(_) => "linked".to_string(),
+                Outcome::Unattempted => "not attempted".into(),
+                Outcome::Stale => "Map changed".into(),
+                Outcome::Refused(reason) => format!("refused: {reason}"),
+                Outcome::Submitted | Outcome::Accepted => "awaiting confirmation".into(),
+            };
+            format!("Note: {} · Link: {link}", describe_outcome(note))
+        },
+        #[cfg(feature = "authoring")]
+        ShellOutcome::Unattempted => "not attempted".into(),
         ShellOutcome::Pending => "running".to_string(),
+        #[cfg(feature = "authoring")]
+        ShellOutcome::AppendPresent { .. } => {
+            crate::knot_authoring::KnotClipStatus::UNCORRELATED.into()
+        },
+        #[cfg(feature = "authoring")]
+        ShellOutcome::SavedWithoutContinuity { .. } => {
+            "Passage and citation saved. Earlier passage tracking failed.".into()
+        },
         #[cfg(feature = "authoring")]
         ShellOutcome::SavedWithoutCitation { .. } => {
             crate::knot_authoring::KnotClipStatus::MISSING_CITATION.into()
@@ -75,6 +101,16 @@ fn intent_text(entry: &ShellEntry) -> String {
 }
 
 fn row_input(entry: &ShellEntry) -> String {
+    #[cfg(feature = "authoring")]
+    if matches!(
+        &entry.resolved_intent,
+        ShellIntent::Command {
+            action: crate::action::Action::ClipAndLink,
+            ..
+        }
+    ) {
+        return crate::app::notebook::LINK.label.into();
+    }
     #[cfg(feature = "authoring")]
     if matches!(
         &entry.resolved_intent,
@@ -134,7 +170,7 @@ fn transcript_pane_view(state: &TranscriptState) -> TranscriptView {
 
     Box::new(
         el::<_, TranscriptState, TranscriptPaneAction>("div", list)
-            .attr("class", "pane")
+            .attr("class", "pane command-transcript")
             .attr("style", crate::panes::WHOLE_SLOT),
     )
 }

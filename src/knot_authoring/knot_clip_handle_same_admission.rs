@@ -117,6 +117,9 @@ impl KnotClipHandle {
             clip.links,
         );
         let pending = PendingClip {
+            require_receipt: reply
+                .as_ref()
+                .is_some_and(|(ticket, _)| ticket.role == crate::app::notebook::LINK.role),
             source_url: clip.source_url,
             title: clip.title,
             selector: clip.selector,

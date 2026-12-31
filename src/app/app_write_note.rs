@@ -515,7 +515,9 @@ impl App {
             } => self.set_answer_selection(generation, expected, chosen),
             Action::OpenAnswers => self.open_answers(),
             #[cfg(feature = "authoring")]
-            Action::ClipToNotebook { choose } => self.begin_notebook_clip(choose),
+            Action::ClipToNotebook { choose } => self.begin_notebook_clip(choose, false),
+            #[cfg(feature = "authoring")]
+            Action::ClipAndLink => self.begin_notebook_clip(false, true),
             #[cfg(feature = "authoring")]
             Action::ClipDestination { prompt, index } => self.choose_notebook_destination(prompt, index),
             Action::NewResearchNote => vec![Effect::CreateResearchNote {

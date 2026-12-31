@@ -297,6 +297,8 @@ pub enum Action {
     OpenAnswers,
     NewResearchNote,
     #[cfg(feature = "authoring")]
+    ClipAndLink,
+    #[cfg(feature = "authoring")]
     ClipToNotebook { choose: bool },
     #[cfg(feature = "authoring")]
     ClipDestination { prompt: uuid::Uuid, index: usize },

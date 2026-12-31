@@ -62,7 +62,7 @@ impl KnotDocumentSession {
             | HubEvent::Saved { binding, .. } = &event
             {
                 self.clip_available =
-                    binding.clip_action.payload_schema == KNOT_CLIP_INSERT_SCHEMA_V2;
+                    matches!(binding.clip_action.payload_schema.as_str(), KNOT_CLIP_INSERT_SCHEMA_V2 | chirograph::KNOT_CLIP_INSERT_SCHEMA_V3);
             }
             match event {
                 HubEvent::Remote(binding) => {

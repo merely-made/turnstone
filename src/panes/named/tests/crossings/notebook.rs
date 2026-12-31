@@ -134,3 +134,43 @@ fn notebook_picker_cannot_fall_through_to_navigation_or_replay_a_write() {
         Effect::ClipDestination { .. } | Effect::ClipToNotebook(_)
     )));
 }
+
+#[test]
+fn notebook_link_command_is_independent_redacted_and_not_repeatable() {
+    use crate::shell_services::{EntryPrivacy, ShellOutcome};
+    let Study {
+        mut app,
+        root: _root,
+        ..
+    } = study();
+    let action = Action::ClipAndLink;
+    let invocation = app.command_invocation(&action).unwrap();
+    assert_eq!(invocation.id, "knot:clip-and-link");
+    assert_eq!(
+        crate::action::shared_command_id(&action),
+        Some(invocation.id.as_str())
+    );
+    let effects = app.update(action);
+    let request = effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::ClipToNotebook(r) => Some(r),
+            _ => None,
+        })
+        .unwrap();
+    assert!(request.link && !request.choose);
+    let id = request.entry;
+    assert_eq!(
+        app.shell_transcript().entry(id).unwrap().privacy,
+        EntryPrivacy::Redacted
+    );
+    app.finish_notebook_clip(id, ShellOutcome::Cancelled);
+    assert!(matches!(
+        app.shell_transcript().entry(id).unwrap().outcome,
+        ShellOutcome::Compound {
+            link: authoring_host::Outcome::Unattempted,
+            ..
+        }
+    ));
+    assert!(app.shell_transcript().replay(id).is_none());
+}

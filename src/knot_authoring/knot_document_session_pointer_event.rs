@@ -204,7 +204,7 @@ impl KnotDocumentSession {
             state,
         );
         let session = Self {
-            clip_available: opened.binding.clip_action.payload_schema == KNOT_CLIP_INSERT_SCHEMA_V2,
+            clip_available: matches!(opened.binding.clip_action.payload_schema.as_str(), KNOT_CLIP_INSERT_SCHEMA_V2 | chirograph::KNOT_CLIP_INSERT_SCHEMA_V3),
             hub,
             registration: opened.registration,
             address,

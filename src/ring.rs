@@ -294,7 +294,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | InspectKeptIdentity { .. }
         | ResearchNoteCreated { .. } => Ring::HostOnly,
         #[cfg(feature = "authoring")]
-        ClipToNotebook { .. } | ClipDestination { .. } => Ring::HostOnly,
+        ClipAndLink | ClipToNotebook { .. } | ClipDestination { .. } => Ring::HostOnly,
     }
 }
 
