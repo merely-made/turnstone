@@ -29,7 +29,12 @@ impl MapDisplay {
         self.choice.get().unwrap_or(self.default.get())
     }
 
-    pub(super) fn append_controls(&self, buttons: &mut Vec<Child>) {
+    #[cfg(feature = "product")]
+    pub(in crate::web_tree) fn changes(&self) -> (bool, bool) {
+        (self.choice.get().is_some(), self.default.get())
+    }
+
+    pub(in crate::web_tree) fn append_controls(&self, buttons: &mut Vec<Child>) {
         let current = self.choice.get();
         let default = self.default.get();
         for (label, choice) in [

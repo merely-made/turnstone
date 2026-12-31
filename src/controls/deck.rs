@@ -1,6 +1,7 @@
 //! Host a pane's admitted sections without copying form contents into the index.
 //! Each view retains its own fields and submits through its ordinary intent type.
 use super::{personal::Personal, query::*, *};
+use std::collections::BTreeSet;
 use cambium::{AnyView, GenetCtx, GenetElement, Keyed, TextInput, button, el};
 type View<S, A> = Box<dyn AnyView<S, A, GenetCtx, GenetElement>>;
 pub(crate) type Block<'a, S, A> = (&'a str, &'a str, View<S, A>);
@@ -8,8 +9,8 @@ pub(crate) type Block<'a, S, A> = (&'a str, &'a str, View<S, A>);
 #[derive(Default)]
 pub(crate) struct Deck {
     pub personal: Personal,
-    search: TextInput,
-    name: TextInput,
+    pub(crate) search: TextInput,
+    pub(crate) name: TextInput,
     edit: bool,
     current: String,
     folded: BTreeSet<String>,
@@ -48,14 +49,13 @@ fn input<S: 'static, A: 'static>(
         },
     ))
 }
-fn press<S: 'static, A: cambium::Action + 'static>(
+fn press<S: 'static, A: 'static>(
     label: &str,
     f: impl Fn(&mut S) + 'static,
 ) -> View<S, A> {
     Box::new(
         button(label, move |s: &mut S, _| {
             f(s);
-            None::<A>
         })
         .attr("class", "shell-control")
         .attr("aria-label", label.to_owned()),
@@ -108,7 +108,7 @@ impl Deck {
             self.current = id;
         }
     }
-    pub fn view<S: 'static, A: cambium::Action + 'static>(
+    pub fn view<S: 'static, A: 'static>(
         &self,
         owner: &'static str,
         get: fn(&mut S) -> &mut Deck,
@@ -283,6 +283,6 @@ impl Deck {
             ));
         }
         rows.sort_by_key(|(id, _)| q.pins.iter().position(|p| p == id).unwrap_or(usize::MAX));
-        Box::new(el("div", (header, Keyed::new(rows))))
+        Box::new(el("div", (header, Keyed::new(rows))).attr("data-deck",owner))
     }
 }

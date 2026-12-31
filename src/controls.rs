@@ -138,6 +138,9 @@ pub struct Library {
     pub pane_queries: BTreeMap<String, Vec<query::Query>>,
     pub panels: Vec<Panel>,
     pub order: Vec<String>,
+    /// Visibility in the host's home view, independent of search admission.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub hidden: BTreeSet<String>,
 }
 
 pub fn key() -> String {

@@ -1,5 +1,21 @@
 # Headed scenario receipts
 
+## Personal controls and block panes
+
+Build the default product from `ports/graphshell/web` with the checkout's
+usual target. Point `--pkg` at the output of `wasm-bindgen --target web`
+(default: `web/pkg`). Use Pillow and websockets 15 or later.
+
+```text
+python tests/run-personal-controls.py --chrome <chrome-executable> --out <local-evidence> --pkg <bindings>
+```
+
+The runner serves the packaged Turnstone entry on loopback and starts
+Chrome with a disposable profile. It drives the Cambium accessibility
+mirror's measured coordinates and keyboard input. It also advances the
+profile revision in that disposable database to exercise a stale save
+and reloads as a follower to check refusal. Keep captures outside git.
+
 ## Shared view device scales
 
 `run-shared-scales.py` is a separate offscreen and headless check. Use a

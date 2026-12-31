@@ -7,6 +7,8 @@ const OVERLAY_CLASSES: &[&str] = &[
     "tree-product",
     "tree-projection",
     "tree-command-menu",
+    "personal-control",
+    "workspace-panes",
     "tree-inspection",
     "tree-rules",
 ];
@@ -55,7 +57,12 @@ mod tests {
 
     #[test]
     fn projection_and_command_menu_keep_wheel_and_touch_from_graph() {
-        for owner in ["tree-projection", "tree-command-menu"] {
+        for owner in [
+            "tree-projection",
+            "tree-command-menu",
+            "personal-control",
+            "workspace-panes",
+        ] {
             let overlays = painted_overlays(|class| {
                 if class == owner {
                     vec![(100., 100., 80., 60.)]

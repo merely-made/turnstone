@@ -72,6 +72,7 @@ fn choices(page: &TreePage) -> Vec<Choice> {
         address: node.url().to_owned(),
         destination: Destination::Document(node.id),
     }));
+    let options = page.bench.personal.location();
     let score = |c: &Choice| {
         if query.is_empty() {
             return if matches!(c.destination, Destination::Document(_)) {
@@ -82,9 +83,9 @@ fn choices(page: &TreePage) -> Vec<Choice> {
         }
         if c.address.to_lowercase() == query {
             0
-        } else if c.title.to_lowercase().starts_with(&query) {
+        } else if options.titles && c.title.to_lowercase().starts_with(&query) {
             1
-        } else if c.title.to_lowercase().contains(&query) {
+        } else if options.titles && c.title.to_lowercase().contains(&query) {
             2
         } else if c.address.to_lowercase().contains(&query) {
             3
@@ -123,7 +124,7 @@ fn choices(page: &TreePage) -> Vec<Choice> {
             );
         }
     }
-    candidates.truncate(8);
+    candidates.truncate(options.limit());
     smolweb_choices(page, &mut candidates);
     candidates
 }

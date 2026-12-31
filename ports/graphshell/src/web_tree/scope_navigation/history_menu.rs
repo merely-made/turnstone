@@ -73,7 +73,7 @@ pub(super) fn due(page: &TreePage) -> Option<Direction> {
     (now_ms() >= press.deadline?).then_some(press.direction)
 }
 
-pub(super) fn open(page: &mut TreePage, direction: Direction) {
+pub(in crate::web_tree) fn open(page: &mut TreePage, direction: Direction) {
     let rows = stops(page, direction);
     let history = &mut page.instrument.scope.history_menu;
     if let Some(p) = &mut history.press {

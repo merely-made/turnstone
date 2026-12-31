@@ -152,12 +152,13 @@ const SHEET: &str = "\
 fn tree_stylesheet(appearance: &str) -> String {
     #[cfg(feature = "product")]
     let workspace_sheet = format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         cambium::GRAPH_CANVAS_SWATCH_CSS,
         cambium::TITLE_BAR_CSS,
         cambium::INSTRUMENT_CSS,
         cambium::SHELL_CSS,
         instrument::SHEET,
+        personal::SHEET,
         cambium::WORKSPACE_CSS,
         stage::stylesheet()
     );
@@ -545,6 +546,10 @@ pub(crate) struct TreePage {
     viewer_controls_open: bool,
     #[cfg(feature = "product")]
     instrument: instrument::State,
+    #[cfg(feature = "product")]
+    bench: personal::Bench,
+    #[cfg(feature = "product")]
+    personal: personal::Surface,
     size: (u32, u32),
 }
 
@@ -1075,7 +1080,7 @@ fn view(page: &TreePage) -> Child {
                 #[cfg(feature = "product")]
                 if stage::activity_key(page, &event.key)
                     || (matches!(event.key, Key::Named(NamedKey::Escape))
-                        && stage::cancel_activity(page))
+                        && (personal::cancel(page) || stage::cancel_activity(page)))
                 {
                     event.prevent_default();
                     event.stop_propagation();
@@ -1159,51 +1164,23 @@ fn tools_docked(page: &TreePage) -> bool {
 
 fn tools_region(page: &TreePage) -> Child {
     let mut children: Vec<Child> = Vec::new();
-    children.extend(appearance::view(page));
-    #[cfg(feature = "moot-resources")]
-    children.push(moot_resources::section(page));
-    #[cfg(feature = "product")]
-    if let Some(header) = instrument::inspector_header(page) {
-        children.push(header);
-    }
-    #[cfg(feature = "product")]
-    children.extend(source_binding::view(page));
-    #[cfg(feature = "product")]
-    children.push(inspection::section(page));
-    #[cfg(feature = "product")]
-    if let Some(product) = &page.product {
-        children.push(Box::new(status_note(
-            "tools-storage",
-            format!("Storage: {}", product.storage),
-        )));
-    }
-    #[cfg(feature = "remote")]
-    children.extend(reservoir::view(page));
     #[cfg(not(feature = "product"))]
-    if !page.resident_mere_shown() {
-        children.push(physics::section(page));
+    {
+        children.extend(appearance::view(page));
+        #[cfg(feature = "moot-resources")]
+        children.push(moot_resources::section(page));
+        #[cfg(feature = "remote")]
+        children.extend(reservoir::view(page));
+        if !page.resident_mere_shown() {
+            children.push(physics::section(page));
+        }
+        #[cfg(feature = "remote")]
+        children.push(remote::section(page));
     }
     #[cfg(feature = "product")]
     {
-        if !stage::active(page) {
-            children.extend(stage::arrangement_controls(page));
-        }
-        children.extend(document_parts::controls(page));
-        children.push(product::find_section(page));
-        children.push(product::goal_section(page));
-        children.push(product::history_section(page));
-        children.push(dynamics_inspection::section(page));
-        children.push(link_inspection::section(page));
-        children.push(ordinary_link_paths::section(page));
-        children.push(field_inspection::section(page));
-        children.push(query_view::section(page));
-        children.push(promoted_links::section(page));
-        children.push(comms_pane::section(page));
+        personal::inspection(page, &mut children);
     }
-    #[cfg(feature = "remote")]
-    children.push(remote::section(page));
-    #[cfg(all(feature="remote",feature="product"))]
-    children.push(document_parts::coop::section(page));
     Box::new(
         el("aside", children)
             .attr("class", "tree-tools workspace-controls")
@@ -1213,6 +1190,10 @@ fn tools_region(page: &TreePage) -> Child {
 
 impl TreePage {
     fn command(&mut self, command: &str) -> bool {
+        #[cfg(feature = "product")]
+        if personal::handles(command) {
+            return self.invoke_control(command);
+        }
         #[cfg(feature = "remote")]
         if remote::run_command(self, command) {
             self.shared
@@ -1613,6 +1594,8 @@ async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), S
         product::open(&root, project).await?
     };
     #[cfg(feature = "product")]
+    let (bench, personal) = personal::load(product.as_mut()).await;
+    #[cfg(feature = "product")]
     let blocks = blocks::load(product.as_ref(), root.has_attribute("data-n2-woodshed")).await;
     #[cfg(feature = "product")]
     let (mut forme, mut forme_error) = match &product {
@@ -1954,6 +1937,10 @@ async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), S
                     .expanded(true),
                 viewer_tools: false,
                 viewer_controls_open: false,
+                #[cfg(feature = "product")]
+                bench,
+                #[cfg(feature = "product")]
+                personal,
                 #[cfg(feature = "product")]
                 instrument: instrument::State {
                     brand: workspace_brand,
@@ -2346,6 +2333,9 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
             }
             #[cfg(feature = "product")]
             {
+                if personal::needs_poll(ctx.runner.state()) {
+                    ctx.runner.update(personal::poll);
+                }
                 if scope_navigation::needs_poll(ctx.runner.state()) {
                     ctx.runner.update(scope_navigation::poll);
                 }
@@ -2353,6 +2343,7 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                     ctx.runner.update(location::poll);
                 }
                 stage::measure(ctx);
+                personal::measure(ctx);
                 #[cfg(feature = "product")]
                 detach::measure(ctx);
                 scope_navigation::refresh(ctx.runner.state());
@@ -2554,6 +2545,10 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
         close_request: Box::new(|_ctx, _request| CloseDisposition::KeepVisible),
         focused_text: Box::new(|runner| {
             #[cfg(feature = "product")]
+            if let Some(slot) = personal::focused_text(runner) {
+                return Some(slot);
+            }
+            #[cfg(feature = "product")]
             if let Some(slot) = location::focused_text(runner) {
                 return Some(slot);
             }
@@ -2588,6 +2583,9 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
             }
             appearance::focused_text(runner)
         }),
+        #[cfg(feature = "product")]
+        key_intercept: Box::new(personal::shortcut),
+        #[cfg(not(feature = "product"))]
         key_intercept: Box::new(|_runner, _press| false),
     }
 }
@@ -2698,6 +2696,7 @@ impl NoRepulsionLane for cartography::canvas::Canvas {
 #[cfg(feature = "product")]
 #[cfg(feature = "remote-cards-receipt")]
 mod shared_scales;
+#[cfg(feature = "product")]
 mod admission;
 mod appearance;
 #[cfg(feature = "applets")]
@@ -2714,6 +2713,8 @@ mod comms_pane;
 #[cfg(feature = "content-backdrop")]
 mod content_backdrop;
 mod controls;
+#[cfg(feature = "product")]
+mod personal;
 #[cfg(feature = "product")]
 mod connection;
 #[cfg(feature = "product")]

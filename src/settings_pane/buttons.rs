@@ -16,7 +16,7 @@ const NAME: usize = 8;
 const LUA: usize = 9;
 const GRANTS: usize = 10;
 const FILTER: usize = 11;
-const LABELS: [&str; 12] = [
+pub(super) const LABELS: [&str; 12] = [
     "Label",
     "Icon or mark",
     "Click",
@@ -31,13 +31,13 @@ const LABELS: [&str; 12] = [
     "Find a command",
 ];
 
-pub(super) struct Draft {
+pub(crate) struct Draft {
     base: u64,
     group: Group,
     placement: String,
     nav: bool,
     selected: usize,
-    fields: [TextInput; 12],
+    pub(super) fields: [TextInput; 12],
     pick: usize,
     scripted: bool,
     previous: Option<Script>,
@@ -218,11 +218,19 @@ fn apply(s: &mut SettingsState, detach: bool, place: bool) -> Result<(), String>
         next.definitions.insert(g.id.clone(), g);
     }
     personal.check(&next)?;
-    if d.scripted {
-        d.script().admit(&personal, d.previous.as_ref())?;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if d.scripted {
+            d.script().admit(&personal, d.previous.as_ref())?;
+        }
+        personal.change(|lib| *lib = next)?;
     }
-    personal.change(|lib| *lib = next)?;
+    #[cfg(target_arch = "wasm32")]
+    personal.apply_button(next, d.scripted.then(|| d.script()), d.previous.as_ref())?;
+    #[cfg(not(target_arch = "wasm32"))]
     start(s, "");
+    #[cfg(target_arch = "wasm32")]
+    { s.personal.applying = true; }
     Ok(())
 }
 fn save(s: &mut SettingsState, detach: bool, place: bool) {

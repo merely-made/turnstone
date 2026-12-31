@@ -26,13 +26,17 @@ presentation-webgl2 = ["cambium-web/webgl"]
 page-controls = []
 without-scenarios = []
 without-table-layout = ["genet-render/without-table-layout"]
-product = ["graphshell-host/service-query", "mere/query", "dep:turnstone", "physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "graphshell/page-links", "graphshell/smolweb", "graphshell/signed-clips", "dep:page-load", "dep:mere-lanes", "dep:gather"]
+product = ["serde/rc", "dep:script-engine-api", "dep:script-didge", "dep:didgeridoo", "dep:knot-document", "graphshell-host/service-query", "mere/query", "dep:turnstone", "physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "graphshell/page-links", "graphshell/smolweb", "graphshell/signed-clips", "dep:page-load", "dep:mere-lanes", "dep:gather"]
 applets = ["graphshell/applets", "muniment/indexeddb"]
 remote = ["graphshell/webrtc-browser", "dep:mere-overmap", "dep:mere-view", "dep:futures-channel", "dep:futures-util"]
 canvas-gpu = ["graphshell/canvas-gpu", "cartography/gpu", "graphshell-host/board-gpu"]
 image-decode = ["genet-render/image-decode", "taproot/image-decode", "cambium-rootstock/image-decode", "mandrake/image-decode", "cambium-web/image-decode", "graphshell/image-decode", "cartography/image-decode"]
 
 [dependencies]
+script-engine-api = { git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, optional = true }
+script-didge = { git = "https://github.com/merely-made/inker.git", branch = "main", optional = true }
+didgeridoo = { git = "https://github.com/merely-made/didgeridoo", branch = "main", default-features = false, optional = true }
+knot-document = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", default-features = false, optional = true }
 turnstone = { path = "../../..", optional = true, default-features = false }
 mere-view = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional=true }
 platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["workspace-editor"], optional = true }

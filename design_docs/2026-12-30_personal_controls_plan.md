@@ -1,6 +1,6 @@
 # Personal controls and block panes
 
-**Status: native integration, 2026-12-30.** Turnstone consumption of
+**Status: native and web integration, 2026-12-30.** Turnstone consumption of
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-14_command_surfaces_plan.md`
 C6c and C6d (D29–D38). The shared plan owns the rulings.
 [Notebook operations](2026-12-30_authoring_commands_plan.md) own clip
@@ -93,12 +93,66 @@ C6d changes a view's contents, not the base pane or arrangement in D124–D127.
   citations matched. The citation-write failure retained a single save.
   These runs used the existing owner harness with local input variants,
   not changes to notebook code or to the original scenarios.
-- The retained native host owns the live controls. The web product builds
-  the portable declarations, query and geometry code via its own Wasm
-  configuration. This does not install a native Settings owner or Lua
-  pack host in a browser. The standalone root Wasm check lacks the
-  web package's getrandom configuration.
+- The native and browser hosts share the retained editors, pane deck,
+  query semantics and control geometry. Build the Wasm product from
+  `ports/graphshell/web`, which owns the browser configuration.
 - This is not qualification of the whole shared command-surfaces plan.
   Buttons use existing command targets and text marks. Arbitrary drawn
-  controls, an icon designer, general target authoring and a standalone
-  browser Customize host are separate from this native editor.
+  controls, an icon designer and general target authoring are separate.
+
+## Web parity (2026-12-30)
+
+Apply D29–D38 to the retained Turnstone browser workspace. Reuse the
+button editor, geometry and indexed views. Never manufacture authority by
+aliasing a private browser quotation to the native notebook command.
+Done when the application admits its configured Settings pane; its live
+settings, forms, saved panes, results, shortcuts, compass, palette and
+named Lua commands are operable and restored through the browser profile.
+Check desktop and compact sizes, high-DPI targeting, rejection, cancellation,
+read-only and stale inputs in the actual Wasm product, and rerun the shared
+native tests. Keep the read-only viewer independent of the product.
+
+- `web_tree/personal` binds the shared views to Turnstone's active product,
+  not the static graph viewer. Settings follows normal activity admission.
+  Inspect, Arrange, Memory and Places project the browser's existing forms;
+  their saved searches reference those sections by name. Hiding an entry
+  at home does not prevent finding and using it in All settings.
+- Omnibar matches titles and addresses by default and shows up to eight
+  ordinary suggestions as before. The two device preferences narrow these
+  results without changing the explicit destination or protocol owner.
+  Map detail, appearance, pane minimums and workspace presentation continue
+  to use their original owners and storage.
+- The single browser writer saves definitions, named scripts, grants and
+  references in one revision-checked IndexedDB record per application and
+  persona. Search results, current offers and focused rows are transient.
+  A stale, read-only or rejected write leaves the last accepted view intact.
+  Undo layout does not undo settings or rewrite shared script source.
+- The native filesystem pack host pulls in WASI and native networking.
+  The web host uses the same bounded script-didge interpreter with command
+  context v1. Each invocation resolves the named definition and checks
+  the complete batch against the current catalog and its grants before
+  dispatch. Browser commands are argument-free. Stop if an offer changes
+  mid-batch and report the completed count. A private quotation does not
+  supply the notebook owner or a grant to edit one.
+
+### Browser checks (2026-12-30)
+
+- The previous package failed at Settings admission. On the updated
+  package, Chrome (headless, WebGL2) ran `web/tests/run-personal-controls.py`
+  against `turnstone.html` in a disposable profile. It exercised edits to
+  hidden settings, pin, exclusion, drag cancellation and copy, all four
+  pane editors, a named Lua command, gestures, shortcut, Ctrl+K, history
+  rebinding and two distinct wedge hits. Reload retained the placements
+  and query. Checked 1440 px, 680 px and 1200 px at double scale. Separate
+  keyboard checks activated the focused button by Enter and Shift+F10.
+- The Map wheel listener initially swallowed a button gesture. Personal
+  controls and the Panes popup now have the same wheel exclusion as other
+  overlays. Wait for the workspace writer after a rail switch before
+  requesting a menu. The denial case refused the entire two-call script;
+  stale and follower cases checked the reason and unchanged record.
+- Product and viewer Wasm checks passed. Nine retained-policy tests,
+  172 Linux native cases and 187 Windows native cases passed (different
+  feature and test selections, including Windows authoring). Evidence:
+  `Code/testing/turnstone/2026-12-30-web-controls` on O-PC and X-PC.
+  This qualifies the packaged web application locally, not a deployment,
+  physical touch, a screen reader session or browser notebook editing.

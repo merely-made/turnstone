@@ -4,9 +4,9 @@ use crate::controls::Placement;
 use cambium::{StyleRange, lens, styled_textarea};
 use knot_document::retained::KnotEditor;
 
-pub(super) struct Draft {
-    title: KnotEditor,
-    text: KnotEditor,
+pub(crate) struct Draft {
+    pub(super) title: KnotEditor,
+    pub(super) text: KnotEditor,
 }
 impl Draft {
     fn new(place: &Placement) -> Self {
@@ -59,7 +59,10 @@ fn save(s: &mut SettingsState, id: &str) {
         }
     });
     if s.bench.message.is_empty() {
+        #[cfg(not(target_arch = "wasm32"))]
         s.bench.prose.remove(id);
+        #[cfg(target_arch = "wasm32")]
+        { s.personal.saving_note = Some(id.to_owned()); }
     }
 }
 pub(super) fn view(s: &SettingsState, place: &Placement, folded: bool) -> Option<SettingsView> {

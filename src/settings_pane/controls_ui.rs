@@ -72,9 +72,12 @@ pub(super) fn field(
         ),
     ))
 }
-pub(super) fn run(label: &str, id: &str) -> SettingsView {
+pub(super) fn command_link(label: &str, id: &str) -> SettingsView {
     let owned = id.to_owned();
     press(label, id, move |s| {
+        #[cfg(target_arch="wasm32")]
+        s.invoke_control(&owned);
+        #[cfg(not(target_arch="wasm32"))]
         s.live_settings
             .request_action(crate::action::Action::InvokeNamed(owned.clone()))
     })

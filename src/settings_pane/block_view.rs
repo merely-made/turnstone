@@ -1,4 +1,7 @@
-use super::super::{blocks::*, controls_ui::*};
+#[cfg(not(target_arch="wasm32"))]
+use super::super::{blocks::*, controls_ui::*,prose};
+#[cfg(target_arch="wasm32")]
+use super::{blocks::*, controls_ui::*};
 use super::*;
 use crate::controls::{query::*, *};
 
@@ -235,6 +238,7 @@ fn refresh_query(s: &mut SettingsState) {
         s.bench.query = q.clone();
     }
 }
+#[cfg(not(target_arch="wasm32"))]
 fn form(s: &SettingsState, id: &str) -> SettingsView {
     match id {
         "form:engines" => pack_controls::view(s),
@@ -248,6 +252,7 @@ fn form(s: &SettingsState, id: &str) -> SettingsView {
         _ => note("Source unavailable"),
     }
 }
+#[cfg(not(target_arch="wasm32"))]
 fn control(s: &SettingsState, e: &Entry, instance: &str) -> SettingsView {
     let Some(key) = row_key(s, e, instance) else {
         return note("Source unavailable");
@@ -280,7 +285,7 @@ fn show(s: &SettingsState, e: &Entry, entries: &[Entry], instance: &str) -> Sett
                 .map(|x| control(s, x, instance))
                 .collect(),
         ),
-        "command" => run(&e.label, e.id.trim_start_matches("command:")),
+        "command" => command_link(&e.label, e.id.trim_start_matches("command:")),
         "button" => row(s
             .bench
             .personal
@@ -288,7 +293,7 @@ fn show(s: &SettingsState, e: &Entry, entries: &[Entry], instance: &str) -> Sett
             .definitions
             .get(&e.id)
             .into_iter()
-            .flat_map(|g| g.members.iter().map(|m| run(&m.label, &m.binding.command)))
+            .flat_map(|g| g.members.iter().map(|m| command_link(&m.label, &m.binding.command)))
             .collect()),
         _ => note("Unavailable source"),
     }
@@ -446,14 +451,15 @@ fn matches(s: &SettingsState, q: &Query, entries: &[Entry], instance: &str) -> S
                 }
             }
             rows.push((format!("heading:{id}"), row(group)));
-            if heading == "Omnibar" {
+            #[cfg(not(target_arch="wasm32"))]
+            if !cfg!(target_arch="wasm32") && heading == "Omnibar" {
                 rows.push((format!("omnibar-help:{id}"),note("Choose where Enter sends plain text. The search provider handles web searches.")));
             }
         }
         rows.push((id, item(s, q, e, entries, instance)));
     }
     if rows.is_empty() {
-        return note(if s.snapshots.is_empty() {
+        return note(if entries.is_empty() {
             "Settings source unavailable"
         } else {
             "No matches"
@@ -515,7 +521,7 @@ fn panel(s: &SettingsState, p: &Panel, l: &Library, entries: &[Entry]) -> Settin
             },
         )];
         if s.bench.editing_panel {
-            tools.push(super::super::prose::start(place));
+            tools.push(prose::start(place));
             for action in ["Up", "Down", "Duplicate", "Remove"] {
                 let id = place.id.clone();
                 tools.push(press(action, action, move |s| {
@@ -543,7 +549,7 @@ fn panel(s: &SettingsState, p: &Panel, l: &Library, entries: &[Entry]) -> Settin
             }
         }
         let mut content = vec![row(vec![title(name), row(tools)])];
-        content.extend(super::super::prose::view(s, place, folded));
+        content.extend(prose::view(s, place, folded));
         if !folded {
             content.push(if let Some(q) = q {
                 matches(s, q, entries, &place.id)
@@ -553,7 +559,7 @@ fn panel(s: &SettingsState, p: &Panel, l: &Library, entries: &[Entry]) -> Settin
                 note("Source unavailable")
             });
         }
-        rows.push((place.id.clone(), stack(content)));
+        rows.push((place.id.clone(), Box::new(el("div",content).attr("data-placement",place.id.clone())) as SettingsView));
     }
     out.push(Box::new(el::<_, SettingsState, ()>(
         "div",

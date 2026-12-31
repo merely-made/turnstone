@@ -2,7 +2,6 @@
 use super::*;
 use crate::controls::{query::*, *};
 use cambium::{
-    TextInput,
     composition::{ComponentDescriptor, ComponentKey},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,109 +22,10 @@ pub(super) const FORMS: [(&str, &str, &str); 8] = [
     ("sites", "Sites", "permissions exceptions"),
 ];
 
-pub(super) struct Bench {
-    pub personal: personal::Personal,
-    pub search: TextInput,
-    pub name: TextInput,
-    pub query: Query,
-    pub advanced: bool,
-    pub panel: String,
-    pub editing_panel: bool,
-    pub prose: BTreeMap<String, super::prose::Draft>,
-    pub target: String,
-    pub expanded: BTreeSet<String>,
-    pub folded: BTreeSet<String>,
-    pub previous: RefCell<BTreeMap<String, Vec<String>>>,
-    pub focused: Option<String>,
-    pub message: String,
-    pub buttons: Option<super::buttons::Draft>,
-    pub home: Option<String>,
-    pub defaults: BTreeMap<String, SettingValue>,
-}
-impl Bench {
-    pub fn new(handle: &LiveSettingsHandle) -> Self {
-        let provider = ApplicationSettingsProvider::from_settings(
-            PathBuf::new(),
-            ApplicationSettings::default(),
-        );
-        let defaults = provider
-            .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
-            .unwrap_or_default()
-            .into_iter()
-            .map(|s| (s.id, s.value))
-            .collect();
-        Self {
-            personal: handle.personal(),
-            search: TextInput::new(""),
-            name: TextInput::new(""),
-            query: Query::default(),
-            advanced: false,
-            panel: String::new(),
-            editing_panel: false,
-            prose: Default::default(),
-            target: String::new(),
-            expanded: BTreeSet::new(),
-            folded: BTreeSet::new(),
-            previous: Default::default(),
-            focused: None,
-            message: String::new(),
-            buttons: None,
-            home: None,
-            defaults,
-        }
-    }
-    pub fn open(&mut self, q: Query) {
-        self.search = TextInput::new(&q.terms);
-        self.name = TextInput::new(&q.name);
-        self.query = q;
-        self.advanced = false;
-        self.message.clear();
-        self.panel.clear();
-        self.editing_panel = false;
-        self.home = None;
-        self.expanded.clear();
-    }
-    pub fn current(&self) -> Query {
-        Query {
-            terms: self.search.text().trim().to_owned(),
-            name: self.name.text().trim().to_owned(),
-            ..self.query.clone()
-        }
-    }
-    pub fn active(&self) -> bool {
-        self.advanced
-            || !self.query.id.is_empty()
-            || !self.search.text().trim().is_empty()
-            || !self.panel.is_empty()
-            || self.home.is_some()
-    }
-    pub fn clear(&mut self) {
-        self.open(Query::default());
-    }
-    pub fn change(&mut self, f: impl FnOnce(&mut Library)) {
-        self.message = self.personal.change(f).err().unwrap_or_default();
-    }
-    pub fn add(&mut self, source: String) {
-        let mut target = self.target.clone();
-        self.change(|lib| {
-            if !lib.panels.iter().any(|p| p.id == target) {
-                target = key();
-                lib.panels.push(Panel {
-                    id: target.clone(),
-                    name: "My controls".into(),
-                    blocks: vec![],
-                });
-            }
-            if let Some(p) = lib.panels.iter_mut().find(|p| p.id == target) {
-                p.blocks.push(Placement::new(source));
-            }
-        });
-        if self.message.is_empty() {
-            self.target = target;
-            self.message = "Added a separate placement".into();
-        }
-    }
-}
+#[path = "bench.rs"]
+mod bench;
+pub(super) use bench::Bench;
+use bench::locate;
 
 pub(super) fn section(id: &str) -> String {
     let name = id
@@ -239,34 +139,6 @@ pub(super) fn index(s: &SettingsState) -> Vec<Entry> {
     }
     locate(&mut entries, &b.personal.library());
     entries
-}
-
-/// Propagate membership over admitted definitions, never generated rows.
-/// Cycles with no manual or external input stay empty. Each pass can only
-/// add (source, pane) pairs, so a loop through all panes is the longest path.
-fn locate(entries: &mut [Entry], lib: &Library) {
-    for _ in 0..lib.panels.len() {
-        let mut changed = false;
-        for panel in &lib.panels {
-            let mut included = BTreeSet::new();
-            for p in &panel.blocks {
-                included.insert(p.source.clone());
-                if let Some(q) = lib.queries.iter().find(|q| q.id == p.source) {
-                    included.extend(q.select(entries).iter().map(|e| e.id.clone()));
-                }
-            }
-            for e in &mut *entries {
-                if included.contains(&e.id)
-                    || (e.kind == "setting" && included.contains(&format!("block:{}", e.section)))
-                {
-                    changed |= e.panels.insert(panel.id.clone());
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
 }
 
 pub(super) fn row_key(s: &SettingsState, e: &Entry, instance: &str) -> Option<ComponentKey> {

@@ -231,7 +231,9 @@ pub(super) fn controls(page: &TreePage) -> Child {
             .map(|p| label(page, &p)),
         hint: page.instrument.scope.hint,
     };
-    history_menu::source(cambium::scope_navigation::scope_controls(snapshot, command))
+    personal::toolbar::compass(page, &snapshot).unwrap_or_else(|| {
+        history_menu::source(cambium::scope_navigation::scope_controls(snapshot, command))
+    })
 }
 pub(super) fn trail(page: &TreePage) -> Option<Child> {
     let place = place(page)?;

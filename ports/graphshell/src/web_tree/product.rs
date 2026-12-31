@@ -1303,7 +1303,7 @@ impl SavedProduct {
         });
     }
 
-    fn persist_operation(&mut self) {
+    pub(super) fn persist_operation(&mut self) {
         self.persist_operation_kind(true);
     }
 

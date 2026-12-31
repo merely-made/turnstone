@@ -7,27 +7,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Script {
-    pub id: String,
-    pub name: String,
-    pub grants: String,
-    pub source: String,
-}
+#[path = "script_definition.rs"]
+mod definition;
+pub(crate) use definition::Script;
 
 fn error(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
 impl Script {
-    pub fn new() -> Self {
-        Self {
-            id: format!("personal-{}:run", uuid::Uuid::new_v4().simple()),
-            name: String::new(),
-            grants: String::new(),
-            source: String::new(),
-        }
-    }
     fn path(&self, personal: &Personal) -> Result<PathBuf, String> {
         let hex = self
             .id
@@ -100,19 +88,6 @@ effect = "Curation"
 source = "action.lua"
 "#
         )
-    }
-    pub fn validate(&self) -> Result<(), String> {
-        if self.name.trim().is_empty() || self.source.trim().is_empty() {
-            return Err("Supply a name and Lua source".into());
-        }
-        if self.source.len() > 65536 {
-            return Err("Script exceeds 64 KiB".into());
-        }
-        didgeridoo::Lua::empty().enter(|ctx| {
-            didgeridoo::Closure::load(ctx, Some("button"), self.source.as_bytes())
-                .map(|_| ())
-                .map_err(error)
-        })
     }
     fn write(&self, dir: &Path) -> Result<(), String> {
         for (name, text) in [

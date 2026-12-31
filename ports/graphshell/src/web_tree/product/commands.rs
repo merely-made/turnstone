@@ -69,6 +69,26 @@ impl Commands {
     }
 }
 impl SavedProduct {
+    pub(in crate::web_tree) fn control_catalog(&self) -> &CommandSet {
+        &self.commands.set
+    }
+    pub(in crate::web_tree) fn register_control(&mut self, id: &str, label: &str) {
+        self.commands
+            .set
+            .register(Command::new(id, label, "personal", EffectClass::Curation));
+    }
+    pub(in crate::web_tree) fn control_offered(page: &TreePage, id: &str) -> bool {
+        Offers::of(page).command(id)
+            && page.product.as_ref().is_some_and(|product| {
+                !product.selection_locked()
+                    && product.refused_command(id).is_ok()
+                    && product
+                        .commands
+                        .set
+                        .get(id)
+                        .is_some_and(|c| c.disabled_reason.is_none())
+            })
+    }
     fn refused_command(&self, id: &str) -> Result<(), String> {
         if stores_change(id, self.commands.set.get(id).map(|command| command.effect)) {
             self.view_only()?;
@@ -365,7 +385,10 @@ fn apply_menu_action(page: &mut TreePage, action: &str) {
                 page.command(&command);
             }
             if let Some(product) = &mut page.product {
-                if action.starts_with("keep:")
+                if action
+                    .strip_prefix("run:")
+                    .is_some_and(super::super::personal::handles)
+                    || action.starts_with("keep:")
                     || action.starts_with("drop:")
                     || action.strip_prefix("run:").is_some_and(is_forme_command)
                 {

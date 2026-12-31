@@ -19,9 +19,10 @@ impl Selection {
                 | PaneRenderer::Inspector
                 | PaneRenderer::Roster
                 | PaneRenderer::Overmap
-                | PaneRenderer::Arrange => true,
-                #[cfg(not(target_arch = "wasm32"))]
-                PaneRenderer::Comms | PaneRenderer::Trail | PaneRenderer::Settings => true,
+                | PaneRenderer::Arrange
+                | PaneRenderer::Comms
+                | PaneRenderer::Trail
+                | PaneRenderer::Settings => true,
                 _ => false,
             };
             supported.then_some(pane.id.as_ref())

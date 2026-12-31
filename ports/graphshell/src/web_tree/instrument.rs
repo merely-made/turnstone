@@ -1,4 +1,4 @@
-use super::{Child, TreePage};
+use super::{Child, TreePage, personal};
 use cambium::{
     ShellControl, ShellDensity, WorkspacePaneStatus, el, shell_control, shell_popup, shell_toolbar,
     title_bar, workspace_pane_header,
@@ -83,6 +83,7 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
     let mut overflow = Vec::new();
     if navigation_active && !editing {
         leading.push(super::scope_navigation::controls(page));
+        personal::toolbar::append(page, compact, &mut trailing, &mut overflow);
         let actions = if compact {
             &mut overflow
         } else {
@@ -149,6 +150,7 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
                 }));
             }
         }
+        personal::toolbar::options(page, &mut overflow);
         overflow.extend([
             super::focus_card::selection_control(page),
             control(
