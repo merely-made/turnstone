@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). P5b specifies local overlap, layer choices and the citation desk. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). P5b specifies local overlap, layer choices and the citation desk. P5c describes layer navigation and inspection (D131–D132). D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -971,6 +971,28 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area panes · draws on graphshell-synthesis D65, graphshell-synthesis D70, graphshell-synthesis D74, graphshell-synthesis D124 · plans graphshell-synthesis P5a · summary Expand a compact Forme on Map to arrange and use the same tiles and stacks as Read.
 
+### Temporary layers, 2026-12-31
+
+- **D131. Keep a live arrangement or freeze one sample (Mark, 2026-12-31).**
+
+  Mark: “Keep the live arrangement and its source rules, with a separate option to freeze the current members and positions. (Recommended)”
+
+  Outcome: refines D65, D66 and D68. Keep preserves the live mapping
+  after the overlap ends. Freeze captures the permitted membership and
+  positions at one accepted sample. Both are explicit edits.
+
+  Links: area panes · draws on graphshell-synthesis D65, graphshell-synthesis D66, graphshell-synthesis D68 · plans graphshell-synthesis P5c · summary Keep live layer rules or explicitly freeze the current members and positions.
+
+- **D132. Navigate layers around a selected page (Mark, 2026-12-31).**
+
+  Mark: “Keep the selected page in place on screen when it exists in both layers. Otherwise keep the current camera. (Recommended)”
+
+  Outcome: refines D65 and D130. Change the local camera to hold the
+  matched page at its screen point. Otherwise leave the camera alone.
+  Layer inspection does not add a navigation step.
+
+  Links: area panes · draws on graphshell-synthesis D65, graphshell-synthesis D127, graphshell-synthesis D130 · plans graphshell-synthesis P5c · summary Anchor layer changes on the selected page or preserve the current camera.
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -1556,7 +1578,7 @@ a showing visible without needing an abstract example.
 
 The shared rules live in
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_dynamics_grammar_plan.md`
-C2a, D4–D7 and the program contract in
+C2a, D4–D8 and the program contract in
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-14_command_surfaces_plan.md`
 C8. Use the existing [simulation layer identities](2026-12-20_simulation_layers_design.md#from-browsing-to-bodies)
 and the [browser inspector](../ports/graphshell/src/web_tree/field_inspection.rs).
@@ -1653,10 +1675,10 @@ reading live.
 Let Desk arrange by date and Lens by source. Assign date to columns
 and source to rows. Pilot can satisfy both at their intersection.
 For soft preferences along one axis, both pulls contribute according
-to their local strength. With two incompatible exact maps, preview
-**Separate layers**. Keep one Pilot occurrence in Date and another
-in Source. Both resolve to one document. Preserve each reading
-position, pin and local body when switching between them.
+to their local strength. Two incompatible exact maps automatically
+produce temporary Date and Source layers under Graphshell D8.
+Their Pilot showings resolve to one document. Preserve each reading
+position, pin and local body when switching between them. See P5c.
 
 Use [Layers](2026-12-20_simulation_layers_design.md#seeing-and-connecting-layers)
 to overlay the maps, view either alone or compare them in separate
@@ -1716,6 +1738,88 @@ a repeated page, two citations with the same endpoints, a disallowed
 source, a disconnected reader, keyboard undo, a discarded draft and a
 missing provider after reopening. Preserve reading anchors, explicit
 pins, page history and source facts throughout inspection.
+
+### P5c. Navigate and inspect layers
+
+**D131–D132, design for desktop and web.** In Coast, two exact maps
+want Pilot in different columns. Date and Source appear automatically
+under **Layers** on Map. A temporary mark distinguishes them in the
+list. Keep focus on the current page and leave the reading tiles
+alone. A second conflicting page joins the same pair. Ordinary soft
+pulls still balance on one body. The [layer design](2026-12-20_simulation_layers_design.md#temporary-layers-on-map)
+defines the view state and retention rules.
+
+#### From one showing to another
+
+1. Select Pilot. Open **Layers**. **All** overlays the admitted layers
+   in this set. **Date** alone isolates that map in this pane. The
+   selected page stays under the same point on screen. The surrounding
+   pages take up their Date positions. An unmapped page leaves the
+   camera where it was. No automatic zoom to fit.
+2. Step to **Source** in the list. Inspect the new neighbors around
+   Pilot. A momentary preview restores the original view on release
+   or Escape. Choosing a row commits the view change locally. Selection
+   can follow Pilot without changing which layer receives new pages.
+3. Use **Compare** on Date and Source for adjacent views. Keep one
+   highlighted page in both and independent cameras after a manual
+   pan. On a narrow device switch between the same two views. Reuse
+   the same accepted layer samples and chart session. Closing Compare
+   restores the initiating Map view.
+4. Choose **Keep** on Source. The temporary mark goes away only after
+   the save succeeds. End the overlap. Date retires if no other page
+   needs it. Source remains and continues to follow its rules. With
+   **Freeze** instead, the captured positions stay put when a new
+   publication changes the live order.
+
+Provide the same layer list from **Arrange** and a selected page's
+inspector. Separate the current interaction target, visible layers and
+the destination for new work. Offer previous and next layer through
+the command surface. Arrow through the layer list, preview with a held
+key, accept with Enter and return with Escape. Ordinary scrolling and
+page shortcuts belong to the engaged reader. On touch, tapping the
+same rows and **Compare** must cover every operation. Keep the small
+Map control quiet outside selection. Never draw all connections by
+default.
+
+#### Follow an influence
+
+Select Pilot in Source and open **Influences**. Start with **Incoming**.
+The breadcrumb reads **Source / Pilot**. Show one row per connection,
+with its source, direction, type and state. Only the selected path
+appears on Map. Here are three different reasons for what the reader
+sees.
+
+| Connection | What Inspect shows | Useful check |
+| --- | --- | --- |
+| Date → Source, matched pages | Pilot matched the reading at its source revision. Show the matching identities on both sides | Compare with sharing the predicate. A page unique to Source may satisfy the predicate |
+| Date → Source, density | The sender, receiving body, sampled point, field and exact coupling. Distinguish requested pull, applied contribution and later motion | A pin can hold the body still while the sampled value remains nonzero |
+| Source → References, citations | The outgoing assertions that qualify and the grouped reference row | Follow one tagged citation, then return to the same Pilot showing |
+
+Choose **Trace source** on density. Reveal the sending region temporarily
+even if Date was hidden, subject to admission. Highlight its contributing
+pages. The reverse **Outgoing** view must locate the same connection
+by ID. Follow another hop or return to the exact prior selection,
+visibility and camera. Repeated visits to the same connection stop at
+its recorded sample. Closing the inspector restores the initial view
+without a page visit, a workspace crossing or a change to Forward.
+
+**Preview without this connection** compares the current reading with
+a candidate where that one binding is absent. Use the same admitted
+inputs. Show member differences directly. A physics comparison needs
+an isolated replay from the same state with the same step count. If
+unavailable, show only the rule change. Label estimates and incomplete
+traces. A hidden layer can still exert a force. Disconnecting it is a
+distinct reviewed edit. Cancel must restore the previous view and leave
+the live simulation, citations and other couplings alone.
+
+**Done when** a pointer, keyboard and touch can each follow Pilot from
+Date to Source and back, trace a hidden sender and compare its recipient.
+Test missing and repeated pages, two simultaneous layer pairs, a paused
+clock, a trace gap, revocation, a disappearing layer during a gesture,
+Keep and Freeze across reopen, failed save and undo. Check the original
+tab history, workspace cursor, reading anchors, focus, pin and number of
+live presenters before and after. Use the [layer checks](2026-12-20_simulation_layers_design.md#acceptance-checks)
+for identity and simulation behavior.
 
 ### P6. Retire the reference application, preserve its capabilities
 
@@ -2057,6 +2161,13 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Findings
 
+- 2026-12-31, P5c. The [dynamics summary](../ports/graphshell/src/web_tree/dynamics_inspection/explanation.rs)
+  distinguishes configured constraints from observations. The
+  [coupling editor](../ports/graphshell/src/web_tree/coupling.rs)
+  previews an authored strength without simulating a force. The
+  [compass menu](../ports/graphshell/src/web_tree/scope_navigation/history_menu.rs)
+  uses reading trails and arrangement crossings. A pane-local layer
+  return path and isolated effect comparison still need implementation.
 - 2026-12-31, P5b. The [field inspector](../ports/graphshell/src/field_inspection.rs)
   delegates to Graphshell and adds a distinct Forme read with the
   workspace editor enabled. [Tests](../ports/graphshell/src/field_inspection/tests.rs)
@@ -2147,6 +2258,8 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-31, P5c. Recorded D131–D132, Keep and Freeze, page-anchored
+  layer navigation and inspection in both directions. Design only.
 - 2026-12-31, P5b. Distinguished automatic local composition from joins
   by page, added layer and filter crossings, and aligned citation tags
   and probe behavior with Graphshell dynamics-grammar D4–D7.

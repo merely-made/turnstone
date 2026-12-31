@@ -1097,6 +1097,22 @@ summary = "Expand a compact Forme on Map to arrange and use the same tiles and s
 draws_on = ["graphshell-synthesis D65", "graphshell-synthesis D70", "graphshell-synthesis D74", "graphshell-synthesis D124"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D131"]
+title = "Keep a live arrangement or freeze one sample (Mark, 2026-12-31)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Keep live layer rules or explicitly freeze the current members and positions."
+draws_on = ["graphshell-synthesis D65", "graphshell-synthesis D66", "graphshell-synthesis D68"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D132"]
+title = "Navigate layers around a selected page (Mark, 2026-12-31)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Anchor layer changes on the selected page or preserve the current camera."
+draws_on = ["graphshell-synthesis D65", "graphshell-synthesis D127", "graphshell-synthesis D130"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
