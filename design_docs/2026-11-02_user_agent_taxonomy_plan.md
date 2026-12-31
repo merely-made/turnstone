@@ -7,8 +7,10 @@
 
 **Status (2026-12-26):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too, with what pages store; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach. The network settings of O16 are built for what Turnstone loads itself.
 
-**Status (2026-12-30).** D11 applies to requests that carry only an address.
-A live Genet child and a verified gesture are still needed for automatic placement.
+**Status (2026-12-31).** D28 refines D11. The scripted Genet engines can
+open a live child after a verified click. Ask offers the link actions.
+Block suppresses the request. A surface that reports only a URL still
+takes the link path under either permissive setting.
 
 ## Rulings in force
 
@@ -96,6 +98,9 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 
 - **D27. Keep a page cache on disk (Mark, 2026-12-23).** Asked whether page fetches should keep a cache, how large and for how long, Mark first asked: "looking at Firefox and chrome, what is their solution? Do the standards have anything to say?" Both keep one on disk per profile, split by the site being visited, and use memory only for private windows. RFC 9111 leaves a cache optional and names no size; the Fetch standard asks for the split. Offered "On disk, as they do" or in memory only: "I'm down with 1, though is 2 necessary for the extension/pwa?" It is not, because the browser around them fetches and caches. The option as chosen: 320 MB to start, set in Settings; one button clears cache and cookies; an HTTP/3 offer lasts as long as the site states. A private window, should one ever come, uses memory only. See O24.
   Links: area user agent · draws on user-agent-taxonomy D18, user-agent-taxonomy D20 · summary an on-disk page cache per profile, split by visited site, 320 MB by default, with a button that clears it and cookies
+
+- **D28. A verified click under each new-window setting (Mark, 2026-12-31).** Refines D11. Mark: "Offer the link actions under Ask, open a live child under Open them, and respect Block." A URL alone still lacks a gesture and a session.
+  Links: area user agent · amends user-agent-taxonomy D11 · draws on user-agent-taxonomy D20 · summary Ask offers link actions, Open them hosts a verified live child, Block suppresses requests
 
 ## Open work
 
@@ -526,3 +531,14 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
   Even with Open selected, such a request now offers the link actions.
   Block still suppresses the request. The existing checks on the focused
   surface and the destination still apply.
+
+- 2026-12-31. With Open them selected, the focused Genet session can
+  supply a child document session, the original request and its window
+  identity. The new tile displays that session. Closing it returns to
+  the opener only if the child is still selected and the same opener
+  session survives. A new admission invalidates the return path.
+  In the Linux desktop checks, the parent recognized the cross-site
+  reply and showed Welcome. Bole missed the ten-second presentation
+  deadline even in isolation with only the script engines and parsers
+  optimized. Both engines passed on the same binary with the runtime
+  and document packages also optimized. Debug startup remains slow.

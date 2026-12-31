@@ -523,6 +523,8 @@ impl Shell {
             self.pelt_surface_engines.clone(),
             self.epoch,
         );
+        #[cfg(feature = "scripted-webgl")]
+        self.sync_window_policies();
         self.cue_frames.retain(&self.content_sessions.pool);
         if self
             .content_sessions
@@ -559,6 +561,8 @@ impl Shell {
                 }
             }
             let pending = host.content_sessions.pool.pump();
+            #[cfg(feature = "scripted-webgl")]
+            host.receive_windows();
             let due = host.document_clock.due_work(std::time::Instant::now());
             for work in &due {
                 if host

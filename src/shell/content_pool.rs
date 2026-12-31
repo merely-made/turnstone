@@ -85,6 +85,10 @@ pub(crate) struct NodeDocuments {
     pub(super) hosted: std::collections::HashMap<uuid::Uuid, super::hosted::HostState>,
     live_views: std::collections::HashMap<uuid::Uuid, uuid::Uuid>,
     pub(super) visible_views: std::collections::HashMap<SurfaceId, uuid::Uuid>,
+    #[cfg(feature = "scripted-webgl")]
+    pub(super) window_returns: std::collections::HashMap<uuid::Uuid, (ContentKey, pelt_core::PeltSessionIdentity)>,
+    #[cfg(feature = "scripted-webgl")]
+    pub(super) window_policies: std::collections::HashMap<uuid::Uuid, (pelt_core::PeltSessionIdentity, std::rc::Rc<super::opened_windows::Policy>)>,
     admissions: std::collections::HashMap<uuid::Uuid, uuid::Uuid>,
     pub(super) cue_cursors: std::collections::HashMap<uuid::Uuid, inker::CursorShape>,
     pub(super) pool: PeltControllerPool<ContentKey, SurfaceId, Scene>,
@@ -146,6 +150,8 @@ impl NodeDocuments {
         content: PeltContent<Scene>,
     ) -> Option<PeltContent<Scene>> {
         self.hosted.remove(&node);
+        #[cfg(feature = "scripted-webgl")]
+        self.window_returns.remove(&node);
         self.clear_appearances(node);
         self.cue_cursors.remove(&node);
         self.admissions.insert(node, uuid::Uuid::new_v4());
@@ -159,6 +165,10 @@ impl NodeDocuments {
         self.hosted.remove(node);
         self.clear_appearances(*node);
         self.admissions.remove(node);
+        #[cfg(feature = "scripted-webgl")]
+        self.window_policies.remove(node);
+        #[cfg(feature = "scripted-webgl")]
+        self.window_returns.remove(node);
         self.cue_cursors.remove(node);
         let mut old = self.pool.remove_content(&self.key(*node));
         self.live_views.remove(node);
@@ -172,6 +182,10 @@ impl NodeDocuments {
         self.live_views.clear();
         self.visible_views.clear();
         self.admissions.clear();
+        #[cfg(feature = "scripted-webgl")]
+        self.window_policies.clear();
+        #[cfg(feature = "scripted-webgl")]
+        self.window_returns.clear();
         self.cue_cursors.clear();
         let keys: Vec<_> = self.pool.keys().copied().collect();
         for key in keys {

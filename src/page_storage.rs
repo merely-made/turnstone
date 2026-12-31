@@ -149,6 +149,11 @@ impl PageWindows {
         *self.0.entry(node).or_default()
     }
 
+    #[cfg(feature = "scripted-webgl")]
+    pub(crate) fn attach(&mut self, node: Uuid, window: WindowId) {
+        self.0.insert(node, window);
+    }
+
     pub fn follow(&mut self, source: Uuid, node: Uuid) {
         let window = self.of(source);
         self.0.insert(node, window);

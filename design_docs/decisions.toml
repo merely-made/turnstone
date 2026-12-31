@@ -1309,3 +1309,11 @@ source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
 area = "user agent"
 summary = "an on-disk page cache per profile, split by visited site, 320 MB by default, with a button that clears it and cookies"
 draws_on = ["user-agent-taxonomy D18", "user-agent-taxonomy D20"]
+
+[decisions."user-agent-taxonomy D28"]
+title = "A verified click under each new-window setting (Mark, 2026-12-31)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "Ask offers link actions, Open them hosts a verified live child, Block suppresses requests"
+draws_on = ["user-agent-taxonomy D20"]
+amends = ["user-agent-taxonomy D11"]
