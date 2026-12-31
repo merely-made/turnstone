@@ -1,6 +1,7 @@
 # Simulation layers for browsing
 
-**Status, 2026-12-20: design agreed, implementation pending.**
+**Status, 2026-12-31.** The layer choices stand. P5b adds proposed
+field composition. Implementation is pending.
 [Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md) D61 and
 D65–D68 record the four choices. The record shapes, UI details and solver
 integration below describe how to implement them; they are not shipped.
@@ -189,7 +190,11 @@ its own cells from exclusion and let selected layers repel nonmembers.
 Cartography `forme_region.rs` currently validates one region with unique
 member IDs. It needs per-occurrence binding before the same member can
 be held differently in two layers. The collapsed stack would publish its
-own smaller bounds. Moving a boundary cannot add or remove members.
+own smaller bounds. Moving a boundary cannot add or remove Forme members. It can change
+the result of a separate field sampling that slot. Attribute that change
+to the layout. Keep draft results separate from committed membership.
+See the [citation desk](2026-12-01_graphshell_synthesis_plan.md#p5b-compose-fields-on-map)
+for keyed overlap, a remote receiving field and a moving probe.
 
 Compile the enabled pairs into adjacency lists. Partition disconnected
 components into independent solves. Connected layers share one coordinate
