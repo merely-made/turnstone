@@ -1089,6 +1089,14 @@ summary = "Mirror the history menu on Forward"
 draws_on = ["graphshell-synthesis D127", "graphshell-synthesis D128"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D130"]
+title = "Expand a Forme into a working layout (Mark, 2026-12-31)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Expand a compact Forme on Map to arrange and use the same tiles and stacks as Read."
+draws_on = ["graphshell-synthesis D65", "graphshell-synthesis D70", "graphshell-synthesis D74", "graphshell-synthesis D124"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

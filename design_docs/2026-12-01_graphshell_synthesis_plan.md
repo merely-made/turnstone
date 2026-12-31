@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-25):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -958,6 +958,19 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area chrome · draws on graphshell-synthesis D128 · draws on graphshell-synthesis D127 · plans graphshell-synthesis P7 · summary Mirror the history menu on Forward
 
+### Forme on Map, 2026-12-31
+
+- **D130. Expand a Forme into a working layout (Mark, 2026-12-31).**
+
+  Mark: “Keep a compact footprint on Map, with an expandable layout showing each tile and stack. Allow a tile to become a working view in place. (Recommended)”
+
+  Outcome: refines D65, D70, D74 and D124. Map and Read can present the
+  same arrangement at different scales. A person can use a chosen tile
+  on Map without visiting a second copy of the page. Expansion, working
+  in a tile and editing the layout are distinct operations.
+
+  Links: area panes · draws on graphshell-synthesis D65, graphshell-synthesis D70, graphshell-synthesis D74, graphshell-synthesis D124 · plans graphshell-synthesis P5a · summary Expand a compact Forme on Map to arrange and use the same tiles and stacks as Read.
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -1318,7 +1331,9 @@ A [source pin](../src/pane_binding.rs) holds the graph or member steady as focus
 
 ### P5. Progressive provenance, canvas/tile legibility, and Djot guest blocks
 
-**Canvas comparisons (2026-12-20, not placement rulings).**
+**Canvas comparisons (2026-12-20).** D130 and [P5a](#p5a-arrange-and-read-from-either-side-of-a-forme)
+settle the compact and expanded presentations. Specific dimensions
+and field effects remain choices.
 [Stack](https://stackbrowser.com/) puts cards side by side. [Marble](https://marble.surf/)
 uses a free canvas. [Kosmik](https://kosmikapp.substack.com/p/making-a-web-browser)
 allows moving, sizing and grouping pages. [Horse](https://browser.horse/)
@@ -1402,6 +1417,134 @@ dependencies. Verify exact saved bytes, dirty checkpoint and base after
 restart, rejection of stale completions, independent historical Inspector
 and safe return to live. Require actual included and evaluated output with
 consent, denial without execution, and a legacy file left untouched.
+
+### P5a. Arrange and read from either side of a Forme
+
+**D130, design.** Map and Read are two editors of one arrangement.
+The labels and gestures below are proposals. Use Graphshell pane workspace
+W4a for the arrangement, `primitive-representations` D48 and D49 for
+the forms and bodies, and [simulation layers](2026-12-20_simulation_layers_design.md)
+for contact, links and field effects.
+
+#### Map to Read
+
+Open Map. A small **Coast** footprint shows the actual split lines and
+one mark per visible stack. The two marks for **Tides** refer to the
+same page at different passages. Its search result still occurs once
+when the reading groups by document. Expand the footprint in place.
+Keep the camera and unrelated graph positions. Reveal the two page
+views, the stack behind one of them and the dividers. Only selection,
+focus or an active drag brings up handles and target guides.
+
+| In Map | In Read |
+| --- | --- |
+| Drag the **Harbor** page to the lower edge of the right cell | Preview a lower tile under the chart. Only that branch splits |
+| Move the same drag to the center | Preview a tab in that stack. Show its insertion position and which tab will be active |
+| Drop, then widen the left cell by dragging the divider | Apply the chosen operation once. Both surfaces use the new split proportion, subject to local minimums |
+| Select the chart handle and choose **Work here** | Route input to that showing on Map. Read retains its place, active tab and independent layout context |
+| Collapse Coast | Leave the arrangement and reading positions intact. Release the large presentation and restore the compact footprint |
+
+A page mark identifies a source. Dragging a tile by its grip identifies
+a particular view. For an already open page, **Open** focuses the existing
+view under D70 and D77. If a drop could move either of two views, show
+the candidate passages and **Duplicate view** before changing placement.
+An explicit duplicate gets a separate view and live session under D82
+and D86. A pin on an ordinary map occurrence stays put.
+
+#### Read to Map
+
+Keep Read in the base pane. Use **Open beside** for Map, or switch
+activities on the rail. Pull the chart's tab onto the right side of
+the introduction. A thin seam on Map tracks the proposed division in
+the same Forme. Change the split in Read and the seam follows. Reorder
+tabs and the stack's exposed face and tab order follow. A collapsed
+Forme updates its miniature without opening itself. The other view of
+Tides keeps its reading position throughout.
+
+Dragging a tab to bare canvas needs an explicit intent. **Show on Map**
+places a free occurrence referring to that source and leaves the tile
+open. **Move tile** requires a destination Forme and a validated transfer.
+A tear-out uses D71. Preview these outcomes separately. An ordinary
+link drag still carries a link. None of these gestures should silently
+close a page, copy a browsing history or change graph membership.
+
+The usable arrangement can include Map itself. Show a bounded locator
+for the containing Map when it appears inside its own Forme. Follow the
+path back to the real pane. Cut recursion by arrangement and view path,
+including indirect cycles. Do not start another renderer or input loop.
+
+#### Reading inside a mark
+
+A heading index, a captured page and a live document are different
+uses of the same space. For **Tides**, a heading can reveal the linked
+paragraph in the page beside it. A miniature overview shows where the
+current reading lies in the page. A captured viewport scrolls through
+only the retained extent, with a clear limit if only one frame exists.
+It never runs scripts, submits a form or claims freshness. Expose
+capture time, source and missing sections in Inspect. A live view is
+available only where the host can present an admitted session.
+
+Use one input owner. Outside an engaged view, wheel and pan belong to
+Map. **Work here** or keyboard entry gives the chosen tile its own
+scroll, selection, links, text input and accessible descendants. At
+a scroll limit do not spill into camera zoom. Return to Map after the
+inner view releases its own modal interaction or text composition.
+Keep a visible frame grip and a keyboard exit. A drag on the grip
+moves the view. A drag inside the page selects its text.
+
+If Read is visible too, the same live showing has one interactive
+presenter at a time. Transfer presentation with its reading anchor and
+focus when supported. The other location can show an identified passive
+preview. Where transfer would abandon an edit or the engine cannot
+move a session, offer **Focus in Read**. A lost grant clears private
+previews, text and accessible names. A resource budget can demote an
+idle view, never silently discard unsent input. Map zoom, inspection,
+scrolling a capture and previewing a split create no navigation visits.
+
+#### One edit, two projections
+
+Resolve each edit against the Forme, revision, view ID, tile ID, target
+group or divider, and the frame that was picked. Convert a Map pick
+through the inverse camera and Forme transforms. Convert a Read pick
+through its measured content bounds. Both target the same operation on
+the split tree. Exclude chrome and divider width before deriving a ratio.
+Pass the proposed tree through the existing workbench solver. Show both
+previews from that candidate. Never reconstruct a tree from rectangles.
+Reject stale targets after another split, replacement or loss of access.
+
+Personal edits save once on completion under D74. A named or shared
+edit uses one draft across both surfaces. Escape cancels the current
+gesture. Undo reverses one layout gesture. Discard restores the base
+arrangement while leaving document edits and live reading state intact.
+Apply publishes the reviewed arrangement once, including the outer
+panes and inner tiles under D85. A failed write keeps the draft. In a
+narrow window, D72's switcher preserves the intended split on Map.
+Resizing, expansion and a change of focus never overwrite the tree.
+
+#### Spatial rules in use
+
+- **Reading queue.** Place a **Review** field next to Coast. Its tray
+  follows the current members. A clip pulled near it can still be outside.
+  Drop a tray entry on an edge to open that particular result in Read.
+  A changing query alone cannot replace the page under the reader.
+- **Concordance.** Bind a tile to a selected passage. The corresponding
+  link fans out to occurrences of the same quotation in other documents.
+  A second tile follows a chosen occurrence. Follow the saved citation
+  separately from a computed match.
+- **Compare.** Attach a region to the right slot so resizing the split
+  changes the candidate set. A second region fixed to the world serves
+  as a control. Label a boundary sweep as layout movement. A layout
+  preview never fires a field entry action. Committing a split alone
+  cannot opt into automation.
+
+**Done when** on desktop and web, drive the example from each side with
+pointer and keyboard. Compare the same normalized tree, stable view IDs,
+tab order, history and reading anchors after reopen. Exercise a second
+Tides showing, a center drop, an edge drop, a constrained window, a
+self-containing Map, draft discard, a concurrent edit, a locked source,
+a one-frame capture and an unsupported live transfer. Verify the
+projected changes against the actual affected views. Inspect, zoom and
+collapse must leave graph facts, pin ownership and visit counts alone.
 
 ### P6. Retire the reference application, preserve its capabilities
 
@@ -1743,6 +1886,17 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Findings
 
+- 2026-12-31, P5a. The [browser Forme adapter](../ports/graphshell/src/web_tree/forme.rs)
+  already translates tile events, canvas drops, cancel and draft history.
+  Its pointer path begins at a graph node. Its [canvas region](../ports/graphshell/src/forme_workspace.rs)
+  uses the document projection, while a split preview can use view
+  geometry. [Repeated view tests](../ports/graphshell/src/forme_workspace/views_tests.rs)
+  preserve independent passages. A graph key alone cannot identify the
+  intended showing. [Live document accessibility](../src/a11y/project_live_document.rs)
+  already consumes outline facts. These are candidate inputs for a
+  heading index, without assuming a complete capture or a live renderer.
+  The bidirectional editing overlay and input transfer remain unverified.
+
 - 2026-12-29: D124. The [base role](../src/panes/activity.rs) belongs to a tiled stack. The selected tab supplies the rail indication. A second showing of the same kind can be visible and have the keys without claiming the rail. Match explicit placements by station, since Inspect and Memory can now be stage panes as well as drawer tabs.
 - 2026-12-22: D96–D97. Windows used one action for the rail and the reveal command. On the web, switching from Read to Map went through scope navigation, which could restore a camera or fit the graph. In the Windows replay, Roster used the followed reader’s published member as the highlight even when the Map selection differed.
 - 2026-12-22: D93–D95. The [desktop reader](../src/content/live_views.rs) distinguishes the original member from the live document. The [web workbench](../ports/graphshell/src/web_tree/forme/views.rs) distinguishes a showing from its document. Both Map and Roster need that document, not the showing ID or selected member. Cartography exposes the folded and filtered scope separately from the projected node bounds.
@@ -1814,6 +1968,8 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-31: D130. Added P5a for Map and Read, in-place reading, the
+  shared edit and field-driven examples. This is a design change.
 - 2026-12-30: D129. [Forward menu](2026-12-30_back_menu_plan.md) mirrors the Back choices along the selected branch.
 - 2026-12-30: D128. [Back menu](2026-12-30_back_menu_plan.md) puts tab history and arrangement crossings on the compass.
 - 2026-12-30: D127. [Arrangement history](2026-12-30_arrangement_history_plan.md) gives Back and Forward the two sides of a named Open.
