@@ -409,3 +409,40 @@ The checkpoint runs came later, while other work started on the machine:
 A profile of the package before the checkpoint change put its longest stretch at
 233 ms: 182 in the checkpoint and 23 in a map frame that followed. The second
 longest, 168 ms, was the first save after opening, which read every waiting visit.
+
+## Companion at 500 pages on O-PC, 2026-12-31
+
+Turnstone `e4c3953dc078`, Chromium package built from the release Wasm
+modules, Chrome 159.0.8154.113, WebGPU, 2662 by 1370 canvas at 2x.
+Ryzen 9 7940HS, 16 logical CPUs, 31 GiB visible memory. The desktop
+session used a new browser profile per run. Build counts were zero before
+launch and throughout one-second sampling. The page and visit counts
+match the iMac run. The current script asks for 900 frames by default.
+The older table used 600.
+
+| Requested frames | Median ms | 95% ms | 99% ms | Longest ms | Input to visible 95% ms | Missed at 60 Hz | Result |
+|---|---|---|---|---|---|---|---|
+| 900 | 7.3 | 11.9 | 15.1 | 27.4 | 33.1 | 1/902 | Fail, no page write |
+| 900 with active CPU profile | 7.2 | 11.2 | 15.1 | 24.3 | 30.8 | 0/901 | Fail, no page write |
+| 1800 | 7.7 | 12.3 | 15.1 | 46.0 | 32.0 | 4/1805 | Pass |
+
+All three met the script's four timing targets, including the 1.1 and 2
+refresh limits, less than 1% missed at 60 Hz, and 50 ms for input. The
+detected refresh period was about 6.06 ms. At that cadence the missed
+shares were 14.35%, 11.06% and 16.35%.
+
+`qualify-pacing.mjs` schedules the first page write on interaction step 60.
+Both default-length runs recorded one drag and one open and finished with
+an empty `pages_ms` and no live error. The built-in scenario reported ok.
+The qualification requires a completed write too. Changing only
+`PACING_FRAMES` to 1800 gave two drags, two opens and one write in 1790 ms.
+The default workload remains unqualified.
+
+The CPU profile sampled the Wasm frame callback and WebGPU buffer writes
+and submissions. The slowest measured DOM frame stage took 9.9 ms,
+mutation 3.7 ms and faces 1.4 ms. The CPU frame maximum was 22.0 ms and
+the GPU maximum 24.838 ms. These maxima have separate clocks and the
+receipt does not correlate them to one frame. The raw receipts, active
+profile and build counts are under
+`Code/testing/turnstone/browser-standards-1228/current/companion1/` on O-PC
+in `run1`, `profile1` and `extended` and their adjacent logs.
