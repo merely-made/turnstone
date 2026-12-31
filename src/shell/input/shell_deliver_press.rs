@@ -30,6 +30,10 @@ impl Shell {
             omnibar = self.app.omnibar.open,
             "physical pane press admission"
         );
+        if matches!(chrome_intent,Some(crate::chrome_view::ChromeIntent::Named(_)))
+            && let Some(intent)=self.chrome.start_button(None,x,y,button==MouseButton::Right){
+            dispatch_primary_chrome_press(self,Some(intent));return;
+        }
         if let Some(crate::chrome_view::ChromeIntent::Scope(
             cambium::scope_navigation::ScopeCommand::Navigate(direction),
         )) = &chrome_intent
@@ -38,7 +42,7 @@ impl Shell {
             match button {
                 MouseButton::Left => self.chrome.start_history(history, None, x, y),
                 MouseButton::Right => {
-                    self.chrome.open_history_menu(history);
+                    if let Some(id)=self.chrome.history_secondary(history){self.invoke_named(id);}
                     self.request_redraw();
                 },
                 _ => {},

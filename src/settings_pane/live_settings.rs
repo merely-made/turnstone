@@ -21,6 +21,7 @@ pub(crate) enum OwnerAttachError {
 }
 
 struct LiveSettingsState {
+    personal: crate::controls::personal::Personal,
     snapshot: ChromeSettings,
     catalog_applied: bool,
     actions: std::collections::VecDeque<crate::action::Action>,
@@ -38,8 +39,18 @@ struct LiveSettingsState {
 }
 
 impl LiveSettingsHandle {
+    pub(crate) fn attach_controls(&self,app:&crate::app::App) {
+        let chords=&app.shell_chrome_config().browser_chords;
+        app.personal.connect(app.packs.clone(),crate::shell_services::BrowserCommand::all()
+            .flat_map(|c|crate::shell_services::KeyChord::parse_list(&chords.text(c)).unwrap_or_default()).collect());
+        self.0.borrow_mut().personal=app.personal.clone();
+    }
+    pub(super) fn personal(&self)->crate::controls::personal::Personal{
+        self.0.borrow().personal.clone()
+    }
     pub fn new(settings: &ApplicationSettings) -> Self {
         Self(Rc::new(RefCell::new(LiveSettingsState {
+            personal: Default::default(),
             snapshot: ChromeSettings::from(settings),
             catalog_applied: false,
             actions: Default::default(),

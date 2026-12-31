@@ -64,6 +64,14 @@ impl Shell {
             self.request_redraw();
             return;
         }
+        if button==MouseButton::Left &&
+            let Some(id)=self.renderers.settings.iter().find_map(|(id,v)|v.dragging_result().then_some(*id)){
+            let plan=self.surface_plan();
+            let local=crate::surface::hit_test(&plan,self.app.focus,x,y)
+                .filter(|hit|hit.kind==crate::surface::SurfaceKind::Pane(id)).map(|hit|hit.local);
+            if let Some(pane)=self.renderers.settings.get_mut(&id){pane.drop_result(local);}
+            self.request_redraw();return;
+        }
         let graph_capture = match captured {
             Some(crate::surface::SurfaceKind::Graph(pane)) => Some(pane),
             _ => None,
@@ -269,6 +277,7 @@ impl Shell {
                     return;
                 }
                 Down if !self.chrome.has_menu() => {
+                    if self.chrome.start_button(finger,x,y,false).is_some(){return;}
                     if let Some(direction) = self.chrome.history_at(x,y) {
                         self.chrome.start_history(direction,finger,x,y);
                         return;

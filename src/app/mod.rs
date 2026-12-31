@@ -115,6 +115,7 @@ pub struct App {
     pub diagnostic_inspection: Option<Result<apparatus_core::Inspection, String>>,
     shell: ShellServices,
     pub data_root: PathBuf,
+    pub(crate) personal: crate::controls::personal::Personal,
     pub sessions: crate::session::manifest_store::ManifestStore,
     pub session_id: crate::panes::SessionId,
     pub content: ContentStates,

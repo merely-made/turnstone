@@ -8,6 +8,8 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         return false;
     };
     let action = match intent {
+        crate::chrome_view::ChromeIntent::Named(id)=>Action::InvokeNamed(id),
+        crate::chrome_view::ChromeIntent::Customize(id)=>Action::CustomizeControls(id),
         crate::chrome_view::ChromeIntent::MapDetail(target, choice) => {
             host.pointer_map_detail(target, choice);
             host.pointer_redraw();

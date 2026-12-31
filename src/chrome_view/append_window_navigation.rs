@@ -26,10 +26,7 @@ pub(super) fn append_window_navigation(
         let row = toolbar::Row::new(state, win);
         let wide = cambium::ShellDensity::for_width(row.width, zoom) == cambium::ShellDensity::Wide;
         let height = if merged { title_height } else { navigation_height };
-        let leading_controls = vec![cambium::scope_navigation::scope_controls(
-            state.scope_controls.clone(),
-            scope_chrome_intent,
-        )];
+        let leading_controls = super::personal::navigation(state);
         let field: Option<ChromeView> = if row.collapsed {
             Some(super::address_pill::compact_address(state))
         } else if state.inline_address {
@@ -78,7 +75,8 @@ pub(super) fn append_window_navigation(
         };
         let location =
             cambium::scope_navigation::scope_location(crumbs, field, scope_chrome_intent);
-        let controls = row.commands.into_iter().map(|item| item.button(state)).collect();
+        let mut controls = super::personal::buttons(state,row.personal);
+        controls.extend(row.commands.into_iter().map(|item| item.button(state)));
         children.push(Box::new(el::<_, ChromeState, ChromeIntent>("div",
             cambium::shell_toolbar("Map navigation", leading_controls, location, controls))
             .attr("class", if state.fetching { "browser-strip browser-loading" } else { "browser-strip" })

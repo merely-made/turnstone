@@ -48,6 +48,7 @@ impl Shell {
         }
         let live_settings = LiveSettingsHandle::from_provider(initial_provider);
         app.apply_chrome_settings_snapshot(&live_settings.snapshot());
+        live_settings.attach_controls(&app);
         let policy_path = crate::web_policy::default_policy_path(&app.data_root);
         let policy_registry = crate::web_policy::PermissionRegistry::load(
             "default",

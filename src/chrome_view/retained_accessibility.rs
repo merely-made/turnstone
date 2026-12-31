@@ -3,6 +3,7 @@ use super::*;
 enum RetainedAction {
     HistoryMenu(HistoryDirection),
     ActivityMenu(&'static str),
+    Member(ChromeIntent),
     Focus,
     Click,
 }
@@ -138,6 +139,7 @@ impl ChromeSurfaces {
             Action::ShowContextMenu => self
                 .history_direction(node)
                 .map(RetainedAction::HistoryMenu)
+                .or_else(||self.member_context(node).map(RetainedAction::Member))
                 .or_else(|| self.activity_control(node).map(RetainedAction::ActivityMenu)),
             Action::Focus => Some(RetainedAction::Focus),
             Action::Click | Action::Expand | Action::Collapse => Some(RetainedAction::Click),
@@ -169,9 +171,10 @@ impl ChromeSurfaces {
         match self.retained_action(node, action)? {
             RetainedAction::HistoryMenu(direction) => {
                 self.focus_for_reader(node);
-                self.open_history_menu(direction);
-                Some(vec![ChromeIntent::MenuChanged])
+                let intent=self.history_secondary(direction).map(ChromeIntent::Named).unwrap_or(ChromeIntent::MenuChanged);
+                Some(vec![intent])
             },
+            RetainedAction::Member(intent)=>{self.focus_for_reader(node);Some(vec![intent])},
             RetainedAction::ActivityMenu(role) => {
                 self.focus_for_reader(node);
                 self.activity_menu(role, None);

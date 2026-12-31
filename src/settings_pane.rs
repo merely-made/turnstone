@@ -231,6 +231,13 @@ type SettingsRunner =
 
 mod composition;
 
+mod blocks;
+mod prose;
+mod result_drag;
+#[cfg(test)]
+mod block_tests;
+mod buttons;
+mod controls_ui;
 mod view;
 use view::settings_view;
 mod arrangement;
@@ -250,6 +257,7 @@ pub(crate) fn validate_record(
 }
 
 pub struct SettingsPane {
+    result_drag:Option<result_drag::Drag>,
     dom: DomHandle,
     runner: SettingsRunner,
     scroll: crate::ui::PaneScroll,
@@ -298,6 +306,7 @@ impl SettingsPane {
             state,
         );
         Self {
+            result_drag:None,
             mount: mount.clone(),
             dom,
             runner,
@@ -375,7 +384,12 @@ impl SettingsPane {
     }
     pub fn sync(&mut self) {
         self.flush_editor_commands();
+        let focused=self.result_focus();
         self.runner.update(|state| {
+            state.bench.focused=focused;
+            if let Some(id)=state.bench.personal.take_edit() {
+                buttons::start(state,&id);
+            }
             commands::refresh_settings(state);
         });
         self.include_reactive_mutations();
@@ -452,6 +466,7 @@ impl SettingsPane {
             &self.scroll,
         );
         if let Some(node) = hit {
+            if self.start_result_drag(node,x,y,w,h){return;}
             let _: Vec<()> = self
                 .runner
                 .dispatch_click(node, cambium::PointerClick::at((x, y)));

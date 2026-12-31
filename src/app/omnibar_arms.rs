@@ -270,6 +270,7 @@ impl App {
         self.shell.begin_omnibar(target);
         self.omnibar = OmnibarState {
             open: true,
+            navigation_origin:Some(self.navigation_origin()),
             input: cambium::TextInput::new(if command { ">" } else { "" }),
             ..OmnibarState::default()
         };

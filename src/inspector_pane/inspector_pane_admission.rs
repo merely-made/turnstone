@@ -19,6 +19,7 @@ impl InspectorPane {
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = InspectorState {
+            deck:Default::default(),
             actions: None,
             action_draft: None,
             action_inputs: Vec::new(),
@@ -208,6 +209,7 @@ impl InspectorPane {
             .map(|reason| format!("; Save source unavailable: {reason}"))
             .unwrap_or_default();
         self.runner.update(|state| {
+            state.deck.personal=app.personal.clone();
             let same_offer = match (&state.actions, &actions) {
                 (Some((old_source, old_admission, old)), Some((source, admission, new))) => {
                     old_source == source

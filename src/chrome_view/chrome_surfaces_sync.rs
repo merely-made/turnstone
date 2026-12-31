@@ -253,8 +253,17 @@ impl ChromeSurfaces {
             }
         });
         let asked = self.runner.state().connection.panel.is_some();
-        let opening_history = self.history_menu_shown()
-            && self.runner.state().history_rows.is_empty();
+        let personal=app.personal.library();
+        if self.runner.state().personal.revision!=personal.revision
+            || sizes.iter().any(|&(slot,w,h)|slot==0 && self.runner.state().windows.first().is_some_and(|v|v.w!=w/v.scale || v.h!=h/v.scale)){
+            self.cancel_history();
+        }
+        let requested = app.personal.take_history().and_then(|(d,o)|(o==app.navigation_origin()).then_some(d));
+        if self.history_menu_shown() && self.menu_origin.is_some_and(|o|o!=app.navigation_origin()){
+            self.dismiss_menu();
+        }
+        let opening_history = requested.is_some() || (self.history_menu_shown()
+            && self.runner.state().history_rows.is_empty());
         self.runner.update(|state| {
             if (open && !(state.open && matches!(state.menu, Some(ChromeMenu::Activity(..) | ChromeMenu::History(_)))))
                 || decision.is_some()
@@ -263,6 +272,10 @@ impl ChromeSurfaces {
             {
                 state.menu = None;
                 state.documents_start = 0;
+            }
+            if let Some(forward)=requested {
+                state.menu=Some(ChromeMenu::History(if forward{HistoryDirection::Forward}else{HistoryDirection::Back}));
+                state.menu_selected=0;
             }
             if let Some(ChromeMenu::History(direction)) = state.menu {
                 if opening_history {
@@ -357,6 +370,10 @@ impl ChromeSurfaces {
             state.shellbar_placement = chrome.shellbar.placement.clone();
             state.shellbar_visible = chrome.projects_shellbar();
             state.zoom = chrome.appearance.zoom();
+            if !personal.toolbar.is_empty(){
+                state.available=app.personal.commands().into_keys().collect();
+            }
+            state.personal=personal;
             let mut scope_controls = app.scope_controls();
             if scope_controls.back == state.scope_controls.back
                 && scope_controls.forward == state.scope_controls.forward
@@ -425,6 +442,7 @@ impl ChromeSurfaces {
         }
         self.appearance = chrome.appearance.clone();
         if opening_history { self.settle_menu_keys(); }
+        self.menu_origin=self.history_menu_shown().then(||app.navigation_origin());
         self.settle_shown_menu();
         self.hold_menu(menu_offset, false);
         self.absorb_dom_mutations();

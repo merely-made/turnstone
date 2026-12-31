@@ -293,6 +293,7 @@ pub(super) fn append_navigation_menu(
             ChromeMenu::Panes => {
                 rows.extend(super::tab_history_rows(state));
                 let toolbar = super::toolbar::Row::new(state, win);
+                rows.extend(super::personal::menu(state,toolbar.personal));
                 for item in toolbar.overflow {
                     rows.push(browser_control(item.hint, item.name, item.intent));
                 }

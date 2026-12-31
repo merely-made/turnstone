@@ -211,6 +211,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::ShowPlaceStatus
         | Action::ShowPackStatus
         | Action::ModProject(..)
+        | Action::HistoryMenu(_) | Action::CustomizeControls(_) | Action::InvokeNamed(_)
         | Action::RunPackCommand { .. }
         | Action::InstallCommandPack { .. }
         | Action::ReloadCommandPack { .. }

@@ -330,6 +330,15 @@ impl Shell {
         let _ = self.act_with_command(action, None);
     }
 
+    pub(super) fn invoke_named(&mut self,id:String) {
+        if let Some(action)=self.app.surface_action(&id) {
+            let _=self.act_command(action);
+        } else {
+            self.live_settings.report_status(Some(format!("Missing command provider: {id}")));
+            self.act(Action::InvokeNamed(id));
+        }
+    }
+
     pub(super) fn act_command(&mut self, action: Action) -> Option<cambium::Outcome> {
         let invocation = self.app.command_invocation(&action);
         self.act_with_command(action, invocation)

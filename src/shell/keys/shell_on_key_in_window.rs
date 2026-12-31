@@ -50,9 +50,20 @@ impl Shell {
         let in_area = slot == 0 && self.chrome.area().is_some();
         if slot == 0
             && matches!(key, WinitKey::Named(WinitNamedKey::Escape))
-            && (self.chrome.cancel_history() || self.cancel_activity_drag())
+            && (self.chrome.cancel_history() || self.cancel_activity_drag()
+                || self.renderers.settings.values_mut().any(|p|p.cancel_result_drag()))
         {
             self.request_redraw();
+            return;
+        }
+        if in_area && (matches!(key,WinitKey::Named(WinitNamedKey::ContextMenu)) ||
+            self.shift && matches!(key,WinitKey::Named(WinitNamedKey::F10)))
+            && let Some(intent)=self.chrome.focused_member_context(){
+            match intent{
+                crate::chrome_view::ChromeIntent::Named(id)=>self.invoke_named(id),
+                crate::chrome_view::ChromeIntent::Customize(id)=>self.act(Action::CustomizeControls(id)),
+                _=>{}
+            }
             return;
         }
         if in_area
@@ -232,6 +243,12 @@ impl Shell {
             if let Some(action) = self.chord_action(chord) {
                 let _ = self.act_command(action);
             }
+            return;
+        }
+        if !self.app.omnibar.open && !self.app.document_find.open
+            && let Some(key)=browser_chord::key_chord(key,self.ctrl,self.alt,self.shift)
+            && let Some(id)=self.app.personal.shortcut(key) {
+            if !stroke.repeat { self.invoke_named(id); }
             return;
         }
         if self.ctrl

@@ -17,7 +17,8 @@ pub(super) struct EditorWindow {
 impl Shell {
     pub(super) fn service_theme_editor(&mut self, event_loop: &dyn ActiveEventLoop) -> IdlePolicy {
         for action in self.live_settings.take_actions() {
-            self.act(action);
+            if let crate::action::Action::InvokeNamed(id) = action { self.invoke_named(id); }
+            else { self.act(action); }
         }
         self.apply_pack_settings();
         if self.theme_editor_requested && self.native_child_open_pending() {

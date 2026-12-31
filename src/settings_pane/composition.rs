@@ -46,7 +46,7 @@ pub(super) fn managed_rows(state: &SettingsState) -> SettingsView {
             },
         };
         inputs_by_key.insert(key.clone(), vector);
-        row_props.insert(key.clone(), (row.session.clone(), label));
+        row_props.insert(key.clone(), (row.session.clone(), label,row.setting_id.clone()));
     }
     cache.retain(|key, _| state.rows.contains_key(key));
     drop(cache);
@@ -77,18 +77,22 @@ pub(super) fn managed_rows(state: &SettingsState) -> SettingsView {
     let rows = Rc::new(row_props);
     let factory = Rc::new(move |descriptor: &ComponentDescriptor| -> SettingsView {
         let key = descriptor.key.clone();
-        if let Some((session, label)) = rows.get(&key) {
+        if let Some((session, label,id)) = rows.get(&key) {
             let callback_key = key.clone();
             Box::new(
                 el::<_, SettingsState, ()>(
                     "div",
+                    ((id=="omnibar.enter.page").then(||el("div",(
+                        super::controls_ui::title("Omnibar"),
+                        super::controls_ui::note("Choose where Enter sends plain text. The provider handles web searches.")
+                    ))),
                     cambium::setting_row_managed(
                         session,
                         label.clone(),
                         move |state: &mut SettingsState, event| {
                             super::row_commands::row_event(state, &callback_key, event);
                         },
-                    ),
+                    )),
                 )
                 .attr("class", "settings-owned-row")
                 .attr("data-setting-instance", key.0),
@@ -117,10 +121,7 @@ pub(super) fn managed_rows(state: &SettingsState) -> SettingsView {
 }
 
 fn row_label(spec: &SettingSpec) -> String {
-    format!(
-        "{} · {:?} · {:?} · {:?}",
-        spec.label, spec.scope, spec.movement, spec.mutability
-    )
+    super::blocks::label(spec)
 }
 
 fn input_vector(

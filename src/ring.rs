@@ -273,6 +273,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | ShowPlaceStatus
         | ShowPackStatus
         | ModProject(..)
+        | HistoryMenu(_) | CustomizeControls(_) | InvokeNamed(_)
         | RunPackCommand { .. }
         | InstallCommandPack { .. }
         | ReloadCommandPack { .. }

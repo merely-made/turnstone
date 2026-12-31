@@ -21,6 +21,7 @@ fn identity_test_runner() -> (ArrangeRunner, Rc<RefCell<ScriptedDom>>) {
     choice.layout = "free".into();
     choice.status = Some("arrangement".into());
     let state = ArrangeState {
+        deck:Default::default(),
         choice,
         form: PhysicsForm::default(),
         form_note: String::new(),

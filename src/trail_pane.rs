@@ -34,6 +34,7 @@ pub(crate) const VERSIONS: [(&str, browsing::Side); 2] = [
 ];
 
 struct TrailState {
+    deck:crate::controls::deck::Deck,
     differs: bool,
     places: Option<Places>,
     sheet: Option<crate::app::sheet::Sheet>,
@@ -59,7 +60,7 @@ fn sectioned(rows: Vec<TrailRow>) -> Vec<(String, Vec<TrailRow>)> {
     out
 }
 
-fn places_view(places: &Places) -> TrailView {
+fn places_view(state:&TrailState,places: &Places) -> TrailView {
     use crate::action::Action;
     let mut controls: Vec<TrailView> = Vec::new();
     let mut command = |label: &'static str, action: Action| {
@@ -93,7 +94,10 @@ fn places_view(places: &Places) -> TrailView {
     Box::new(
         el(
             "section",
-            (status, el("div", controls).attr("class", "places-actions")),
+            state.deck.view("Places",|s:&mut TrailState|&mut s.deck,vec![
+                ("Status","place connection peers",Box::new(status)),
+                ("Actions","invite join message rename session export contact",Box::new(el("div", controls).attr("class", "places-actions"))),
+            ]),
         )
         .attr("class", "pane places-pane"),
     )
@@ -182,7 +186,7 @@ fn trail_pane_view(state: &TrailState) -> TrailView {
         return versions_view();
     }
     if let Some(places) = &state.places {
-        return places_view(places);
+        return places_view(state,places);
     }
     let sections: Vec<ListSection> = state
         .sections
@@ -202,9 +206,11 @@ fn trail_pane_view(state: &TrailState) -> TrailView {
             )
         })
         .collect();
-    let list = sectioned_list(
-        &sections,
-        |state: &mut TrailState, si: usize, ri: usize| -> Option<TrailPaneAction> {
+    let parts=sections.into_iter().enumerate().map(|(si,section)|{
+        let name=state.sections[si].0.as_str();
+        let list = sectioned_list(
+        &[section],
+        move |state: &mut TrailState, _: usize, ri: usize| -> Option<TrailPaneAction> {
             let row = state.sections.get(si)?.1.get(ri)?;
             match &row.action {
                 RowAction::Navigate(url) => Some(TrailPaneAction::Navigate(url.clone())),
@@ -214,8 +220,11 @@ fn trail_pane_view(state: &TrailState) -> TrailView {
             }
         },
     );
+        let aliases=match name{"This node"=>"history page","Removed sessions"=>"recover trash",_=>"recent visits"};
+        (name,aliases,Box::new(list) as TrailView)
+    }).collect();
     Box::new(
-        el::<_, TrailState, TrailPaneAction>("div", list)
+        el::<_, TrailState, TrailPaneAction>("div", state.deck.view("Memory",|s:&mut TrailState|&mut s.deck,parts))
             .attr("class", "pane")
             .attr("style", crate::panes::WHOLE_SLOT),
     )
@@ -241,6 +250,7 @@ impl TrailPane {
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = TrailState {
+            deck:Default::default(),
             differs: false,
             places: None,
             sheet: None,
@@ -331,6 +341,7 @@ impl TrailPane {
 
     pub(crate) fn sync_places(&mut self, app: &App, pane: crate::panes::PaneId) {
         self.runner.update(|state| {
+            state.deck.personal=app.personal.clone();
             state.differs = app.shared_difference.is_some();
             let sheet = app.sheet.filter(|sheet| sheet.pane == pane);
             if state.sheet != sheet {
@@ -359,6 +370,7 @@ impl TrailPane {
     pub fn sync(&mut self, app: &App) {
         let sections = sectioned(trail_rows(app));
         self.runner.update(|state| {
+            state.deck.personal=app.personal.clone();
             state.sections = sections;
         });
     }

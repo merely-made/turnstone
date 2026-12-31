@@ -72,6 +72,7 @@ struct Choice {
 }
 
 struct ArrangeState {
+    deck:crate::controls::deck::Deck,
     choice: Choice,
     form: PhysicsForm,
     form_note: String,

@@ -42,6 +42,8 @@ impl crate::app::App {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChromeIntent {
+    Named(String),
+    Customize(String),
     WindowCaption(cambium_rootstock::WindowCommand),
     OpenMere(usize),
     CommitRow(usize),
@@ -139,6 +141,9 @@ struct ChromeState {
     )>,
     menu: Option<ChromeMenu>,
     menu_selected: usize,
+    personal:std::sync::Arc<crate::controls::Library>,
+    available:std::collections::BTreeSet<String>,
+    hot_member:Option<(String,usize)>,
     history_rows: Vec<crate::panes::named::history::menu::Stop>,
     documents_start: usize,
     relationships_start: usize,
@@ -214,6 +219,8 @@ pub struct ChromeSurfaces {
     appearance: crate::shell_services::AppearanceConfig,
     card_leaves: sprigging::LeafRegistry<u64>,
     card_paint: sprigging::RenderedLeaves,
+    held_command:Option<String>,
+    menu_origin:Option<crate::controls::personal::Origin>,
     history_press: Option<history_button::Press>,
     menu_opener: Option<genet_scripted_dom::NodeId>,
     page_list: page_list::PageList,
@@ -290,6 +297,9 @@ use menu_button::menu_button;
 #[path = "chrome_view/activity_button.rs"]
 mod activity_button;
 mod history_button;
+mod personal;
+#[cfg(test)]
+mod personal_tests;
 use activity_button::activity_button;
 #[path = "chrome_view/navigation_height.rs"]
 mod navigation_height;

@@ -216,6 +216,7 @@ pub(super) struct Row {
     pub mere: bool,
     pub collapsed: bool,
     pub short_trust: bool,
+    pub personal: usize,
     pub commands: Vec<Item>,
     pub overflow: Vec<Item>,
 }
@@ -242,7 +243,15 @@ impl Row {
         let mere = !merged || room >= full + 38.0;
         let left = start + if mark { 38.0 } else { gutter };
         let width = (end - left - gutter - if merged && mere { 38.0 } else { 0.0 }).max(0.0);
-        let count = ((width - minimum) / 32.0).floor() as usize;
+        let mut taken=0.;
+        let personal=state.personal.toolbar.iter().take_while(|p|{
+            let Some(g)=state.personal.definitions.get(&p.source)else{return false};
+            let needed=super::personal::width(g)+g.style.gap as f32+2.;
+            if width-minimum-taken<needed{return false;}
+            taken+=needed;
+            true
+        }).count();
+        let count = ((width - taken - minimum) / 32.0).floor() as usize;
         let mut overflow = commands.split_off(count.min(commands.len()));
         overflow.retain(|item| !item.in_panes);
         if !mere {
@@ -253,7 +262,7 @@ impl Row {
                 Some(ChromeIntent::OpenMere(0)),
             ));
         }
-        let field_width = width - 128.0 - 32.0 * commands.len() as f32;
+        let field_width = width - taken - 128.0 - 32.0 * commands.len() as f32;
         let short_trust = field_width < 240.0 * state.zoom;
         commands.push(Item::popup(
             "window.panes",
@@ -267,6 +276,7 @@ impl Row {
             mark,
             mere,
             short_trust,
+            personal,
             collapsed: width < minimum,
             commands,
             overflow,

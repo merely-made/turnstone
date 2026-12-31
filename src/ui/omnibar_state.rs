@@ -15,6 +15,7 @@ pub struct ContextPalette {
 
 #[derive(Clone, Default, PartialEq)]
 pub struct OmnibarState {
+    pub(crate) navigation_origin:Option<crate::controls::personal::Origin>,
     pub open: bool,
     pub mode: OmnibarMode,
     pub input: cambium::TextInput,

@@ -46,6 +46,7 @@ pub enum InspectorIntent {
 }
 
 struct InspectorState {
+    deck:crate::controls::deck::Deck,
     actions: Option<(crate::panes::PaneId, uuid::Uuid, cambium::SurfaceActions)>,
     action_draft: Option<(
         crate::panes::PaneId,

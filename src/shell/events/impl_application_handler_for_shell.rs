@@ -104,7 +104,10 @@ impl ApplicationHandler for Shell {
         #[cfg(feature = "audio")]
         let active = active || self.audio.has_recorder();
         let now = std::time::Instant::now();
-        if self.chrome.poll_history(now) { self.request_redraw(); }
+        if self.chrome.poll_history(now) {
+            if let Some(id)=self.chrome.take_held_command(){self.invoke_named(id);}
+            self.request_redraw();
+        }
         let deadline = self
             .surface_poll_clock
             .deadline(active, now)
@@ -348,7 +351,7 @@ impl ApplicationHandler for Shell {
         }
         match event {
             WindowEvent::Focused(focused) => {
-                if !focused { self.chrome.cancel_history(); }
+                if !focused { self.chrome.cancel_history(); for p in self.renderers.settings.values_mut(){p.cancel_result_drag();} }
                 self.primary_focused = focused;
                 self.native_input_focus(0, focused);
                 self.refresh_a11y_tree();

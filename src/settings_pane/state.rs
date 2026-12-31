@@ -26,6 +26,7 @@ pub(super) struct RowState {
 }
 
 pub(super) struct SettingsState {
+    pub bench:super::blocks::Bench,
     pub provider: ApplicationSettingsProvider,
     pub owner: Option<SharedApplicationSettingsOwner>,
     pub sources: BTreeMap<String, SettingsSource>,
@@ -101,6 +102,7 @@ impl SettingsState {
             .map(|(index, reference)| (reference.clone(), index as u64 + 1))
             .collect();
         let mut state = Self {
+            bench:super::blocks::Bench::new(&live_settings),
             provider,
             owner,
             sources,

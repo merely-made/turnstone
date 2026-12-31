@@ -198,6 +198,21 @@ impl App {
             Action::SelectScopeMere(id) => self.select_scope_mere(id),
             Action::HistoryTo(stop) => self.history_to(stop),
             Action::TabHistory(forward) => self.tab_history(forward),
+            Action::HistoryMenu(forward) => {
+                self.personal.history(forward,self.navigation_origin());
+                vec![Effect::Redraw]
+            },
+            Action::CustomizeControls(id) => {
+                self.personal.edit(id);
+                self.summon_pane(crate::panes::PaneKindId::new(crate::panes::kind::SETTINGS))
+            },
+            Action::InvokeNamed(id) => match self.surface_action(&id) {
+                Some(a)=>self.update(a),
+                None=>{
+                    self.record_event(crate::observe::AppEvent::PackRefused(format!("Command unavailable: {id}")));
+                    vec![Effect::Redraw]
+                }
+            },
             Action::NavBack => self.history_command(false),
             Action::NavForward => self.history_command(true),
             Action::Reload => self.reload_focused(),

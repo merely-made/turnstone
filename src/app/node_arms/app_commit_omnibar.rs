@@ -155,6 +155,10 @@ impl App {
                 )))
             },
             Some(Suggestion::Act { label, action }) => {
+                if matches!(action,Action::HistoryMenu(_))
+                    && self.omnibar.navigation_origin.is_some_and(|held|held!=self.navigation_origin()){
+                    return self.close_omnibar();
+                }
                 self.record_command_use(&label);
                 #[cfg(feature = "authoring")]
                 if matches!(action, Action::ClipToNotebook { .. }) {

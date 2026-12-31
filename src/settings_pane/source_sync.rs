@@ -76,7 +76,8 @@ pub(super) fn refresh_settings(state: &mut SettingsState) {
 }
 
 pub(super) fn reconcile_rows(state: &mut SettingsState, unavailable: &BTreeMap<String, String>) {
-    let descriptors = state.arrangement.accepted().components.clone();
+    let mut descriptors = state.arrangement.accepted().components.clone();
+    descriptors.extend(super::blocks::extra(state));
     state.rows.retain(|key, row| {
         let keep = descriptors.iter().any(|descriptor| {
             &descriptor.key == key

@@ -5,6 +5,11 @@ pub fn shared_command_id(action: &Action) -> Option<&'static str> {
     Some(match action {
         #[cfg(feature = "authoring")]
         Action::ClipToNotebook { choose } => crate::app::notebook::operation(*choose).id,
+        Action::HistoryMenu(false) => "nav:back-history",
+        Action::HistoryMenu(true) => "nav:forward-history",
+        Action::CustomizeControls(_) => "ui:customize",
+        Action::TabHistory(false) => "tab:back",
+        Action::TabHistory(true) => "tab:forward",
         Action::NavBack => ids::NAV_BACK,
         Action::NavForward => ids::NAV_FORWARD,
         Action::Reload => ids::NAV_RELOAD,
