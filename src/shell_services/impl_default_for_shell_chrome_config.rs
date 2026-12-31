@@ -5,6 +5,7 @@ impl Default for ShellChromeConfig {
         Self {
             layout: Default::default(),
             omnibar: OmnibarConfig::default(),
+            history_page: Default::default(),
             browser_chords: BrowserChords::default(),
             shellbar: ShellbarConfig::default(),
             appearance: AppearanceConfig::default(),

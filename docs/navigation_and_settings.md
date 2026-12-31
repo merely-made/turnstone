@@ -78,6 +78,14 @@ Trail.
   or pressing **Ctrl+L** opens the wider address editor; **!** indicates an
   unencrypted transport.
 
+## History page
+
+Pressing **Ctrl+T** opens the history page in the visible Read pane, or over the workspace when no Read pane is shown, and puts the keyboard in the address bar. Typing an address or search opens a new tile, and pressing **Escape** closes the page without adding a node, visit or tile.
+
+- **Scope:** shows visits across **All sessions** of the active persona from the start, with a switch on the page and in **Settings** to narrow it to **This session**. Trashed sessions, removed pages, pages in the recycle bin and forgotten sites are left out.
+- **Sections:** **Last trail** draws the newest path of visits left to right with its branches; **Unfinished** lists pages left partway through in the built-in document and HTML readers, with how far you got and **Done** to clear a row; **Keep coming back to** ranks recurring addresses across the chosen sessions. Rows from another session also offer **Open that session**.
+- **Settings:** under **Settings**, choose whether **Ctrl+T** opens the history page or the address bar alone, switch each of the four parts (address bar, last trail, unfinished and keep coming back to) on or off down to a blank page, and adjust the trail length, list row limit and unfinished threshold. Everything the history page records stays on this computer.
+
 ## Collections
 
 A collection is a named set of pages, like a bookmarks folder, except that a page can

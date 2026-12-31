@@ -342,7 +342,8 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 42);
+    assert_eq!(specs.len(), 51);
+    assert!(specs[17..26].iter().all(|s| s.id.starts_with("history_page.")));
     assert_eq!(specs[2].id, "appearance.page_colors");
     assert_eq!(specs[2].value, SettingValue::Boolean(true));
     assert_eq!(specs[3].id, "appearance.reader_colors");
@@ -352,8 +353,8 @@ fn application_projection_describes_owner_axes_and_controls() {
     assert_eq!(specs[5].id, "appearance.adaptive_map_detail");
     assert_eq!(specs[5].value, SettingValue::Boolean(false));
     assert_eq!(specs[5].movement, SettingMovement::LocalOnly);
-    assert_eq!(specs[17].id, "cache.size_mb");
-    let history = &specs[18..27];
+    assert_eq!(specs[26].id, "cache.size_mb");
+    let history = &specs[27..36];
     assert_eq!(
         history
             .iter()
@@ -377,9 +378,9 @@ fn application_projection_describes_owner_axes_and_controls() {
             .all(|spec| spec.control == SettingControl::Toggle
                 && spec.movement == SettingMovement::LocalOnly)
     );
-    assert_eq!(specs[27].id, "device.name");
+    assert_eq!(specs[36].id, "device.name");
     assert!(
-        specs[28..]
+        specs[37..]
             .iter()
             .all(|spec| spec.id.starts_with("chords.browser."))
     );

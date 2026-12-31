@@ -41,6 +41,7 @@ pub struct ChromeSettings {
     omnibar_enter_map: Option<pandect::OmnibarEnter>,
     omnibar_search: Option<String>,
     omnibar_search_template: Option<String>,
+    history_page: pandect::HistoryPageSettings,
     browser_chords: crate::shell_services::BrowserChords,
     page_cache_mb: u32,
     filter_lists: std::sync::Arc<crate::filter_lists::Choices>,
@@ -115,6 +116,7 @@ impl ChromeSettings {
             omnibar_enter_map: settings.omnibar_enter_map,
             omnibar_search: settings.omnibar_search.clone(),
             omnibar_search_template: settings.omnibar_search_template.clone(),
+            history_page: settings.history_page.clone(),
             browser_chords: crate::shell_services::BrowserChords::with_stored(&settings.key_chords),
             page_cache_mb: settings
                 .page_cache_mb
@@ -211,6 +213,7 @@ impl ChromeSettings {
         chrome.omnibar.enter_map = self.omnibar_enter_map.unwrap_or(ENTER_FROM_MAP);
         chrome.omnibar.search = self.omnibar_search.clone();
         chrome.omnibar.search_template = self.omnibar_search_template.clone();
+        chrome.history_page = self.history_page.clone();
         chrome.browser_chords = self.browser_chords.clone();
     }
 }

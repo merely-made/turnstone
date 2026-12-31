@@ -29,6 +29,9 @@ pub struct Shell {
     pub(super) download_rx: Receiver<Update>,
     pub(super) bin_handle: armillary::ActorHandle<crate::recycle::BinCommand>,
     pub(super) bin_rx: Receiver<Update>,
+    pub(super) history_handle:
+        armillary::ActorHandle<crate::history_page::worker::HistoryWorkerCommand>,
+    pub(super) history_rx: Receiver<Update>,
     pub(super) trail_handle: Arc<armillary::ActorHandle<crate::trail_memory::TrailCommand>>,
     pub(super) trail_rx: Receiver<Update>,
     pub(super) identity_tx: std::sync::mpsc::Sender<Update>,

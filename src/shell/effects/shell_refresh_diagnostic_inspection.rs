@@ -425,7 +425,10 @@ impl Shell {
                 | Effect::EditProfile(..)
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }
-                | Effect::ModProjectPage(..) => self.effect_open_theme_workshop(effect),
+                | Effect::ModProjectPage(..)
+                | Effect::RefreshHistoryPage { .. }
+                | Effect::MarkForeignReadingDone { .. }
+                | Effect::SetHistoryPageSessions(..) => self.effect_open_theme_workshop(effect),
                 Effect::CheckKeptSignature {
                     pane,
                     target,

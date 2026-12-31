@@ -83,6 +83,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::CancelAuthentication(request) => {
             Action::CancelAuthentication { request }
         },
+        crate::chrome_view::ChromeIntent::HistoryPage(action) => Action::HistoryPage(action),
     };
     dispatch_primary_action_press(host, action);
     true

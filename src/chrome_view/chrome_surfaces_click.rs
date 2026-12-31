@@ -186,6 +186,8 @@ impl ChromeSurfaces {
             "chrome-menu"
         } else if context_cards_visible(self.runner.state()) {
             "chrome-focus-cards"
+        } else if self.runner.state().history_overlay.is_some() {
+            "history-workspace-overlay"
         } else {
             "omni-research-scroll"
         };

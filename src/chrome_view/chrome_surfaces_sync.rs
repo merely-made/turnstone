@@ -255,6 +255,34 @@ impl ChromeSurfaces {
         let asked = self.runner.state().connection.panel.is_some();
         let opening_back = self.runner.state().menu == Some(ChromeMenu::Back)
             && self.runner.state().back_rows.is_empty();
+        let history_overlay = (app.history_page.open && app.history_page_read_pane().is_none())
+            .then(|| {
+                let (_, pw, ph) = sizes
+                    .iter()
+                    .find(|(slot, _, _)| *slot == 0)
+                    .copied()
+                    .unwrap_or((0, app.viewport.0, app.viewport.1));
+                let scale0 = chrome.layout_scale(0).max(0.01);
+                let raw = workspace_area(
+                    chrome,
+                    true,
+                    pw.round().max(1.0) as u32,
+                    ph.round().max(1.0) as u32,
+                );
+                let logical = crate::surface::Rect::new(
+                    raw.x / scale0,
+                    raw.y / scale0,
+                    raw.w / scale0,
+                    raw.h / scale0,
+                );
+                (
+                    app.history_page.model.clone(),
+                    app.effective_history_config(),
+                    app.history_page.focused_control,
+                    app.history_page.loading,
+                    logical,
+                )
+            });
         self.runner.update(|state| {
             if (open && !(state.open && matches!(state.menu, Some(ChromeMenu::Activity(..) | ChromeMenu::Back))))
                 || decision.is_some()
@@ -399,6 +427,7 @@ impl ChromeSurfaces {
             state.link_preview = link_preview.clone();
             state.find = find.clone();
             state.decision = decision.clone();
+            state.history_overlay = history_overlay.clone();
             if state.inline_address && state.windows.first().is_some_and(|win| toolbar::Row::new(state, win).collapsed) {
                 state.inline_address = false;
             }

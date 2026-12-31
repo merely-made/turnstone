@@ -15,21 +15,23 @@ impl App {
         };
         let effects = self.open_omnibar(command);
         if !command {
-            self.omnibar.page = page;
-            self.omnibar.web = Some(self.web_lane(page.is_some()));
-            if let Some((_, address)) = held {
-                self.omnibar.hold_address(address);
-                self.recompute_omnibar_suggestions();
+            if self.history_page.open {
+                self.omnibar.new_tile = true;
+                self.omnibar.web = Some(self.web_lane(true));
+            } else {
+                self.omnibar.page = page;
+                self.omnibar.web = Some(self.web_lane(page.is_some()));
+                if let Some((_, address)) = held {
+                    self.omnibar.hold_address(address);
+                    self.recompute_omnibar_suggestions();
+                }
             }
         }
         effects
     }
 
     pub(super) fn open_new_tile(&mut self) -> Vec<Effect> {
-        let effects = self.open_omnibar(false);
-        self.omnibar.new_tile = true;
-        self.omnibar.web = Some(self.web_lane(true));
-        effects
+        self.open_history_new_tile()
     }
 
     fn web_lane(&self, from_page: bool) -> crate::ui::web_search::WebLane {

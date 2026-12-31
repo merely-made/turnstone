@@ -97,5 +97,6 @@ pub const CAMBIUM_HOST: ControlSheet = ControlSheet {
         Length "slider-thumb-size" [] => "16px";
         Length "slider-thumb-margin" [] => "-4px 0 0 -8px";
         Length "setting-input-width" [] => "32em";
+        Length "history-address-clearance" [] => "68px";
     ],
 };

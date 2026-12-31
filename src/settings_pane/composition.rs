@@ -187,7 +187,12 @@ fn setting_domains(setting_id: &str) -> &'static [&'static str] {
         &["appearance-choice", "theme-catalog"]
     } else if setting_id.starts_with("appearance.") || setting_id.starts_with("preferences.") {
         &["appearance-choice"]
-    } else if setting_id == "ui.zoom" || setting_id.starts_with("chrome.") {
+    } else if setting_id == "ui.zoom"
+        || setting_id.starts_with("chrome.")
+        || setting_id.starts_with("omnibar.")
+        || setting_id.starts_with("chords.")
+        || setting_id.starts_with("history_page.")
+    {
         &["shell-chrome"]
     } else if setting_id.starts_with("behaviors.") {
         &["behaviors"]

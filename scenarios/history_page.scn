@@ -1,0 +1,141 @@
+settle 12
+key escape
+resize 1180 800
+assert nodes == 12
+
+# Ctrl+T, then Escape leaves graph and layout untouched.
+key ctrl+t
+settle 8
+assert omnibar open
+key escape
+settle 4
+assert omnibar closed
+assert nodes == 12
+
+# Record two visits in an earlier session so cross-session rows appear.
+key ctrl+t
+type mere://history/archive-one
+key enter
+settle 10
+assert omnibar closed
+assert nodes == 13
+
+key ctrl+t
+type mere://history/archive-two
+key enter
+settle 10
+assert omnibar closed
+assert nodes == 14
+
+act New session
+settle 12
+assert sessions == 2
+assert nodes == 0
+
+# Seed an independent page in this session so Keep coming back to keeps a local row when narrowed.
+open mere://history/harbour-almanac
+settle 8
+assert nodes == 1
+key escape
+settle 4
+
+# Create a multi-screen local HTML article (~4,200px tall) and read it partway so it appears in Unfinished.
+write-file ${TURNSTONE_ROOT}/field-notes.html <html><head><title>Shoreline Field Notes</title></head><body><h1>Shoreline Field Notes</h1><div style="height:140px;">Section 1: tidal flats along the outer headland.</div><div style="height:140px;">Section 2: pebble turning and littoral foraging.</div><div style="height:140px;">Section 3: kelp wrack and amphipod shelter.</div><div style="height:140px;">Section 4: high-water roosts on shingle bars.</div><div style="height:140px;">Section 5: winter plumage along rocky breakwaters.</div><div style="height:140px;">Section 6: passage flocks on northern estuaries.</div><div style="height:140px;">Section 7: barnacle zones and low-tide channels.</div><div style="height:140px;">Section 8: mussel beds at spring low water.</div><div style="height:140px;">Section 9: windward ledges after autumn gales.</div><div style="height:140px;">Section 10: saltmarsh creeks and mudflat margins.</div><div style="height:140px;">Section 11: ring recoveries across Atlantic flyways.</div><div style="height:140px;">Section 12: gravel spits and harbour seawalls.</div><div style="height:140px;">Section 13: periwinkle grazing in upper pools.</div><div style="height:140px;">Section 14: cobble beaches and drift timber.</div><div style="height:140px;">Section 15: spring staging before arctic departure.</div><div style="height:140px;">Section 16: tundra nesting beside coastal ponds.</div><div style="height:140px;">Section 17: late-summer return to temperate shores.</div><div style="height:140px;">Section 18: tide-line survey notes and counts.</div><div style="height:140px;">Section 19: dusk flights to offshore islets.</div><div style="height:140px;">Section 20: autumn migration staging grounds.</div><div style="height:140px;">Section 21: intertidal boulder fields at neap tide.</div><div style="height:140px;">Section 22: storm beach wrack lines and drift algae.</div><div style="height:140px;">Section 23: sheltered lagoon channels at dawn.</div><div style="height:140px;">Section 24: coastal transect counts and tables.</div><div style="height:140px;">Section 25: winter site fidelity across seasons.</div><div style="height:140px;">Section 26: moult chronology on Atlantic coasts.</div><div style="height:140px;">Section 27: nocturnal roost departures by tide.</div><div style="height:140px;">Section 28: closing summary of coastal observations.</div></body></html>
+drop-file 400 400 ${TURNSTONE_ROOT}/field-notes.html
+settle 15
+assert nodes == 2
+act Open in tile
+settle 20
+click-at 600 400
+settle 4
+key pagedown
+assert scrolled moved
+settle 12
+
+# Visit a recurring page and then a two-step Last trail in this session.
+key ctrl+t
+type mere://history/tide-table
+key enter
+settle 10
+assert omnibar closed
+assert nodes == 3
+
+key ctrl+t
+type mere://history/trail-start
+key enter
+settle 10
+assert omnibar closed
+assert nodes == 4
+
+key ctrl+l
+type mere://history/trail-current
+key enter
+settle 10
+assert omnibar closed
+assert nodes == 4
+
+# Open the history page with rows across Last trail, Unfinished, and Keep coming back to.
+key ctrl+t
+settle 16
+assert omnibar open
+capture history_with_rows
+
+# Open a row from the keyboard alone (Tab past All sessions and This session to the first trail node, then Enter).
+key tab
+key tab
+key tab
+key enter
+settle 12
+assert omnibar closed
+assert nodes == 5
+assert wb-cell trail-start
+
+# Narrow scope to This session using the scope switch.
+key ctrl+t
+settle 16
+assert omnibar open
+key tab
+key tab
+key enter
+settle 16
+capture history_scope_narrowed
+captures-differ history_with_rows history_scope_narrowed
+key escape
+settle 4
+assert omnibar closed
+
+# Switch every section off in Settings, verify the blank page, and verify Ctrl+L still works.
+act id:pane:settings
+settle 6
+act Maximize pane
+settle 6
+scroll 590 400 3200
+settle 8
+click surface:settings .toggle History page: show address bar
+click surface:settings .setting-apply @data-setting=history_page.address_bar
+settle 4
+click surface:settings .toggle History page: show last trail
+click surface:settings .setting-apply @data-setting=history_page.last_trail
+settle 4
+click surface:settings .toggle History page: show unfinished pages
+click surface:settings .setting-apply @data-setting=history_page.unfinished
+settle 4
+click surface:settings .toggle History page: show keep coming back to
+click surface:settings .setting-apply @data-setting=history_page.keep_coming_back
+settle 6
+act Close pane
+settle 6
+
+key ctrl+t
+settle 8
+assert omnibar closed
+capture history_all_off
+
+key ctrl+l
+settle 6
+assert omnibar open
+key escape
+settle 4
+assert omnibar closed
+assert nodes == 5
+assert snap capture-errors == 0

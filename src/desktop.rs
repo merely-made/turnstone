@@ -78,6 +78,7 @@ mod gemini_trust;
 mod graph_coop;
 mod graph_facets;
 pub mod graph_scenes;
+pub mod history_page;
 mod host_journal;
 mod identity;
 pub mod identity_inspection;

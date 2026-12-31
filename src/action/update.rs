@@ -284,4 +284,9 @@ pub enum Update {
             String,
         >,
     },
+    HistoryPageReady {
+        generation: u64,
+        user_initiated: bool,
+        model: Box<crate::history_page::HistoryPageModel>,
+    },
 }

@@ -426,6 +426,7 @@ pub enum Action {
     CloseWorkbenchTile,
     ReopenClosedReading,
     NewTile,
+    HistoryPage(crate::history_page::HistoryPageAction),
     NextTile,
     PreviousTile,
     WorkbenchStackOnto {

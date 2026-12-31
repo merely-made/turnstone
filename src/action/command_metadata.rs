@@ -279,6 +279,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::CloseWorkbenchTile
         | Action::ReopenClosedReading
         | Action::NewTile
+        | Action::HistoryPage(..)
         | Action::NextTile
         | Action::PreviousTile
         | Action::WorkbenchStackOnto { .. }

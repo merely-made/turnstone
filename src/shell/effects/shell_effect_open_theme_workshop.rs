@@ -346,6 +346,53 @@ impl Shell {
                 self.trail_handle
                     .command(crate::trail_memory::TrailCommand::RecordText { url, text });
             },
+            Effect::RefreshHistoryPage {
+                generation,
+                user_initiated,
+            } => {
+                let req = self
+                    .app
+                    .build_history_digest_request(generation, user_initiated);
+                self.history_handle.command(
+                    crate::history_page::worker::HistoryWorkerCommand::Refresh(Box::new(req)),
+                );
+            },
+            Effect::MarkForeignReadingDone {
+                session,
+                member,
+                generation,
+            } => {
+                let follow_up = self.app.history_page.open.then(|| {
+                    Box::new(self.app.build_history_digest_request(generation, true))
+                });
+                self.history_handle.command(
+                    crate::history_page::worker::HistoryWorkerCommand::MarkForeignDone {
+                        data_root: self.app.data_root.clone(),
+                        session,
+                        member,
+                        follow_up,
+                    },
+                );
+            },
+            Effect::SetHistoryPageSessions(sessions) => {
+                let key = crate::settings_provider::history_page::sessions_value(sessions);
+                let reference =
+                    workbench::SettingsRef(crate::settings_provider::APPLICATION_REFERENCE.into());
+                let value = surface_api::settings::SettingValue::Text(key.into());
+                if let Some(mut owner) = self.live_settings.owner() {
+                    use surface_api::settings::SettingsProvider as _;
+                    if let Err(error) = owner.apply(
+                        &reference,
+                        crate::settings_provider::history_page::SESSIONS,
+                        value,
+                    ) {
+                        tracing::warn!(?error, "could not save history page sessions setting");
+                    } else {
+                        let snapshot = owner.provider_snapshot();
+                        self.live_settings.publish_provider(&snapshot);
+                    }
+                }
+            },
             _ => unreachable!("dispatch group disagrees with exhaustive routing"),
         }
     }

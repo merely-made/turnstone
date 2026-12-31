@@ -2,13 +2,9 @@ use super::*;
 
 impl Shell {
     pub fn new(proxy: EventLoopProxy, address: Option<String>) -> Self {
-        Self::new_with_diagnostic_run(
-            proxy,
-            crate::application::Application::stock().expect("invalid Turnstone application"),
-            address,
-            apparatus_core::RunId(uuid::Uuid::new_v4().to_string()),
-            None,
-        )
+        let stock = crate::application::Application::stock().expect("invalid Turnstone application");
+        let run = apparatus_core::RunId(uuid::Uuid::new_v4().to_string());
+        Self::new_with_diagnostic_run(proxy, stock, address, run, None)
     }
 
     pub(crate) fn new_with_diagnostic_run(
@@ -35,13 +31,10 @@ impl Shell {
             },
             Err(error) => tracing::warn!(%error, "chrome placement could not be loaded"),
         }
-        let initial_provider = match ApplicationSettingsProvider::load(&app.data_root) {
-            Ok(provider) => provider,
-            Err(error) => {
-                tracing::warn!(%error, "application settings could not be loaded at shell startup");
-                ApplicationSettingsProvider::from_failed_load(&app.data_root, error.to_string())
-            },
-        };
+        let initial_provider = ApplicationSettingsProvider::load(&app.data_root).unwrap_or_else(|error| {
+            tracing::warn!(%error, "application settings could not be loaded at shell startup");
+            ApplicationSettingsProvider::from_failed_load(&app.data_root, error.to_string())
+        });
         let device_label = initial_provider.settings().device_label.clone();
         if let Some(history) = initial_provider.settings().document_history.get("turnstone.personal") {
             app.document_versions.configure(history.triggers.clone());
@@ -119,6 +112,8 @@ impl Shell {
             bin_wake,
             (!app.session_load_refused()).then(|| crate::recycle::bin_dir(&app.session_dir())),
         );
+        let (history_handle, history_rx) =
+            crate::history_page::worker::spawn_history_worker(actor_wake.clone());
 
         let trail_proxy = proxy.clone();
         let trail_wake: armillary::Wake = Arc::new(move || {
@@ -386,6 +381,8 @@ impl Shell {
             download_rx,
             bin_handle,
             bin_rx,
+            history_handle,
+            history_rx,
             trail_handle,
             trail_rx,
             identity_tx,

@@ -75,6 +75,7 @@ impl App {
             forme_runtimes: super::FormeRuntimePool::default(),
             pane_context: crate::panes::ContextIndex::default(),
             omnibar: OmnibarState::default(),
+            history_page: Default::default(),
             sheet: None,
             shared_difference: None,
             communities: Vec::new(),

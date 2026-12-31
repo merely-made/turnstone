@@ -103,6 +103,11 @@ impl App {
             Update::PlaceInvited { .. }
             | Update::PlaceJoined { .. }
             | Update::PlaceOpened { .. } => self.update_place_invited(update),
+            Update::HistoryPageReady {
+                generation,
+                user_initiated,
+                model,
+            } => self.accept_history_page(generation, user_initiated, *model),
         };
         self.sync_research_context();
         self.refresh_connection();

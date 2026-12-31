@@ -100,6 +100,7 @@ pub struct App {
     pub forme_runtimes: FormeRuntimePool,
     pub pane_context: ContextIndex,
     pub omnibar: OmnibarState,
+    pub history_page: crate::history_page::HistoryPageState,
     pub(crate) sheet: Option<sheet::Sheet>,
     pub(crate) shared_difference: Option<crate::panes::SessionId>,
     pub(crate) communities: Vec<crate::communities::Listed>,
@@ -205,6 +206,7 @@ mod denizen_arms;
 mod feed_arms;
 mod gemini_login;
 mod fixtures;
+mod history_page_arms;
 mod node_arms;
 
 mod command_invocation;

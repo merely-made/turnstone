@@ -263,6 +263,7 @@ impl App {
             self.deadbands,
         ) = crate::denizen::load_watches(&self.session_dir());
         self.omnibar = OmnibarState::default();
+        self.history_page = Default::default();
         self.document_find = crate::document_find::DocumentFindState::default();
         self.user_agent_decision = crate::user_agent_decision::UserAgentDecisionState::default();
         self.focus = FocusTarget::Graph(self.default_graph_pane());

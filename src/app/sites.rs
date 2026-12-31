@@ -211,9 +211,16 @@ impl App {
             },
             Command::PutOnMap(origin) => self.put_site_on_map(&origin),
             Command::Forget(origin) => {
+                crate::history_page::forgotten::ForgottenSites::record_forget(
+                    &self.data_root,
+                    &origin,
+                    self.now_ms
+                        .unwrap_or_else(crate::history_page::reader::now_epoch_ms),
+                );
                 let mut effects =
                     self.change_site(&origin, "settings", |site| *site = SiteSettings::default());
                 effects.push(Effect::EditProfile(ProfileEdit::ForgetSite(origin)));
+                self.request_history_refresh(true, &mut effects);
                 effects
             },
             Command::Profile(edit) => vec![Effect::EditProfile(edit), Effect::Redraw],

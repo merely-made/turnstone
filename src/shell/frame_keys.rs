@@ -186,6 +186,7 @@ impl Shell {
             self.leave_frame_focus();
         }
         if self.app.omnibar.open
+            || self.app.history_page.open
             || self.app.document_find.open
             || self.app.user_agent_decision.is_open()
         {
@@ -256,6 +257,7 @@ impl Shell {
         action: accesskit::Action,
     ) -> bool {
         if self.app.omnibar.open
+            || self.app.history_page.open
             || self.app.document_find.open
             || self.app.user_agent_decision.is_open()
         {

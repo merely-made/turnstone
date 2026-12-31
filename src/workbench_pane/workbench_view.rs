@@ -1,6 +1,30 @@
 use super::*;
 
 pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
+    if let Some((model, config, focused, loading)) = &state.history_page {
+        let page = crate::history_page::view::view(
+            model,
+            config,
+            *focused,
+            *loading,
+            |state: &mut WorkbenchState, action| {
+                state
+                    .read_actions
+                    .push(crate::action::Action::HistoryPage(action));
+            },
+        );
+        return Box::new(
+            el::<_, WorkbenchState, ()>("div", page)
+                .attr("class", "pane cambium-document-rail history-pane-root")
+                .attr(
+                    "style",
+                    format!(
+                        "width:{}px;height:{}px;box-sizing:border-box;overflow-y:auto;",
+                        state.viewport_w, state.viewport_h
+                    ),
+                ),
+        );
+    }
     if state.cells.is_empty() && state.notice.is_none() {
         return crate::panes::empty_read("Open in tile");
     }

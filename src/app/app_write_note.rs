@@ -80,6 +80,18 @@ impl App {
     }
 
     pub(super) fn dispatch(&mut self, action: Action) -> Vec<Effect> {
+        if self.history_page.open
+            && matches!(
+                &action,
+                Action::OpenAddress(_)
+                    | Action::FollowContentLink { .. }
+                    | Action::SwitchSession(_)
+                    | Action::NewSession
+                    | Action::Activity(..)
+            )
+        {
+            let _ = self.history_page.close();
+        }
         match action {
             Action::Reading(action) => self.read_action(action),
             Action::OpenThemeWorkshop => vec![Effect::OpenThemeWorkshop],
@@ -544,6 +556,7 @@ impl App {
             Action::CloseWorkbenchTile => self.close_workbench_tile(),
             Action::ReopenClosedReading => self.reopen_closed_reading(),
             Action::NewTile => self.open_new_tile(),
+            Action::HistoryPage(action) => self.history_page_action(action),
             Action::NextTile => self.cycle_tile(false),
             Action::PreviousTile => self.cycle_tile(true),
             Action::WorkbenchStackOnto { dragged, target } => {

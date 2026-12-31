@@ -302,15 +302,21 @@ impl App {
     pub(super) fn close_omnibar(&mut self) -> Vec<Effect> {
         self.reading.scope.editing_location = false;
         let mut effects = self.cancel_smolweb_conversation();
+        let was_omnibar_open = self.omnibar.open;
+        let was_history_open = self.history_page.open;
         let focus = self.focus_after_omnibar();
         self.omnibar = OmnibarState::default();
         self.recall.clear();
         self.recall_query.clear();
         self.shell.close_omnibar();
-        if self.focus == FocusTarget::Chrome {
+        if was_history_open {
+            self.dismiss_history_page_restoring_focus();
+        } else if self.focus == FocusTarget::Chrome {
             self.focus = focus;
         }
-        self.events.push(AppEvent::OmnibarClosed);
+        if was_omnibar_open {
+            self.events.push(AppEvent::OmnibarClosed);
+        }
         effects.push(Effect::Redraw);
         effects
     }
@@ -363,6 +369,9 @@ impl App {
     }
 
     pub(super) fn edit_omnibar(&mut self, command: cambium::TextCommand) -> Vec<Effect> {
+        if self.history_page.open {
+            self.history_page.focused_control = None;
+        }
         if self.omnibar.edit(command) {
             return self.refresh_omnibar();
         }

@@ -13,6 +13,7 @@ impl WorkbenchPane {
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = WorkbenchState {
             cells: Vec::new(),
+            history_page: None,
             notice: None,
             read_actions: Vec::new(),
             viewport_w: 0.0,
@@ -234,8 +235,18 @@ impl WorkbenchPane {
                 self.layout.reset_element_scroll(&dom, node);
             }
         }
+        let history_page = (app.history_page.open && app.history_page_read_pane() == Some(pane_id))
+            .then(|| {
+                (
+                    app.history_page.model.clone(),
+                    app.effective_history_config(),
+                    app.history_page.focused_control,
+                    app.history_page.loading,
+                )
+            });
         self.runner.update(|state| {
             state.cells = cells;
+            state.history_page = history_page;
             state.notice = app.reading.workbench_notice.clone();
             state.viewport_w = pane_w / scale;
             state.viewport_h = pane_h / scale;

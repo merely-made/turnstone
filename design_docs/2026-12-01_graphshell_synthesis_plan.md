@@ -950,6 +950,14 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area chrome · amends graphshell-synthesis D127 · draws on graphshell-synthesis D87 · draws on graphshell-synthesis D88 · draws on graphshell-synthesis D89 · plans graphshell-synthesis P7 · summary Choose tab pages and layout crossings from the Back menu
 
+- **D129. Ctrl+T opens the history page across all sessions, with a switch for the current one (Mark, 2026-12-30).**
+
+  Asked whether `Ctrl+T` opens the history page and whether it spans sessions ("I'd show all, with a switch."), Mark answered on 2026-12-30: "Your picks are fine".
+
+  Outcome: amends D12. `Ctrl+T` opens the history page instead of the Omnibar alone, and shows all sessions of the active persona with a switch to narrow it to the current session.
+
+  Links: area chrome · amends graphshell-synthesis D12 · draws on graphshell-synthesis D13 · draws on graphshell-synthesis D22 · plans graphshell-synthesis P2 · summary Ctrl+T opens the history page across all sessions with a switch for the current session
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.

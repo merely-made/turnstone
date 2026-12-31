@@ -71,6 +71,9 @@ impl App {
             .editing_location
             .then(|| self.scope_place().graph);
         let page = self.omnibar.page;
+        if self.history_page.open {
+            self.dismiss_history_page_restoring_focus();
+        }
         let reading = std::mem::take(&mut self.reading.scope.editing_location)
             || self.omnibar.new_tile
             || self

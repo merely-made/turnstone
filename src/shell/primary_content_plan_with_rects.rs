@@ -50,6 +50,12 @@ pub(super) fn primary_content_plan_with_rects(
                 .collect(),
         ),
     };
+    let covered_read_pane = app
+        .history_page
+        .open
+        .then(|| app.history_page_read_pane())
+        .flatten();
+    let overlay_open = app.history_page.open && covered_read_pane.is_none();
     let mut graph_rects = Vec::new();
     let mut base: Vec<(SurfaceKind, Rect)> = pane_rects
         .iter()
@@ -59,6 +65,7 @@ pub(super) fn primary_content_plan_with_rects(
                 graph_rects.push((*id, *rect));
                 (SurfaceKind::Graph(*id), *rect)
             } else if let PaneContent::Tile(m) = content
+                && !overlay_open
                 && tile_has_showing(app, contents, *id, *m)
             {
                 (SurfaceKind::Content(*m), *rect)
@@ -80,7 +87,10 @@ pub(super) fn primary_content_plan_with_rects(
     );
     let workbench_panes: Vec<_> = pane_rects
         .iter()
-        .filter(|(id, _)| matches!(app.pane_content(*id), Some(PaneContent::Workbench)))
+        .filter(|(id, _)| {
+            covered_read_pane != Some(*id)
+                && matches!(app.pane_content(*id), Some(PaneContent::Workbench))
+        })
         .map(|(id, rect)| (*id, *rect))
         .collect();
     let tiles: Vec<(uuid::Uuid, Rect)> = workbench_panes
@@ -125,7 +135,7 @@ pub(super) fn primary_content_plan_with_rects(
         .focused_graph_pane()
         .or_else(|| graph_rects.first().map(|(pane, _)| *pane));
     let content = focused_graph
-        .filter(|_| !app.map_navigation_active())
+        .filter(|_| !app.map_navigation_active() && !app.history_page.open)
         .and_then(|pane| {
             let cr = graph_rects
                 .iter()
@@ -145,7 +155,9 @@ pub(super) fn primary_content_plan_with_rects(
     let mut appearance_roles: Vec<(uuid::Uuid, u64, Rect)> = pane_rects
         .iter()
         .filter_map(|(pane, rect)| match app.pane_content(*pane) {
-            Some(PaneContent::Tile(node)) if tile_has_showing(app, contents, *pane, *node) => {
+            Some(PaneContent::Tile(node))
+                if !overlay_open && tile_has_showing(app, contents, *pane, *node) =>
+            {
                 Some((*node, 0x1000_0000_0000_0000 | pane.0, *rect))
             },
             _ => None,
@@ -206,7 +218,7 @@ pub(super) fn primary_content_plan_with_rects(
             kind,
             rect,
         });
-        if matches!(content, PaneContent::Workbench) {
+        if matches!(content, PaneContent::Workbench) && covered_read_pane != Some(id) {
             let geom = app
                 .workbench_for_pane(id)
                 .and_then(|w| w.to_arrangement().1);

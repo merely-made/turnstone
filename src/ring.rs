@@ -291,6 +291,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | NewResearchNote | OpenResearchNote
         | ChooseResearchNote { .. } | CommitResearchNote { .. }
         | InspectKeptIdentity { .. }
+        | HistoryPage(..)
         | ResearchNoteCreated { .. } => Ring::HostOnly,
     }
 }

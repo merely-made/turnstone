@@ -112,6 +112,32 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
         ));
     }
 
+    if win.primary
+        && let Some((model, config, focused, loading, area)) = &state.history_overlay
+    {
+        let inner = crate::history_page::view::view(
+            model,
+            config,
+            *focused,
+            *loading,
+            |_: &mut ChromeState, action| ChromeIntent::HistoryPage(action),
+        );
+        children.push(Box::new(
+            el::<_, ChromeState, ChromeIntent>("div", inner)
+                .attr("class", "pane history-workspace-overlay")
+                .attr(
+                    "style",
+                    format!(
+                        "position:absolute;transform:translate({}px,{}px);width:{}px;height:{}px;box-sizing:border-box;overflow-y:auto;",
+                        area.x,
+                        area.y,
+                        area.w.max(0.0),
+                        area.h.max(0.0)
+                    ),
+                ),
+        ));
+    }
+
     let research = state
         .rows
         .iter()

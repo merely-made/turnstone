@@ -75,6 +75,15 @@ impl Shell {
             let effects = self.app.network_changed();
             self.run_effects(effects);
         }
+        if self.app.history_page.open {
+            let cfg = self.app.effective_history_config();
+            if !cfg.address_bar && self.app.omnibar.open && self.app.omnibar.new_tile {
+                self.app.omnibar = crate::ui::OmnibarState::default();
+            }
+            let mut fx = Vec::new();
+            self.app.request_history_refresh(true, &mut fx);
+            self.run_effects(fx);
+        }
     }
 
     pub(super) fn follow_filter_lists(&mut self) {

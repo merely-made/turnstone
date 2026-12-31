@@ -80,6 +80,7 @@ pub enum ChromeIntent {
     ToggleAuthenticationMemory,
     SubmitAuthentication(crate::user_agent_decision::UserAgentRequestKey),
     CancelAuthentication(crate::user_agent_decision::UserAgentRequestKey),
+    HistoryPage(crate::history_page::HistoryPageAction),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -182,6 +183,13 @@ struct ChromeState {
     link_preview: Option<String>,
     find: cambium::ReadFind,
     decision: Option<DecisionCard>,
+    history_overlay: Option<(
+        crate::history_page::HistoryPageModel,
+        crate::history_page::EffectiveHistoryConfig,
+        Option<usize>,
+        bool,
+        crate::surface::Rect,
+    )>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

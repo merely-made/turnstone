@@ -57,6 +57,16 @@ pub enum ReadAction {
     Query(ReadTarget, cambium::TextInput),
 }
 pub type FindUi = cambium::ReadFind;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReadingProgress {
+    pub furthest: f32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub done: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll_y: Option<f32>,
+}
+
 #[derive(Default)]
 pub struct ReadingState {
     pub(crate) pages: crate::content::live_views::Lineages,
@@ -66,6 +76,8 @@ pub struct ReadingState {
     preferences: tabard::ReadingProjections<ReadTarget>,
     pub find: BTreeMap<ReadTarget, FindUi>,
     pub anchors: BTreeMap<ReadTarget, tabard::ReadingAnchor>,
+    pub progress: BTreeMap<ReadTarget, ReadingProgress>,
+    pub(crate) pending_scroll_restore: BTreeMap<Uuid, f32>,
     pub trails: BTreeMap<ReadTarget, tabard::ReadingTrail<ReadVisit>>,
     pub(crate) active: BTreeMap<PaneId, ReadTarget>,
     last_reader: std::collections::HashMap<crate::panes::GraphId, PaneId>,
@@ -114,6 +126,8 @@ struct Choice {
     active: bool,
     #[serde(default)]
     anchor: Option<tabard::ReadingAnchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    progress: Option<ReadingProgress>,
 }
 fn bare_anchor(saved: &serde_json::Value) -> bool {
     fn visit(value: &serde_json::Value) -> bool {
@@ -228,6 +242,18 @@ impl ReadingState {
                     anchor.validate()?;
                     state.anchors.insert(choice.target, anchor);
                 }
+                if let Some(mut prog) = choice.progress {
+                    if !prog.furthest.is_finite() {
+                        return Err("Invalid reading progress".into());
+                    }
+                    prog.furthest = prog.furthest.clamp(0.0, 1.0);
+                    if let Some(y) = prog.scroll_y.filter(|y| y.is_finite() && *y > 0.0) {
+                        state.pending_scroll_restore.entry(target.member).or_insert(y);
+                    } else {
+                        prog.scroll_y = None;
+                    }
+                    state.progress.insert(choice.target, prog);
+                }
             }
             state.preferences.validate()?;
             for (pane, trail) in trails {
@@ -265,6 +291,7 @@ impl ReadingState {
             .preferences
             .keys()
             .chain(self.anchors.keys())
+            .chain(self.progress.keys())
             .chain(self.trails.keys())
             .chain(self.active.values())
             .copied()
@@ -277,6 +304,7 @@ impl ReadingState {
                 trail: self.trails.get(&target).cloned(),
                 active: self.active.get(&target.pane) == Some(&target),
                 anchor: self.anchors.get(&target).cloned(),
+                progress: self.progress.get(&target).copied(),
             })
             .collect();
         let saved = SavedReading {
@@ -299,6 +327,53 @@ impl ReadingState {
         let temp = root.join(format!("reading-projections.{}.tmp", std::process::id()));
         std::fs::write(&temp, bytes).map_err(|e| e.to_string())?;
         std::fs::rename(temp, root.join("reading-projections.json")).map_err(|e| e.to_string())
+    }
+
+    pub fn mark_member_done(&mut self, member: Uuid) -> bool {
+        let mut changed = false;
+        for (target, prog) in &mut self.progress {
+            if target.member == member && !prog.done {
+                prog.done = true;
+                changed = true;
+            }
+        }
+        self.pending_scroll_restore.remove(&member);
+        changed
+    }
+
+    pub(crate) fn record_progress(
+        &mut self,
+        target: ReadTarget,
+        reached: f32,
+        scroll_y: Option<f32>,
+        moved: bool,
+        reopen_threshold: f32,
+    ) -> bool {
+        let reached = reached.clamp(0.0, 1.0);
+        let prev = self.progress.get(&target).copied().unwrap_or_default();
+        let mut next = prev;
+        if next.done {
+            if moved && reached < reopen_threshold {
+                next.done = false;
+                next.furthest = reached;
+            }
+        } else if reached > next.furthest {
+            next.furthest = reached;
+        }
+        next.scroll_y = scroll_y.filter(|y| y.is_finite() && *y > 0.0);
+        let furthest_changed = (next.furthest - prev.furthest).abs() > 0.002;
+        let done_changed = next.done != prev.done;
+        let scroll_changed = match (next.scroll_y, prev.scroll_y) {
+            (Some(a), Some(b)) => (a - b).abs() > 2.0,
+            (None, None) => false,
+            _ => true,
+        };
+        if furthest_changed || done_changed || scroll_changed {
+            self.progress.insert(target, next);
+            true
+        } else {
+            false
+        }
     }
 }
 impl App {

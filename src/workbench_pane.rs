@@ -39,6 +39,12 @@ struct CellView {
 
 struct WorkbenchState {
     cells: Vec<CellView>,
+    history_page: Option<(
+        crate::history_page::HistoryPageModel,
+        crate::history_page::EffectiveHistoryConfig,
+        Option<usize>,
+        bool,
+    )>,
     notice: Option<String>,
     read_actions: Vec<crate::action::Action>,
     viewport_w: f32,

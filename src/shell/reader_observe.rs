@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
+use inker::DocumentSession;
+
 use crate::surface::{Rect, SurfaceId, SurfaceKind};
 
-use super::Shell;
+use super::{NodeSessions, Shell};
 use super::reading_edge::{tabard_anchor, tabard_preferences};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +86,10 @@ impl Shell {
             }
         }
         self.app.reading.excerpts = excerpts;
+        let reopen_threshold =
+            f32::from(self.app.effective_history_config().unfinished_percent) / 100.0;
+        let plan = self.surface_plan();
+        let layout_scale = self.app.shell_chrome_config().layout_scale(0).max(0.01);
         let mut changed = false;
         for key in self
             .content_sessions
@@ -104,21 +110,51 @@ impl Shell {
             let Some(session) = self
                 .content_sessions
                 .pool
-                .content(&key)
-                .and_then(pelt_core::PeltContent::document)
-                .map(|c| c.session().as_any_ref())
+                .content_mut(&key)
+                .and_then(pelt_core::PeltContent::document_mut)
+                .map(|c| c.session_mut().as_any())
             else {
                 continue;
             };
-            let anchor = session
-                .downcast_ref::<mere_document_lanes::ReaderDocumentSession>()
-                .and_then(|r| r.reading_anchor())
-                .or_else(|| {
-                    session
-                        .downcast_ref::<mere_document_lanes::SmolwebDocumentSession>()
-                        .and_then(|d| d.document().reading_anchor())
-                })
-                .map(tabard_anchor);
+            let (anchor, metrics) = if let Some(r) =
+                session.downcast_mut::<mere_document_lanes::ReaderDocumentSession>()
+            {
+                let (vw, vh) = r.viewport();
+                let ch = if vw > 0 && vh > 0 {
+                    r.content_height(vw, vh) as f32
+                } else {
+                    0.0
+                };
+                (
+                    r.reading_anchor().map(tabard_anchor),
+                    Some((vh, r.scroll_y(), ch)),
+                )
+            } else if let Some(d) =
+                session.downcast_mut::<mere_document_lanes::SmolwebDocumentSession>()
+            {
+                let (vw, vh) = plan
+                    .iter()
+                    .find(|s| s.id == appearance && s.kind == SurfaceKind::Content(node))
+                    .map(|s| {
+                        (
+                            (s.rect.w / layout_scale).round().max(1.0) as u32,
+                            (s.rect.h / layout_scale).round().max(1.0) as u32,
+                        )
+                    })
+                    .unwrap_or((self.width.max(1), self.height.max(1)));
+                let ch = if vw > 0 && vh > 0 {
+                    d.content_height(vw, vh) as f32
+                } else {
+                    0.0
+                };
+                (
+                    d.document().reading_anchor().map(tabard_anchor),
+                    Some((vh, d.document().scroll_y(), ch)),
+                )
+            } else {
+                (None, None)
+            };
+            let mut anchor_moved = false;
             if let Some(anchor) = anchor {
                 changed |= self.app.retain_scope_anchor(target, &anchor);
                 if let Some(trail) = self.app.reading.trails.get_mut(&target) {
@@ -131,7 +167,101 @@ impl Shell {
                 }
                 if self.app.reading.anchors.get(&target) != Some(&anchor) {
                     self.app.reading.anchors.insert(target, anchor);
+                    anchor_moved = true;
                     changed = true;
+                }
+            }
+            if let Some((vh, scroll_y, content_h)) = metrics {
+                let vh_f = vh as f32;
+                let has_existing = self.app.reading.progress.contains_key(&target);
+                if vh > 0 && content_h > vh_f && (scroll_y > 0.5 || has_existing) {
+                    let prev_y = self
+                        .app
+                        .reading
+                        .progress
+                        .get(&target)
+                        .and_then(|p| p.scroll_y)
+                        .unwrap_or(0.0);
+                    let moved =
+                        (anchor_moved || (scroll_y - prev_y).abs() > 1.0) && scroll_y > 0.5;
+                    let reached = (scroll_y + vh_f) / content_h;
+                    changed |= self.app.reading.record_progress(
+                        target,
+                        reached,
+                        Some(scroll_y),
+                        moved,
+                        reopen_threshold,
+                    );
+                }
+            }
+        }
+        for surface in &plan {
+            let SurfaceKind::Content(node) = surface.kind else {
+                continue;
+            };
+            let target = panes
+                .iter()
+                .find_map(|&pane| {
+                    self.app
+                        .read_target_for_appearance(pane, node, surface.id)
+                })
+                .or_else(|| {
+                    self.app
+                        .reading
+                        .active
+                        .values()
+                        .find(|t| t.member == node)
+                        .copied()
+                });
+            let Some(target) = target else {
+                continue;
+            };
+            let vw = (surface.rect.w / layout_scale).round().max(1.0) as u32;
+            let vh = (surface.rect.h / layout_scale).round().max(1.0) as u32;
+            let vh_f = vh as f32;
+            let pending_restore = self.app.reading.pending_scroll_restore.get(&node).copied();
+            let session_key = self.content_sessions.surface_session(node, surface.id);
+            let sampled = self.content_sessions.session_mut(&session_key).and_then(|session| {
+                let livery = session
+                    .as_any()
+                    .downcast_mut::<genet_documents::LiveryDocumentSession>()?;
+                let content_h = livery.content_height(vw, vh) as f32;
+                let mut restored = false;
+                if let Some(restore_y) = pending_restore
+                    && content_h > vh_f
+                {
+                    livery.scroll_to(restore_y);
+                    restored = true;
+                }
+                let zoom = livery.page_zoom().max(0.01);
+                let scroll_y = livery
+                    .document()
+                    .with_authoring_geometry(|f| f.scroll.1 * zoom)
+                    .unwrap_or(0.0);
+                Some((content_h, scroll_y, restored))
+            });
+            if let Some((content_h, scroll_y, restored)) = sampled {
+                if restored {
+                    self.app.reading.pending_scroll_restore.remove(&node);
+                }
+                let has_existing = self.app.reading.progress.contains_key(&target);
+                if vh > 0 && content_h > vh_f && (scroll_y > 0.5 || has_existing) {
+                    let prev_y = self
+                        .app
+                        .reading
+                        .progress
+                        .get(&target)
+                        .and_then(|p| p.scroll_y)
+                        .unwrap_or(0.0);
+                    let moved = !restored && (scroll_y - prev_y).abs() > 1.0 && scroll_y > 0.5;
+                    let reached = (scroll_y + vh_f) / content_h;
+                    changed |= self.app.reading.record_progress(
+                        target,
+                        reached,
+                        Some(scroll_y),
+                        moved,
+                        reopen_threshold,
+                    );
                 }
             }
         }

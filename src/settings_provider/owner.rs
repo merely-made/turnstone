@@ -477,6 +477,7 @@ fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
         || setting_id.starts_with("chrome.")
         || setting_id.starts_with("omnibar.")
         || setting_id.starts_with("chords.")
+        || setting_id.starts_with("history_page.")
     {
         Some(SHELL_CHROME)
     } else if setting_id.starts_with("behaviors.") {

@@ -61,11 +61,12 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
     themed_sheet(
         appearance,
         format!(
-            "{sheet}\n{}\n{}\n{}\n{controls}\n{}\n{FOCUS_CSS}",
+            "{sheet}\n{}\n{}\n{}\n{controls}\n{}\n{}\n{FOCUS_CSS}",
             cambium::SHELL_CSS,
             crate::panes::ACTIVITY_ICONS,
             cambium::GRAPH_CANVAS_SWATCH_CSS,
-            include_str!("toolbar.css")
+            include_str!("toolbar.css"),
+            include_str!("history_overlay.css")
         ),
     )
 }

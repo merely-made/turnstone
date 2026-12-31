@@ -88,6 +88,7 @@ pub struct TranscriptRetention {
 pub struct ShellChromeConfig {
     pub layout: crate::chrome_layout::ChromeLayout,
     pub omnibar: OmnibarConfig,
+    pub history_page: pandect::HistoryPageSettings,
     pub browser_chords: BrowserChords,
     pub shellbar: ShellbarConfig,
     pub appearance: AppearanceConfig,

@@ -317,5 +317,15 @@ pub enum Effect {
         next: crate::panes::SessionId,
     },
     ModProjectPage(crate::action::ModProjectAction),
+    RefreshHistoryPage {
+        generation: u64,
+        user_initiated: bool,
+    },
+    MarkForeignReadingDone {
+        session: crate::panes::SessionId,
+        member: uuid::Uuid,
+        generation: u64,
+    },
+    SetHistoryPageSessions(pandect::HistorySessions),
     Redraw,
 }

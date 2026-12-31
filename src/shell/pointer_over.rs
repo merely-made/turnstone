@@ -66,13 +66,36 @@ impl Shell {
     }
 
     fn show_pointer(&mut self, slot: usize, (w, h): (u32, u32), at: Option<(f32, f32)>) -> bool {
+        let history_flushed = if slot == 0 && self.app.history_page.open {
+            let inside = at.is_some_and(|(x, y)| match self.app.history_page_read_pane() {
+                Some(read_pane) => self.surface_plan().iter().any(|s| {
+                    s.kind == crate::surface::SurfaceKind::Pane(read_pane)
+                        && x >= s.rect.x
+                        && x < s.rect.x + s.rect.w
+                        && y >= s.rect.y
+                        && y < s.rect.y + s.rect.h
+                }),
+                None => {
+                    let area = crate::chrome_view::workspace_area(
+                        self.app.shell_chrome_config(),
+                        true,
+                        w.max(1),
+                        h.max(1),
+                    );
+                    x >= area.x && x < area.x + area.w && y >= area.y && y < area.y + area.h
+                },
+            });
+            self.app.history_page.set_pointer_inside(inside)
+        } else {
+            false
+        };
         let toolbar = self.chrome.point_at(slot, at, w.max(1), h.max(1));
         let panes = self
             .outer_frames
             .borrow_mut()
             .get_mut(&slot)
             .is_some_and(|frame| frame.point_at(at.filter(|_| !toolbar.covers)));
-        toolbar.changed || panes
+        toolbar.changed || panes || history_flushed
     }
 
     fn redraw_window(&self, slot: usize) {

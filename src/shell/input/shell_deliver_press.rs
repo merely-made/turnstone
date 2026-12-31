@@ -64,7 +64,22 @@ impl Shell {
         if reject_primary_modal_press(self) {
             return;
         }
-        if reject_primary_omnibar_press(self) {
+        let history_read_hit = self
+            .app
+            .history_page
+            .open
+            .then(|| self.app.history_page_read_pane())
+            .flatten()
+            .is_some_and(|read_pane| {
+                self.surface_plan().iter().any(|s| {
+                    s.kind == crate::surface::SurfaceKind::Pane(read_pane)
+                        && x >= s.rect.x
+                        && x < s.rect.x + s.rect.w
+                        && y >= s.rect.y
+                        && y < s.rect.y + s.rect.h
+                })
+            });
+        if !history_read_hit && reject_primary_omnibar_press(self) {
             return;
         }
         if button != MouseButton::Left {
@@ -90,6 +105,7 @@ impl Shell {
             return;
         }
         if button == MouseButton::Left
+            && !history_read_hit
             && self.pointer_capture.is_none()
             && super::super::window_input::captured_mouse(&self.content_sessions.pool).is_none()
             && let Some((pane, divider, origin)) =
@@ -105,7 +121,11 @@ impl Shell {
             match hit.kind {
                 crate::surface::SurfaceKind::Content(_) => unreachable!(),
                 crate::surface::SurfaceKind::Pane(id) => {
-                    self.app.active_pane = Some(id);
+                    let on_history_read = self.app.history_page.open
+                        && self.app.history_page_read_pane() == Some(id);
+                    if !on_history_read {
+                        self.app.active_pane = Some(id);
+                    }
                     self.raise_shared_float(id);
                     if button == MouseButton::Left {
                         if let Some(pane) = self.renderers.contributed.get_mut(id) {
@@ -125,7 +145,7 @@ impl Shell {
                             self.request_redraw();
                             return;
                         }
-                        if self.renderers.inline_mount(id).is_some() {
+                        if !on_history_read && self.renderers.inline_mount(id).is_some() {
                             self.app.focus = crate::surface::FocusTarget::Pane(id);
                             self.input_window = 0;
                         }
@@ -428,9 +448,13 @@ impl Shell {
                                     (dims, self.renderers.workbench.get_mut(&id))
                                 {
                                     let (lx, ly) = hit.local;
-                                    if let Some(div) = pane.tiling().divider_at(lx, ly).cloned() {
+                                    if !on_history_read
+                                        && let Some(div) = pane.tiling().divider_at(lx, ly).cloned()
+                                    {
                                         self.wb_divider_drag = Some((div, (rect.x, rect.y)));
-                                    } else if let Some(member) = pane.tab_at(lx, ly, rw, rh) {
+                                    } else if !on_history_read
+                                        && let Some(member) = pane.tab_at(lx, ly, rw, rh)
+                                    {
                                         self.app.focus = crate::surface::FocusTarget::Pane(id);
                                         self.app.remember_reading(self.app.read_target(id, member));
                                         self.wb_tab_drag = Some((id, member));
@@ -439,7 +463,7 @@ impl Shell {
                                             .tiling()
                                             .cell_at(lx, ly)
                                             .and_then(|cell| cell.active_member());
-                                        if !pane.is_close_at(lx, ly) {
+                                        if !on_history_read && !pane.is_close_at(lx, ly) {
                                             self.app.focus = crate::surface::FocusTarget::Pane(id);
                                             self.app.active_pane = Some(id);
                                             if let Some(view) = member {
