@@ -89,11 +89,11 @@ thread. Treat action advertisement and delivery as separate gates. CEF
 callback export and the Scry bridges stay Unsupported (L306-314). AC6
 cross-process transport is research (L301).
 
-VoiceOver can activate the visible fixture button. The Servo adapter
-still refuses typed accessibility actions. Keep those actions unadvertised
-until the adapter can deliver an admitted tree and node to Servo and
-the same press still navigates exactly once. Focus, editing and scrolling
-also need live checks.
+**[Typed Click](archive_docs/receipts/2026-11-02_browser_surface_implementation_plan_receipts.md#2026-12-30-typed-servo-click)
+(2026-12-30, landed).** The mixed walk checks AXPress and a single
+dispatch for the original document and node through Inker and Graft.
+Check page activation independently. Focus, editing and scrolling remain
+separate. This does not upgrade a whole engine's accessibility rating.
 
 **Done when:** a portable joined-tree and action check with identity and lifecycle refusal controls passes, then the real walks per platform have receipts (L317-321).
 
@@ -153,6 +153,15 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 
 ## Findings
 
+- 2026-12-30: VoiceOver's immediate spoken response and the resulting
+  page are both insufficient to identify the action path. Compare the
+  two dispatch events with the published button using
+  `scripts/check-cue-mixed-a11y.py --dispatch-log`. Keep host admission
+  in `dispatch_guest_accessibility` and recheck the target after pending
+  DOM changes in `vendor/servo-layout/accessibility/accessibility_tree.rs`.
+  VoiceOver's “no action available” after navigation remains an open
+  feedback issue. It did not recur with the target kept in place.
+
 - 2026-12-30: Native lint can check only what the producer exports. Servo
   exposed heading text but its ordinary text runs had no independently
   navigable role. The controls in `scenarios/fixtures/browser_servo/page-a.html`
@@ -178,6 +187,11 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 - 2026-11-02: Linux physical IME is not a complete four-stage run on one executable (first three paths on A, repaired Sky on B, L84-89); display scale 1 only is exercised natively (L47-48).
 
 ## Progress
+
+- 2026-12-30: O7 connects the existing foreign action route to Servo
+  Click. The same HTML pass that names controls accounts for disabled
+  fieldsets and their first legend. The mixed check distinguishes typed
+  delivery from a pointer fallback.
 
 - 2026-12-30: O7 mixed Servo reading, activation and update verified with
   VoiceOver. Added named controls, navigable static text, safe text ranges,

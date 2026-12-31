@@ -355,7 +355,8 @@ impl AccessibilityNode {
             local_name!("a") => {
                 local_damage.insert(self.set_properties_from_anchor_element(element, role));
             },
-            local_name!("input") | local_name!("label") | local_name!("button") => {
+            local_name!("input") | local_name!("label") | local_name!("button") |
+            local_name!("fieldset") => {
                 local_damage.insert(self.set_control(element, role));
             },
             _ => local_damage.insert(self.set_role(role.unwrap_or(Role::GenericContainer))),
@@ -370,7 +371,9 @@ impl AccessibilityNode {
         role: Option<Role>,
     ) -> LocalAccessibilityDamage {
         let mut local_damage = LocalAccessibilityDamage::empty();
-        if let Some(href) = element.attribute(&ns!(), &local_name!("href")) {
+        let href = element.attribute(&ns!(), &local_name!("href"));
+        self.set_interactive(html::aria_disabled(element), href.is_some());
+        if let Some(href) = href {
             // <a> with href has an implicit role of `link`, but the role may be overridden.
             let role = role.unwrap_or(Role::Link);
             local_damage.insert(self.set_role(role));
@@ -378,12 +381,6 @@ impl AccessibilityNode {
             if role == Role::Link {
                 self.set_url(href);
             }
-
-            // Even if the role was overridden, the element is still intrinsically clickable
-            // and focusable.
-            self.add_action(Action::Click);
-            self.add_action(Action::Focus);
-            self.add_action(Action::Blur);
         } else {
             // Without href, the <a> has a default role of `generic`. This may be overridden
             // with the `link` role (or any other role), but the element is no longer
@@ -391,13 +388,6 @@ impl AccessibilityNode {
             local_damage.insert(self.set_role(role.unwrap_or(Role::GenericContainer)));
 
             self.clear_url();
-
-            // TODO(#50373): check for click listeners
-            self.remove_action(Action::Click);
-
-            // TODO(#50374): check for tabindex
-            self.remove_action(Action::Focus);
-            self.remove_action(Action::Blur);
         }
 
         local_damage
@@ -513,7 +503,7 @@ impl AccessibilityNode {
     }
 
     fn label_from_descendants(&self) -> Option<String> {
-        if let Some(html::Control::Button(Some(name))) = self.control.as_deref() {
+        if let Some(html::Control::Button { name: Some(name), .. }) = self.control.as_deref() {
             return Some(name.clone());
         }
         if !NAME_FROM_CONTENTS_ROLES.contains(&self.role()) {
@@ -798,6 +788,13 @@ impl AccessibilityNode {
         }
         self.accesskit_node.clear_url();
         self.dirty_state |= DirtyState::Updated;
+    }
+
+    pub(super) fn accepts_action(&self, action: Action) -> bool {
+        self.accesskit_node.supports_action(action)
+            && !self.accesskit_node.is_disabled()
+            && !self.is_hidden()
+            && !self.ancestors().any(|parent| parent.borrow().is_hidden())
     }
 
     fn add_action(&mut self, action: accesskit::Action) {

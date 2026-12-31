@@ -27,9 +27,15 @@ pub(super) fn character_lengths(text: &str) -> Vec<u8> {
 
 #[derive(PartialEq)]
 pub(super) enum Control {
-    Field { id: String, name: Option<String> },
+    Field { id: String, name: Option<String>, disabled: bool },
     Label(String),
-    Button(Option<String>),
+    Button { name: Option<String>, disabled: bool },
+    DisabledFieldset,
+}
+
+pub(super) fn aria_disabled(element: &ServoLayoutElement<'_>) -> bool {
+    element.attribute_as_str(&ns!(), &LocalName::from("aria-disabled"))
+        .is_some_and(|v| v.eq_ignore_ascii_case("true"))
 }
 
 impl AccessibilityNode {
@@ -45,12 +51,14 @@ impl AccessibilityNode {
             .map(str::to_owned);
         let implicit_role = role.is_none();
         let mut role = role.unwrap_or(Role::GenericContainer);
+        let disabled = attr("disabled").is_some() || aria_disabled(element);
         let control = match self.html_tag() {
+            Some("fieldset") if disabled => Some(Control::DisabledFieldset),
             Some("button") => {
                 if implicit_role {
                     role = Role::Button;
                 }
-                Some(Control::Button(name))
+                Some(Control::Button { name, disabled })
             },
             Some("label") => Some(Control::Label(attr("for").unwrap_or_default().into())),
             Some("input") => {
@@ -70,6 +78,7 @@ impl AccessibilityNode {
                 .then(|| Control::Field {
                     id: attr("id").unwrap_or_default().into(),
                     name,
+                    disabled,
                 })
             },
             _ => None,
@@ -79,7 +88,16 @@ impl AccessibilityNode {
             self.control = control.map(Box::new);
             damage.insert(LocalAccessibilityDamage::SubtreeChanged);
         }
-        let disabled = attr("disabled").is_some();
+        if !matches!(
+            self.control.as_deref(),
+            Some(Control::Button { .. } | Control::Field { .. })
+        ) {
+            self.set_interactive(disabled, false);
+        }
+        damage
+    }
+
+    pub(super) fn set_interactive(&mut self, disabled: bool, clickable: bool) {
         if disabled != self.accesskit_node.is_disabled() {
             if disabled {
                 self.accesskit_node.set_disabled();
@@ -88,9 +106,11 @@ impl AccessibilityNode {
             }
             self.dirty_state |= DirtyState::Updated;
         }
-        // These controls are readable. Do not offer Click, Focus or SetValue:
-        // the current ServoGraftSurface refuses accessibility requests.
-        damage
+        if clickable && !disabled {
+            self.add_action(Action::Click);
+        } else {
+            self.remove_action(Action::Click);
+        }
     }
 
     pub(in crate::accessibility) fn resolve_content(
@@ -99,12 +119,12 @@ impl AccessibilityNode {
     ) {
         // Walk in reading order, including labels that follow their control.
         // No DOM pointers or ID associations survive a change of document.
-        let mut pending = vec![(root.clone(), false, None)];
+        let mut pending = vec![(root.clone(), false, None, false)];
         let mut labels = Vec::new();
         let mut targets = FxHashMap::default();
         let mut runs = Vec::new();
         let mut fields = Vec::new();
-        while let Some((current, named, implicit)) = pending.pop() {
+        while let Some((current, named, implicit, inherited_disabled)) = pending.pop() {
             let mut node = current.borrow_mut();
             if node.is_hidden() {
                 continue;
@@ -116,7 +136,12 @@ impl AccessibilityNode {
                     parent_label = Some(labels.len());
                     labels.push((target.clone(), node.rendered_descendants(), None));
                 },
-                Some(Control::Field { id, .. }) => {
+                Some(Control::Button { disabled, .. }) => {
+                    let disabled = *disabled || inherited_disabled;
+                    node.set_interactive(disabled, true);
+                },
+                Some(Control::Field { id, disabled, .. }) => {
+                    let disabled = *disabled || inherited_disabled;
                     if !id.is_empty() {
                         targets.entry(id.clone()).or_insert(fields.len());
                     }
@@ -125,6 +150,7 @@ impl AccessibilityNode {
                     }
                     fields.push((current.clone(), Vec::new()));
                     owns_text = true;
+                    node.set_interactive(disabled, false);
                 },
                 _ => {},
             }
@@ -142,8 +168,15 @@ impl AccessibilityNode {
             if node.dirty_state.updated() {
                 update.add(&mut node);
             }
-            for child in node.children().rev() {
-                pending.push((child.clone(), owns_text, parent_label));
+            let fieldset = matches!(node.control.as_deref(), Some(Control::DisabledFieldset));
+            let legend = if fieldset {
+                node.children().position(|child| child.borrow().html_tag() == Some("legend"))
+            } else {
+                None
+            };
+            for (index, child) in node.child_nodes.iter().enumerate().rev() {
+                let disabled = inherited_disabled || (fieldset && Some(index) != legend);
+                pending.push((child.clone(), owns_text, parent_label, disabled));
             }
         }
         // Only a label actually used as a field name loses its separate

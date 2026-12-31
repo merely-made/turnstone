@@ -58,3 +58,41 @@ the app exits. The cursor observations are automated, not human sign-off.
   library filters `a11y accessibility pending_wait native_frames servo_updates`:
   84 passed. Raw cursor phrases, independent AX trees, screenshots and
   negative controls remain with the local runs.
+
+## 2026-12-30: typed Servo Click
+
+Local evidence: `Code/testing/turnstone/2026-12-30-servo-actions` on
+iMac-M4 and O-PC. Turnstone base `9889d16a`, Graft `9a93005e`, Inker
+`ea63b87a`, Cambium `177190bf`, Servo 0.9.0. The manifest features stay
+host-owned. The Mac binary SHA-256 was
+`134ead4cfd39c5d035bf6f68b7e86267cdfcc89fd15094a6658c5edd435536b3`.
+
+- `authored-typed`: unchanged `cue_ui_mixed.scn`. `typed`: same binary
+  and scenario with observations, lint pairs and VoiceOver stops. Both
+  passed the original checks, four nonblank captures and teardown. All
+  four VoiceOver stops read heading, field, button and paragraph in order.
+  Both split states also read the retained heading. The inspector walk
+  reached chrome. All four native lint pairs completed.
+- With AXPress on the button, one VO-Space after the last capture sent
+  one Click through Graft and one into Servo's script queue for tree
+  `879211fb-8799-5492-9a31-95a35c05a192`, node 23. The loopback server
+  saw one result request with `clicks=1`. The button retired. VoiceOver
+  read the result heading, one click and the retained heading. It was
+  off again at exit. Its immediate phrase was still “no action available
+  button”. That phrase did not describe the action's delivery.
+- `retained-button`: separate comparison at the inspector stop on the
+  same binary. A local fixture kept the button instead of navigating
+  and reported each event. Two VO-Space presses and a direct AXPress
+  produced three matched dispatch pairs, three untrusted DOM clicks
+  and counts 1, 2, 3. AXPress returned success (0). The misleading
+  phrase did not recur here. This does not establish its cause.
+- `python3 scripts/check-cue-mixed-a11y.py typed --dispatch-log typed/stdout.log`
+  matched both events. Controls rejected an absent, duplicate, mistargeted
+  or undelivered action. The previous no-action captures fail the updated
+  button check. A separate fixture checked disabled and ARIA-disabled
+  buttons, fieldset inheritance with the first legend exception, enabled
+  and disabled links and an input without a typed editing action.
+- Windows supplier tests: Graft 22 passed, one unrelated ANGLE hardware
+  test ignored. Inker 14 passed with the host's Servo features and
+  existing ICU and layout patches. On both macOS and Windows, 84 focused
+  Turnstone tests plus the native lens action and retirement test passed.

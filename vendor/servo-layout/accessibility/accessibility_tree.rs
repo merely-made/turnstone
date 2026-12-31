@@ -750,10 +750,17 @@ impl<'update> AccessibilityUpdate<'update> {
                 action.target_tree, tree.tree_id,
                 "Got action with wrong tree ID: {action:?}"
             );
-            let Some(&opaque) = tree.id_to_opaque_node.get(&action.target_node) else {
+            let Some(node) = tree.nodes.get(&action.target_node) else {
                 // If the action is on a node which has been dropped, silently drop the action.
                 continue;
             };
+            let node = node.borrow();
+            let Some(opaque) = node.opaque_node().filter(|_| node.accepts_action(action.action)) else {
+                continue;
+            };
+            log::debug!(target: "turnstone::servo::a11y",
+                "dispatching Servo accessibility {:?} tree_id={} node_id={}",
+                action.action, action.target_tree.0, action.target_node.0);
             let dom_action_request = AccessibilityActionRequest {
                 action: action.action,
                 target: opaque,
