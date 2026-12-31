@@ -7,6 +7,9 @@
 
 **Status (2026-12-26):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too, with what pages store; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach. The network settings of O16 are built for what Turnstone loads itself.
 
+**Status (2026-12-30).** D11 applies to requests that carry only an address.
+A live Genet child and a verified gesture are still needed for automatic placement.
+
 ## Rulings in force
 
 Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026-10-06: an explicitly named, configurable Servo profile shared by its views in the process; L399-406; Scry and Weld per-node profile baseline superseded for user-facing profiles by D18), Mark's 2026-10-05 direction to orchestrate the taxonomy around the wgpu trio, which "is an application consumer pass" and authorizes neither publication nor a new universal browser runtime (L167-171), the authorization of the coordinated graph-semantics consumer patch (L458-460) and U14 of the unusual-protocols plan. The archived plan numbers its steps U0 to U5 and B0 to B4; those are steps, not rulings, and stay grandfathered. DOC_POLICY section 11 applies forward from 2026-11-02; new decisions are keyed `user_agent_taxonomy D<n>`.
@@ -518,3 +521,8 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
     Check `scenario.done`, not just process exit. Both 26-byte downloads
     matched, neither link offer fetched its target, and Servo passed all
     seven Intl checks and exited. The initial misses remain unexplained.
+
+- 2026-12-30. A hosted `NewWindowRequested` event carries only the URL.
+  Even with Open selected, such a request now offers the link actions.
+  Block still suppresses the request. The existing checks on the focused
+  surface and the destination still apply.
