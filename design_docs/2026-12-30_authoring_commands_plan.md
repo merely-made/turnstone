@@ -1,6 +1,6 @@
 # Authoring commands in Turnstone
 
-**Status: implemented, 2026-12-30.** Native notebook commands, typed completion and reviewed Map linking verified.
+**Status: implemented, 2026-12-30.** Native notebook commands, typed completion, reviewed Map linking and local session reopen verified.
 
 ## Decisions
 
@@ -41,8 +41,21 @@ The host owns the live source and destination. Knot owns the write.
   destination change before showing success. Exercise citation failure
   after the note saves, with a single insertion and a distinct report.
   Lost confirmation is not permission to repeat a write.
+- **Restart.** Close after the normal Map save path. Reopen the same
+  session offline without invoking the command. Compare the assertion,
+  endpoints and provenance. Reopen the failed-evidence case too: the note
+  keeps the passage once and the Map must not acquire a citation.
 
 ## Findings
+
+- 2026-12-30. Native [notebook](../src/shell/notebook.rs) persistence
+  survived two fresh processes with the source server offline. The
+  isolated local session restored the same note-to-page `cites` statement
+  ID, assertion time and author. When citation storage failed, the note
+  still contained the passage once and neither reopen added a citation.
+  Compare the predicate on the resource edge, not navigation between the
+  pages. This is a normal local reopen, not crash recovery, personal sync
+  or a durability guarantee at command completion.
 
 - 2026-12-30. `src/shell/research_notes.rs` checks Inspector identity and
   destination together. `src/knot_authoring/insert_clip.rs` previously
@@ -106,8 +119,8 @@ The host owns the live source and destination. Knot owns the write.
   selection kept the first passage located and the graph at one link.
   Blocking citation storage left one append, zero links and two separate
   outcomes. These counts come from the note, private index and held Map
-  statements, independently of the transcript. This checks live Map
-  application, not a durable Map receipt after restart.
+  statements, independently of the transcript. The live assertion check and
+  the separate offline reopen finding above test different boundaries.
 - 2026-12-30. An accessibility assertion passed even when the old single-line
   review hid the source. Wrap the destination, excerpt and source, as well
   as non-repeatable transcript results. Check both the scenario results
