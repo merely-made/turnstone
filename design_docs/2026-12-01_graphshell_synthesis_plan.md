@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). P5b proposes a citation desk built from connected fields. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). P5b specifies local overlap, layer choices and the citation desk. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -1556,7 +1556,7 @@ a showing visible without needing an abstract example.
 
 The shared rules live in
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_dynamics_grammar_plan.md`
-C2a and the program contract in
+C2a, D4–D7 and the program contract in
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-14_command_surfaces_plan.md`
 C8. Use the existing [simulation layer identities](2026-12-20_simulation_layers_design.md#from-browsing-to-bodies)
 and the [browser inspector](../ports/graphshell/src/web_tree/field_inspection.rs).
@@ -1565,9 +1565,11 @@ The operations below are proposals for desktop and web.
 #### A citation desk
 
 Draw **Desk** around the working material. Move a second field,
-**Lens**, across it. Inspect the overlap. Offer the same choice from
-the region list, including when one outline obscures the other.
-The preview names the operation, the key being compared and its result.
+**Lens**, across it. Every eligible showing in both automatically
+receives the combined local effects at each sample. This works before
+selection, wiring or saving.
+Inspect the overlap directly or from the region list. A separate set
+operation can publish the result to another field or a pane.
 Use **Both**, **Either**, **Desk only** or **Exactly one**. Choosing a
 different key can change the answer even with both shapes stationary.
 
@@ -1579,8 +1581,10 @@ different key can change the answer even with both shapes stationary.
 | Chart | No | Yes |
 | Tides, tide record | No | Yes |
 
-**Both by occurrence** finds Pilot. **Both by page** also finds Tides.
-For the latter, resolve each field's occurrences to distinct source IDs
+Pilot alone receives both local responses. The two Tides showings each
+receive one. **Both by occurrence** finds Pilot. **Both by page** also
+finds Tides. Joining by page never transfers a force to the other view.
+For a page join, resolve each field's occurrences to distinct source IDs
 before intersecting. Keep the two contributing Tides views in Inspect.
 Collapsing an occurrence intersection to pages afterwards cannot recover
 Tides. With occurrence keys, Either has five results, Desk only has two
@@ -1637,6 +1641,30 @@ reading.
   tick samples the completed motion. A probe shows both contributions
   even where they cancel.
 
+#### Placement and layers
+
+Pick Pilot inside Desk and Lens. Inspect its active fields, sampled
+values, constraints and resulting motion. Move it toward one edge.
+If Lens fades toward that edge, its pull weakens continuously while
+Pilot still belongs to both fields. A change of strength alone does
+not fire an entry action. A pin can prevent motion while keeping the
+reading live.
+
+Let Desk arrange by date and Lens by source. Assign date to columns
+and source to rows. Pilot can satisfy both at their intersection.
+For soft preferences along one axis, both pulls contribute according
+to their local strength. With two incompatible exact maps, preview
+**Separate layers**. Keep one Pilot occurrence in Date and another
+in Source. Both resolve to one document. Preserve each reading
+position, pin and local body when switching between them.
+
+Use [Layers](2026-12-20_simulation_layers_design.md#seeing-and-connecting-layers)
+to overlay the maps, view either alone or compare them in separate
+panes. Send the **verify** filter from one layer to the other, or
+send just the matches. The former can find citations unique to the
+recipient. The latter can only match the named identities. Keep
+cross-layer forces separately controllable.
+
 #### A moving reader
 
 Place a **Probe** in the citation desk. It is an entity with its own
@@ -1648,11 +1676,16 @@ there. Both faces observe the same running instance.
 
 Inspect the ribbon between Tides and Almanac. Expand it to see the two
 citations. Select c1 and choose **Tags**. Show the exact passage and
-scope beside **verify**. A relationship-wide choice can also cover c2.
+scope beside **verify**. Tag only c1 by default. Choosing **Whole
+relationship** explicitly can also cover c2.
 Preview the changed count before saving. No tag is added to Tides or
 Almanac. Pin the probe in place and move the lens over the desk. The
 reading may change while the probe stays still. A change in count
 cannot by itself navigate the reader or mark a citation as verified.
+
+A simpler probe can be a pure transform. For example, convert each
+current reading into a tint. That version needs neither a trail nor
+its own motion. Separate grants govern actions in the stateful version.
 
 #### Editing and inspection
 
@@ -2114,6 +2147,9 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-31, P5b. Distinguished automatic local composition from joins
+  by page, added layer and filter crossings, and aligned citation tags
+  and probe behavior with Graphshell dynamics-grammar D4–D7.
 - 2026-12-31, P5b. Added the field composition design, a citation desk,
   a moving probe and spatial workspaces. Browser implementation is open.
 - 2026-12-31: D130. Added P5a for Map and Read, in-place reading, the

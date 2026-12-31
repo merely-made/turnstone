@@ -1,7 +1,7 @@
 # Simulation layers for browsing
 
-**Status, 2026-12-31.** The layer choices stand. P5b adds proposed
-field composition. Implementation is pending.
+**Status, 2026-12-31.** The layer choices stand. P5b adds automatic
+field composition and proposed mappings between layers. Implementation is pending.
 [Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md) D61 and
 D65–D68 record the four choices. The record shapes, UI details and solver
 integration below describe how to implement them; they are not shipped.
@@ -132,6 +132,65 @@ stack keeps the reading and its expansion state, not a new collection of
 copied pages. Expanding it restores the cells and updates the boundary in
 the same tick. A pinned nonmember inside the boundary is a visible
 constraint conflict, not permission to silently unpin it.
+
+## Seeing and connecting layers
+
+**Refinement under D65–D68 and Graphshell dynamics-grammar D4–D5.**
+A layer is a queryable resource in a Mere. A body in a layer is one
+showing of a subject. Two arrangements can therefore preserve different
+positions for the same page. A layer is independent of a storage
+partition, an access grant and a pane's drawing order.
+
+In **Arrange → Layers**, **All** shows every admitted layer in the
+current set. Select several rows to isolate those layers in this pane
+or choose a single layer. Another pane may keep a different selection.
+When marks coincide, inspection lists their layer, mapping and source.
+Selecting the page can reveal related showings. Moving one still
+addresses its own body. Allow an overlaid view and adjacent views with
+independent scales. The label and unit for each axis belong to the
+mapping that supplies it.
+
+Keep four controls independent.
+
+| Control | Example | Scope |
+| --- | --- | --- |
+| Visibility and picking | Show Date and Source together, pick only Date | Pane and view |
+| Data | Feed the cited pages from Date into a Sources reading | Directed identity projection between admitted inputs |
+| Filter | Restrict Source to matches from Date, or use a local filter on Source only | Named predicate or matched keys, with a declared target |
+| Physics | Sample Date's density from Source while leaving contact and springs off | D67 per pair and effect |
+
+**Illustrative binding model.** Keep the list of visible layers in
+view state. Use the existing program wires for data and filter crossings.
+A directed binding identifies sender and receiver layer revisions,
+published port, payload kind, join key, scope, any frame conversion
+and mode of delivery. A local filter needs no outbound binding.
+A shared predicate applies separately to each layer's own candidates.
+A shared result restricts the receiving candidates by matched identities.
+A data projection can instead create new local occurrences. In each
+case show the direction and give the result a path back to its owner.
+
+For example, Date and Source both contain Tides. Date also contains
+Harbor. Source also contains Pilot. A filter for unread pages on Date
+matches Tides. Pilot is also unread. A local filter leaves Source alone.
+Sharing the predicate keeps Tides and Pilot in Source. Sharing the
+matched page IDs keeps only Tides. Forwarding the Harbor page as data
+can introduce a new Source row. Filtering alone cannot. None of those
+connections also enables contact.
+
+Visibility changes leave active inputs and outputs intact. A reading
+that explicitly follows the visible set must identify that dependency
+and participate in cycle checks. Two marks coinciding on screen do not
+share local field samples across isolated layers. Crossing a field
+requires a named effect with a compatible spatial frame. Crossing a
+filter by page identity does not require physical alignment. Preserve
+the full occurrence identity when requested. Never match two local
+body indices from different layers merely because their numbers agree.
+
+Preview and validate crossings under the existing layer and program
+owners. Scope every input before evaluating a joint product. After
+revocation, withdraw derived matches, live forces, histories and
+stale worker results even if the sending layer was hidden. A missing
+or incomplete input cannot establish a negative filter match.
 
 ## From browsing to bodies
 
@@ -264,6 +323,12 @@ work per tick, reset and replay before retiring an existing effect.
 
 ## Acceptance checks
 
+- Repeat the Date and Source example above with local, predicate,
+  matched-ID and projected-data bindings. Hide the sender and compare
+  with a revoked sender. Restore with a stale payload. Show one layer,
+  both and a separate pane. Verify unchanged physics until an explicit
+  cross-layer effect is enabled. One page can satisfy two exact maps
+  with separate bodies and one underlying resource.
 - Load an unlayered scene and sets of 1, 3, 4, 17 and 33 layers. Exercise
   the last pair and the first pair independently. Reorder, rename, reopen
   and confirm stable IDs. Detect truncation by deliberately aliasing bits.
