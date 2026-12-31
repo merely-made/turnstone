@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). P5b specifies local overlap, layer choices and the citation desk. P5c describes layer navigation and inspection (D131–D132). D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). P5b specifies local overlap, layer choices and the citation desk. P5c describes layer navigation and inspection (D131–D132). P5d follows evidence and edits across apps. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -1821,6 +1821,107 @@ tab history, workspace cursor, reading anchors, focus, pin and number of
 live presenters before and after. Use the [layer checks](2026-12-20_simulation_layers_design.md#acceptance-checks)
 for identity and simulation behavior.
 
+### P5d. Follow an influence across applications
+
+**Design.** Open **Influences** on a result in Turnstone or another
+participating app. The same inspector can cross a layer, a pane, an
+application and a Mere boundary. Each step needs an explanation the
+owner agrees to show. Use W3b in
+`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-19_pane_workspace_plan.md`
+for evidence, handoffs and writes.
+
+#### From a note back to the map
+
+Use the two Coast layers in P5c. **Browsing** and **Field research**
+are separate Meres in this example. Turnstone uses Browsing and Knot
+uses Field research. A wire has already been approved to send one
+subject reference or none. Assume both owners also disclose the
+following explanations to this viewer. The illustrative rows are
+sample data.
+
+| Stop, following inputs from the result | Evidence available at this stop |
+| --- | --- |
+| Knot · Field notes | **East pier** appears alongside **Soundings**. Both cite Pilot. East pier is open, Soundings is resolved |
+| Field research · About | The local query accepted Pilot and included both statuses. A separate citation supplies each match |
+| Turnstone → Knot | The About input consumed the Pilot reference from this specific delivery. No page text, note body or tag list traveled with it |
+| Turnstone · Review pane | The pane supplied the first matching page by date. Pilot precedes Tides |
+| Browsing · Source layer | Pilot and Tides each have an outgoing citation tagged **verify**. The rule reads the citation tag, independently of page tags |
+| Date → Source | Date supplies the **verify** predicate. Source runs it against its own candidates. A separate current moves pages in Source |
+
+Pick **East pier** in Knot. Follow **Inputs** to the query. One branch
+explains the saved citation. The other explains the subject input.
+Follow the latter back to Review. Reveal the selected Pilot occurrence
+in Turnstone on demand. Choose **Uses** on the Date predicate to walk
+toward the result again. The crossing appears once and keeps its
+original direction throughout. On Map, **Incoming** and
+**Outgoing** list connections, including ones that were idle. **Inputs**
+and **Uses** narrow the walk to evidence for this sample.
+
+The current belongs to the explanation of Pilot's position. It is
+irrelevant to Review's date order. Follow the current separately from
+the selected occurrence. If the pane instead reads the members of a
+spatial extent, one accepted sample can explain inclusion at the
+boundary. Explaining which force made the crossing possible requires
+the corresponding dynamics evidence. A painted overlap alone proves
+neither inclusion nor a cause.
+
+#### Edit along the path
+
+In **Customize**, preview changing Review's published reference from
+**Oldest** to **Newest**. The reference becomes Tides, which has
+**Spring range** open, **Neap range** open and **Old mark** resolved.
+Separately edit Knot's Field notes filter from **All** to **Open**.
+Keep all other inputs fixed for this comparison.
+
+| Review source | Knot filter | Field notes |
+| --- | --- | --- |
+| Oldest | All | East pier, Soundings |
+| Oldest | Open | East pier |
+| Newest | All | Spring range, Neap range, Old mark |
+| Newest | Open | Spring range, Neap range |
+
+The original and combined results have the same count and entirely
+different notes. Show their differences by stable row identity. Knot
+may keep note names in its own window. If only counts are permitted,
+never imply that equal counts mean unchanged rows. The selected
+sample remains identifiable while the preview changes.
+
+Review both proposed edits. Applying only the Knot filter leaves East
+pier. If Turnstone declines the source edit, show that exact outcome.
+Keep Knot's accepted filter. Offer a fresh review or Knot's own Undo.
+A stale binding cannot become valid by returning to its row. If the
+new selection reaches outside the approved disclosure, stop and request
+the appropriate owner review separately. A new filtering rule cannot
+grant access by itself.
+
+To change the wire itself, select **Review → About** and choose
+**Rebind**. Pick **Map → Selected subject**. With Pilot selected, the
+same notes can appear even though the reason has changed. Show that
+change of source in review. With no selection, preview the receiver's
+declared empty-input behavior. Keep Review connected until both ends
+accept the replacement. After acceptance, a Map selection updates
+About and changing Review's order no longer does.
+
+Pause the wire to inspect the receiver's independent state.
+Disconnecting leaves both Meres and every citation intact. Editing
+**verify** on the original citation is a separate source edit. Keep access
+changes in the trusted permissions inspector.
+
+**Return.** Keep the inspector route separate from the browser's
+[Back menu](2026-12-30_back_menu_plan.md). Closing a temporary reveal
+restores the initiating pane, camera, layer, selection and focus where
+still valid. A kept view, separately opened page or saved arrangement
+retains its own navigation behavior. Do not force another app to open,
+move its windows, reset its selection or discard its active editor.
+
+**Done when** reproduce the four results, allow only one owner to save,
+then undo it. Test a current that moves Pilot without changing Review,
+two appearances of Pilot, an owner that withholds note titles, a late
+delivery, a disappearing temporary layer, a newly locked Mere and a
+receiver that goes offline after submission. Compare all accessible
+labels and effects before and after cancellation. Preserve every
+unrelated wire, draft, citation, page visit and workspace history step.
+
 ### P6. Retire the reference application, preserve its capabilities
 
 The replacement for the editable web workspace is the full Turnstone application (P7–P10). Passing the read-only viewer and extension checks alone cannot retire the port.
@@ -2161,6 +2262,12 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Findings
 
+- 2026-12-31, P5d. [Source binding](../ports/graphshell/src/web_tree/source_binding.rs)
+  distinguishes owner, Forme, map selection, reading and inspector
+  rule. The [connection surface](../ports/graphshell/src/web_tree/connection.rs)
+  highlights a graph route. [Link inspection](../ports/graphshell/src/web_tree/link_inspection.rs)
+  checks the source of an assertion. These can anchor the trail.
+  They do not certify consumption of a value in a separate app.
 - 2026-12-31, P5c. The [dynamics summary](../ports/graphshell/src/web_tree/dynamics_inspection/explanation.rs)
   distinguishes configured constraints from observations. The
   [coupling editor](../ports/graphshell/src/web_tree/coupling.rs)
@@ -2258,6 +2365,8 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-31, P5d. Designed a Turnstone to Knot trace, branching
+  explanations, scoped preview and independently accepted edits.
 - 2026-12-31, P5c. Recorded D131–D132, Keep and Freeze, page-anchored
   layer navigation and inspection in both directions. Design only.
 - 2026-12-31, P5b. Distinguished automatic local composition from joins
