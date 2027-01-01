@@ -96,3 +96,36 @@ host-owned. The Mac binary SHA-256 was
   test ignored. Inker 14 passed with the host's Servo features and
   existing ICU and layout patches. On both macOS and Windows, 84 focused
   Turnstone tests plus the native lens action and retirement test passed.
+
+## 2026-12-31: navigation feedback
+
+Local evidence: `Code/testing/turnstone/2026-12-31-vo-retirement` on
+iMac-M4 and O-PC. Turnstone base `80681fbc`, Servo 0.9.0, Metal. For
+both comparison arms use the typed Inker adapter `ea63b87a`, rather
+than the older adapter in the base commit's resolution.
+
+- `before`, Graft `9a93005e`: the same single click and navigation as
+  above. The immediate phrase varied: this time VoiceOver offered to
+  click the departed button. AX focus passed through the host group
+  back to AXUnknown. All four snapshots fail the new focus check.
+- `webarea` and `paired` used local sources. `authored-fixed` and
+  `fixed` used Graft `3c276eb2` from main, binary SHA-256
+  `70842bcb684a5ddee9372827cfe8ee5dcabf66024052c66c71729c0ae4b5bf1a`.
+  The unchanged mixed script and the instrumented walk each passed
+  with four nonblank captures. Both recorded the two 240-frame busy
+  waits before the split. The walk had four paired native lint checks,
+  four ordered readings of the Servo controls and text, and reached
+  both chrome and retained content.
+- All three corrected VoiceOver runs answered VO-Space with “web
+  content”. In `fixed`, AX focus moved from the host group to the
+  replacement AXWebArea. The previous button stopped resolving. VO-F3
+  did not name the web area. With the cursor still there, VO-Shift-Down,
+  VO-Right, VO-Shift-Down, VO-Right read the top of the result, group,
+  result heading and one click. The retained heading was still readable.
+  VoiceOver was off again at exit.
+- `python3 scripts/check-cue-mixed-a11y.py fixed --dispatch-log fixed/stdout.log`
+  matched one typed dispatch pair to the original button. One loopback
+  result request carried `clicks=1`. The local checks rejected 17 broken
+  inputs, including stale graft, duplicate web area and duplicate press.
+  Turnstone on Mac and Windows: 85 focused tests passed on each.
+  Windows Graft: 23 passed, one unrelated ANGLE hardware test ignored.

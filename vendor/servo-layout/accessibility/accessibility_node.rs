@@ -984,7 +984,6 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
     [
         (local_name!("article"), Role::Article),
         (local_name!("aside"), Role::Complementary),
-        (local_name!("body"), Role::RootWebArea),
         (local_name!("footer"), Role::ContentInfo),
         (local_name!("h1"), Role::Heading),
         (local_name!("h2"), Role::Heading),
@@ -994,6 +993,7 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
         (local_name!("h6"), Role::Heading),
         (local_name!("header"), Role::Banner),
         (local_name!("hr"), Role::Splitter),
+        (local_name!("html"), Role::RootWebArea),
         (local_name!("main"), Role::Main),
         (local_name!("nav"), Role::Navigation),
         (local_name!("p"), Role::Paragraph),

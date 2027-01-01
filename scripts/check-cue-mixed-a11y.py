@@ -16,7 +16,16 @@ def check(path):
     if not report["public_fixture_text"] or report["surface_count"] != 1:
         raise ValueError("expected one active public fixture surface")
     (surface,) = report["surfaces"]
-    nodes = [(tree["tree_id"], n) for tree in surface["trees"] for n in tree["nodes"]]
+    trees = {tree["tree_id"]: tree for tree in surface["trees"]}
+    viewport = trees[surface["root_tree_id"]]
+    (attachment,) = [n for n in viewport["nodes"] if n["node_id"] == viewport["focus_node_id"]]
+    document = trees.get(attachment["graft_tree_id"])
+    if not document:
+        raise ValueError("viewport focus does not reach the Servo document")
+    (area,) = [n for n in document["nodes"] if n["role"] == "RootWebArea"]
+    if area["node_id"] != document["root_node_id"] or area["node_id"] != document["focus_node_id"]:
+        raise ValueError("expected the document root itself to be the focused web area")
+    nodes = [(tree["tree_id"], n) for tree in trees.values() for n in tree["nodes"]]
     # AccessKit hides raw TextRuns from direct navigation. A string under
     # an unnamed container is not evidence of an accessible control.
     for role, text in (
@@ -35,6 +44,8 @@ def check(path):
             raise ValueError(f"expected one {role} for {text!r}, got {len(matches)}")
         tree, node = matches[0]
         if role == "Button":
+            if tree != document["tree_id"]:
+                raise ValueError("button belongs to a different document")
             if node["actions"] != ["Click"]:
                 raise ValueError("expected only Click on the Servo button")
             button = (tree, node["node_id"])
