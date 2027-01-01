@@ -18,6 +18,17 @@ and reloads as a follower to check refusal. Keep captures outside git.
 
 ### Read and Knot
 
+Use `--joint` with the full [notebook tools package](../../README.md)
+under `<bindings>/authoring`. This drives the actual browser editor,
+checks the two granted selections and the reviewed edit, tests Undo/Redo,
+and verifies IndexedDB changes only on explicit Save. A competing revision
+must leave the working text alone. Set `AUTHORING_JOINT_COMPONENT` to the
+absolute joint Wasm path to import it in the disconnected editor on that run.
+Run `node tests/run-joint-tool.mjs`
+separately with `playwright-core`, `CHROME` and `AUTHORING_JOINT_COMPONENT`
+set for raw import, offline use and lost-confirmation controls at the
+worker/owner callback boundary.
+
 Use the same command with `--reading` for the zoom dial, keyboard and
 notebook happy path, and `--reading-failures` for stale source, note
 transaction abort, Map-only retry and follower checks. Keep the output

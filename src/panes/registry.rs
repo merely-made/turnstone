@@ -484,6 +484,18 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         None
     ),
     pane!(
+        kind::personal_meres::PANE_KIND,
+        kind::personal_meres::LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(kind::personal_meres::SOURCE_SCHEMA)]),
+        PaneMultiplicity::PerSpaceAndSource,
+        capabilities(false, false, NONE),
+        "turnstone.personal-meres.config",
+        "turnstone.personal-meres.view",
+        PaneRenderer::Contributed,
+        None,
+        None
+    ),
+    pane!(
         kind::resident_graph::PANE_KIND,
         kind::resident_graph::LABEL,
         PaneSourceShape::fixed(&[FixedSourceKind::External(kind::resident_graph::SOURCE_SCHEMA)]),

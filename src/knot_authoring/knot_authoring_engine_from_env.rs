@@ -231,8 +231,9 @@ impl KnotAuthoringEngine {
     }
 
     pub fn clip_handle(&self) -> Option<KnotClipHandle> {
-        let hub = self.hub.clone()?;
-        self.clip_target.as_ref().map(|target| KnotClipHandle {
+        let target = self.clip_target.as_ref()?;
+        let hub = self.hub_for(target).ok()?;
+        Some(KnotClipHandle {
             expected_base: None,
             hub,
             target: target.clone(),

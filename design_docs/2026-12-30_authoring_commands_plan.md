@@ -22,6 +22,15 @@ The host owns the live source and destination. Knot owns the write.
 
   Links: area authoring · amends authoring-commands D1 · draws on graphshell-synthesis D69 · plans authoring-commands · summary Give web clips a browser-local Knot owner distinct from desktop pairing and private graph quotations.
 
+The shared Co-op viewer applies graphshell:personal-meres D6, D7, D22
+and D24 from
+`repos/graphshell/design_docs/graphshell_docs/implementation_strategy/2027-01-01_personal_meres_plan.md`.
+Invite reader to selected items sends the chosen set and the exact epoch
+and revision. The owner decides what a participant sees before the graph
+leaves the owner process. Earlier invitations retain their session scope.
+Sending a title suggestion is a separate request. Only the owner can accept
+and save it. Viewing a shared page never adds it to a local tool invocation.
+
 ## Phases and done-conditions
 
 - **Web owner.** Use Knot's own source transaction. Freeze the passage,
@@ -179,3 +188,30 @@ quotation privately and sending a one-use desktop review remain separate.
   review hid the source. Wrap the destination, excerpt and source, as well
   as non-repeatable transcript results. Check both the scenario results
   and captured frames. A successful process exit alone is insufficient.
+- 2027-01-01. Applies [personal Meres D8, D16 and D19](https://github.com/merely-made/graphshell/blob/main/design_docs/graphshell_docs/implementation_strategy/2027-01-01_personal_meres_plan.md#decisions).
+  [Native offers](../src/knot_authoring/live.rs) belong to the live editor,
+  not the saved note. Bind each [notebook](../src/knot_authoring/notebooks.rs)
+  and clip to its provider and complete address. The original vault and
+  directory routes keep their meanings. Changing the session default never
+  redirects an edit. Use the shared Meres pane to launch a joint review.
+  [The browser editor](../ports/graphshell/src/web_tree/notebook/joint.rs)
+  grants two explicit windows from its own notebook to Graphshell's local
+  component worker. The context window is read-only. Check both versions
+  and the exact pending draft before release and before applying. The
+  receiving editor owns Undo. Saving is a separate command on both surfaces.
+
+- 2027-01-01. The [Co-op panel](../src/graph_coop/controls/live.rs)
+  projects a five-row view of the admitted items. Following a person's page,
+  sending a cursor and selection, and sending the first visible item are
+  separate controls. A changed graph, epoch or lost connection resets those
+  choices. Owner and guest traffic uses the existing [worker](../src/graph_coop/worker.rs).
+
+- 2027-01-01. The native suite on macOS ran against published Graphshell
+  c0ebd8efe and Knot e98ecb2. The 36 passing tests cover the shared pane,
+  selected notebook provider, draft owner, Co-op controls and pending
+  writes across workspace changes. Two helper cases run as child processes.
+  The packaged Chrome run used both a built-in tool and an imported raw
+  component. It confirmed one-use consent, Undo, Redo, explicit Save and a
+  competing notebook revision. The separate isolated reviewer also ran
+  disconnected and made zero requests after disconnect. These runs did not
+  join two physical viewers for a live cursor session.

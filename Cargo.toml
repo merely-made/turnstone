@@ -73,7 +73,7 @@ graphshell-host = { workspace = true, features = ["link-inspection"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 browsing = { path = "crates/browsing", version = "0.1.0" }
-domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["places"] }
 community-list = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 turnstone-ontology = { path = "crates/turnstone-ontology" }
@@ -253,7 +253,7 @@ default = ["canvas-gpu-nodes", "proxy-script"]
 proxy-script = ["fetch/proxy-script"]
 canvas-gpu-nodes = ["cartography/gpu-nodes"]
 canvas-gpu = ["canvas-gpu-nodes", "cartography/gpu"]
-authoring = ["dep:knot", "dep:authoring-host", "knot/peers", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
+authoring = ["dep:knot", "dep:authoring-host", "knot/peers", "knot/live-drafts", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
 peers = ["authoring", "graphshell-host/native", "dep:transport", "dep:commons", "dep:gemot", "moot-port/captured-web", "dep:stickleback", "dep:murm-sync", "dep:mien"]
 place-reticulum = ["peers", "transport/reticulum", "murm-sync/sync-lane"]
 peer-tests = ["peers", "transport/test-identity"]

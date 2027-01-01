@@ -246,6 +246,8 @@ mod clip_sharing_cases;
 mod paired_citation;
 #[path = "tests/notebook.rs"]
 mod notebook;
+#[path = "tests/live_selection.rs"]
+mod live_selection;
 #[path = "tests/people_cases.rs"]
 mod people_cases;
 #[path = "tests/research_note_revision_grant_and_citation_control_refuse_cases.rs"]

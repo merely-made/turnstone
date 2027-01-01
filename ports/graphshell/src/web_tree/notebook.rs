@@ -4,6 +4,7 @@ use super::*;
 use cambium::TextInput;
 use uuid::Uuid;
 pub(in crate::web_tree) mod owner;
+mod joint;
 mod panel;
 mod source;
 use owner::{Owner, Receipt, Review, Snapshot};
@@ -50,6 +51,7 @@ pub(super) struct Book {
     prompt: Option<Prompt>,
     pending: Option<(Reply, Option<(Source, u64)>)>,
     linking: Option<LinkReply>,
+    joint: joint::Joint,
 }
 impl Book {
     pub(super) async fn load(product: Option<&product::SavedProduct>) -> Self {
@@ -76,12 +78,14 @@ impl Book {
             prompt: None,
             pending: None,
             linking: None,
+            joint: joint::Joint::default(),
         }
     }
     fn busy(&self) -> bool {
-        self.pending.is_some() || self.linking.is_some()
+        self.pending.is_some() || self.linking.is_some() || self.joint.busy()
     }
     fn clear_review(&mut self) {
+        self.joint.leave_editor();
         self.mode = Mode::Browse;
         self.choices.clear();
         self.offset = 0;
@@ -258,12 +262,17 @@ pub(super) fn ready(p: &TreePage) -> bool {
         .as_ref()
         .is_some_and(|(r, _)| r.borrow().is_some())
         || b.linking.as_ref().is_some_and(|r| r.borrow().is_some())
+        || b.joint.ready()
 }
 pub(super) fn poll(p: &mut TreePage) {
     if !ready(p) {
         return;
     }
     p.shared.dirty.set(true);
+    if p.personal.book.joint.ready() {
+        joint::poll(p);
+        return;
+    }
     if let Some(reply) = p.personal.book.linking.take() {
         let b = &mut p.personal.book;
         b.status.push_str(match reply.borrow_mut().take() {

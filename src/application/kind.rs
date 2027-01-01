@@ -36,6 +36,12 @@ pub mod zoom_dial {
     pub const SOURCE_SCHEMA: &str = "turnstone.zoom-dial.v1";
 }
 
+pub mod personal_meres {
+    pub const PANE_KIND: &str = "turnstone.personal-meres";
+    pub const LABEL: &str = "Meres";
+    pub const SOURCE_SCHEMA: &str = "turnstone.personal-meres.v1";
+}
+
 pub mod resident_graph {
     pub const PANE_KIND: &str = "turnstone.resident-graph";
     pub const LABEL: &str = "Resident graph";

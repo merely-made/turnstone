@@ -40,6 +40,7 @@ fn guest() -> (Panel, mpsc::Receiver<(u64, Command)>) {
         nodes: vec![],
         authors: vec![],
         relations: vec![],
+        live: Default::default(),
         record_actions: vec![],
         parts: Some(view),
     })

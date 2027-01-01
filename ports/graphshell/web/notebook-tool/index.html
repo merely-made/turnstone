@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Review a notebook edit</title>
+  <link rel="stylesheet" href="./review-note.css">
+</head>
+<body>
+  <main>
+    <header>Turnstone · Notebook <span id="offline">Checking offline tools…</span></header>
+    <h1>Review a notebook edit</h1>
+    <div id="choose">
+      <label for="tool">Joint tool</label>
+      <select id="tool"><option>Trim trailing spaces and tabs</option></select>
+      <label for="file">Or import a local Wasm component</label>
+      <input type="file" accept=".wasm,application/wasm" id="file">
+    </div>
+    <code id="identity"></code>
+    <p id="status" role="status"></p>
+    <div id="material"></div>
+    <footer><button id="cancel">Cancel</button><button id="next" disabled>Review access</button></footer>
+  </main>
+  <script type="module" src="./review-note.mjs"></script>
+</body>
+</html>

@@ -338,6 +338,11 @@ pub enum ShellEvent {
     NativeFrameReady,
     ResidentAddressAccepted(String),
     SaveResidentRevision(crate::panes::PaneSource),
+    NewSessionIn(pandect::SessionId, domain_store::choices::Location),
+    ListSessions(pandect::SessionId, crate::shared_sessions::Browse),
+    OpenBoundSession(pandect::SessionId, domain_store::choices::Location, pandect::SessionId),
+    #[cfg(feature = "authoring")]
+    OpenNotebookNote(pandect::SessionId, String),
 }
 
 #[cfg(all(test, feature = "peers", windows))]

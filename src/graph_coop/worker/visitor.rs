@@ -39,7 +39,8 @@ pub(super) fn guest_worker(
                     recipient,
                 };
                 check_visit(&data_root, &binding, &invitation, &contact)?;
-                let result = network::Guest::connect(runtime, &binding, invitation.clone(), contact.clone());
+                let result =
+                    network::Guest::connect(runtime, &binding, invitation.clone(), contact.clone());
                 if result.as_ref().err().is_none_or(|reason| {
                     reason.contains("timed out")
                         || reason.contains("could not reach")
@@ -128,6 +129,27 @@ pub(super) fn guest_worker(
                     status = "Reading selected parts".into();
                 })
             },
+            (
+                Some(g),
+                Some(Command::Shared(coop::control::Request::SharedView {
+                    graph,
+                    revision,
+                    epoch,
+                    change,
+                })),
+            ) => {
+                if !g
+                    .data
+                    .as_ref()
+                    .is_some_and(|d| d.graph == graph && d.revision == revision && d.epoch == epoch)
+                {
+                    Err("The view changed.".into())
+                } else {
+                    g.view_change(change).map(|_| {
+                        status = "Shared view updated".into();
+                    })
+                }
+            },
             (Some(g), Some(Command::Edit(edit))) => g.edit(edit).map(|_| {
                 status = "Saved · owner acknowledged".into();
             }),
@@ -197,7 +219,11 @@ fn check_visit(
         return Err("Invitation belongs to another persona".into());
     }
     invitation.guest_access(invitation.guest.peer(), false, false, coop::now_ms())?;
-    let own = identity.documents(None).map_err(|error| error.to_string())?;
-    let list = own.persona.ok_or("The current device list is unavailable")?;
+    let own = identity
+        .documents(None)
+        .map_err(|error| error.to_string())?;
+    let list = own
+        .persona
+        .ok_or("The current device list is unavailable")?;
     super::super::known_lists::heard_here(root, invitation, contact, Some(list))
 }

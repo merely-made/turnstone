@@ -39,9 +39,7 @@ impl SessionEngine<Scene> for KnotAuthoringEngine {
                 }
             },
             None => {
-                let hub = self.hub.clone().ok_or_else(|| {
-                    SessionError::SpawnFailed(Self::no_local_vault(&request.address))
-                })?;
+                let hub = self.hub_for(&request.address).map_err(SessionError::SpawnFailed)?;
                 (hub, false)
             },
         };

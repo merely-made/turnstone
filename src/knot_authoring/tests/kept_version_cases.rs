@@ -4,7 +4,7 @@ use crate::document_versions::connected_bridge;
 use kernel::graph::{Graph, apply::add_node};
 use uuid::Uuid;
 
-fn capture_review(scene: &netrender::Scene, ext: &str) {
+pub(super) fn capture_review(scene: &netrender::Scene, ext: &str) {
     let Some(dir) = std::env::var_os("TURNSTONE_REVIEW_CAPTURE_DIR") else {
         return;
     };

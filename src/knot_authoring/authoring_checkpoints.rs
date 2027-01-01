@@ -78,7 +78,8 @@ impl KnotDocumentSession {
     }
 
     pub(crate) fn poll_checkpoint_clock(&mut self) -> bool {
-        let reviewed = self.poll_review();
+        let offered = self.poll_offered_selection();
+        let reviewed = self.poll_review() || offered;
         #[cfg(feature = "peers")]
         let reviewed = self.poll_group_version() || reviewed;
         let acknowledged = self.acknowledge_facets() || reviewed;

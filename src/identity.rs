@@ -33,6 +33,8 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
             NamePattern::exact(castellan_client::custody::CUSTODY_ROUTE),
             NamePattern::exact(ostiary::app_admission::APP_IDENTITY_ROUTE),
             NamePattern::exact("knot"),
+            #[cfg(feature = "authoring")]
+            NamePattern::prefix("knot/"),
             NamePattern::prefix("mere/"),
             NamePattern::exact("reservoir"),
             NamePattern::prefix("coop/"),

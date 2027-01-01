@@ -256,6 +256,15 @@ impl App {
         sessions: &mut crate::session::manifest_store::ManifestStore,
     ) -> crate::panes::SessionId {
         let id = crate::panes::SessionId::new();
+        Self::create_browsing_session(data_root, sessions, id);
+        id
+    }
+
+    fn create_browsing_session(
+        data_root: &std::path::Path,
+        sessions: &mut crate::session::manifest_store::ManifestStore,
+        id: crate::panes::SessionId,
+    ) {
         let mut manifest = pandect::GraphSessionManifest::new(id, GraphId::new());
         manifest.storage_path = Some(session::session_dir(data_root, id));
         sessions.insert(manifest);
@@ -263,7 +272,25 @@ impl App {
             tracing::warn!(%err, "failed to write the new session's manifest");
         }
         share_from_now(data_root, id);
-        id
+    }
+
+    pub(crate) fn new_browsing_session_in(
+        &mut self,
+        here: domain_store::choices::Location,
+    ) -> Vec<Effect> {
+        let id = crate::panes::SessionId::new();
+        if let Err(target) =
+            crate::shared_sessions::SharedCopies::under(&self.data_root).bind(id, here)
+        {
+            self.note(crate::observe::AppEvent::InteractionMissed {
+                what: "new-session-in-mere",
+                target,
+            });
+            return vec![Effect::Redraw];
+        }
+        Self::create_browsing_session(&self.data_root, &mut self.sessions, id);
+        self.enter_scope_session(id);
+        vec![Effect::SwitchSession { id }]
     }
 
     pub fn session_dir(&self) -> PathBuf {

@@ -67,6 +67,9 @@ impl KnotHub {
             None,
         ))
     }
+    pub(super) fn notebook(route: String, wake: Wake) -> Arc<Self> {
+        Self::configured(wake.clone(), None, None, None, move || Self::start_notebook(route, wake))
+    }
     pub(super) fn resident(wake: Wake) -> Result<Arc<Self>, String> {
         Ok(Self::configured(
             wake.clone(),

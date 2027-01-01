@@ -180,7 +180,9 @@ pub(in crate::web_tree) fn view(p: &TreePage) -> Option<Child> {
     }
     let mut rows: Vec<Child> = vec![Box::new(el("h2", "Knot notebook · this browser"))];
     if b.busy() {
-        rows.push(text(if b.linking.is_some() {
+        rows.push(text(if b.joint.busy() {
+            "Reviewing a notebook edit. Nothing saved."
+        } else if b.linking.is_some() {
             "Note saved · saving Map citation…"
         } else {
             "Saving note…"
@@ -210,6 +212,12 @@ pub(in crate::web_tree) fn view(p: &TreePage) -> Option<Child> {
             rows.push(Box::new(el("p", b.status.clone()).attr("role", "status")))
         }
         if !b.busy() {
+            if b.joint.held() && matches!(b.mode, Mode::Edit | Mode::Browse) {
+                rows.push(action("Forget context", |p| {
+                    p.personal.book.joint.forget();
+                    Ok(())
+                }));
+            }
             match b.mode {
                 Mode::Browse => browse(p, &mut rows, o),
                 Mode::Edit => {
@@ -219,6 +227,11 @@ pub(in crate::web_tree) fn view(p: &TreePage) -> Option<Child> {
                         rows.push(text(b.name.text()))
                     }
                     rows.push(field(true));
+                    let mut tools = vec![action("Use selection as context", joint::hold)];
+                    if b.joint.held() {
+                        tools.push(action("Review joint edit", joint::begin));
+                    }
+                    rows.push(line(tools));
                     rows.push(line(vec![
                         action("Save note", |p| save(p, false)),
                         action("Save and pin", |p| save(p, true)),

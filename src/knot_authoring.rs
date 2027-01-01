@@ -178,6 +178,7 @@ pub(crate) type KnotVisits = Arc<Mutex<KnotVisitRegistry>>;
 
 #[derive(Default)]
 pub(crate) struct KnotVisitRegistry {
+    notebooks: BTreeMap<String, std::sync::Weak<KnotHub>>,
     local_root: Option<[u8; 32]>,
     holders: std::collections::HashMap<[u8; 32], Arc<KnotHub>>,
 }
@@ -280,6 +281,9 @@ struct HistoryReview {
 }
 
 struct AuthoringState {
+    draft: knot::live_drafts::Draft,
+    offer_wake: Option<Wake>,
+    offer_warning: Option<String>,
     editor: KnotEditor,
     projection_target: InstanceId,
     last_intent: Option<ProjectionIntentReceipt>,
@@ -338,6 +342,9 @@ pub struct KnotDocumentSession {
 #[path = "knot_authoring/authoring_citation_context.rs"]
 mod authoring_citation_context;
 mod document_parts;
+mod live;
+mod notebooks;
+pub(crate) use notebooks::list_notebook;
 use authoring_citation_context::CachedCitationInventory;
 pub(crate) use document_parts::KnotPair;
 #[path = "knot_authoring/authoring_checkpoints.rs"]

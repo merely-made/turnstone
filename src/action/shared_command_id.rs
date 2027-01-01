@@ -109,6 +109,11 @@ pub fn shared_command_id(action: &Action) -> Option<&'static str> {
         Action::FilterLists(crate::filter_lists::Command::Show) => "filter-lists:settings",
         Action::FilterLists(crate::filter_lists::Command::CheckNow) => "filter-lists:check",
         Action::SummonContributedPane { kind, .. }
+            if kind.as_str() == crate::personal_meres::PANE_KIND =>
+        {
+            "pane:personal-meres"
+        },
+        Action::SummonContributedPane { kind, .. }
             if kind.as_str() == crate::zoom_dial::PANE_KIND =>
         {
             "pane:zoom-dial"

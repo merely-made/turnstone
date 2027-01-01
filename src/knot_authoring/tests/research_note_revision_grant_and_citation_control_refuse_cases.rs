@@ -402,6 +402,9 @@ fn projected_action_is_probe_drivable_by_instance_identity() {
         dom.clone(),
         authoring_view as fn(&AuthoringState) -> AuthoringView,
         AuthoringState {
+            draft: Default::default(),
+            offer_wake: None,
+            offer_warning: None,
             editor: KnotEditor::scratch("knot:test", "# Test"),
             projection_target: InstanceId(17),
             last_intent: Some(ProjectionIntentReceipt {

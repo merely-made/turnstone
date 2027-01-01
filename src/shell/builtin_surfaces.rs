@@ -5,9 +5,19 @@ use crate::zoom_dial;
 pub(super) fn register(
     registry: &mut SurfaceProviderRegistry,
     structured_source: &structured_source::Reader,
-    documents: &crate::document_versions::Bridge,
+    app: &crate::app::App,
+    proxy: &super::ShellEventProxy,
+    wake: &armillary::Wake,
 ) -> zoom_dial::Desk {
+    let documents = &app.document_versions;
     let dial = zoom_dial::Desk::default();
+    registry
+        .register_provider(crate::personal_meres::Provider::new(
+            &app.data_root,
+            wake.clone(),
+            proxy.clone(),
+        ))
+        .expect("the shared Meres provider is unique");
     registry
         .register_provider(
             crate::knot_document_surface::KnotDocumentProvider::default()

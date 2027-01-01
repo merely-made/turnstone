@@ -7,7 +7,9 @@
 .knot-title { color: var(--turnstone-knot-title-text); font-size: var(--turnstone-knot-title-font-size); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
 .knot-status { color: var(--turnstone-knot-status-text); font-size: var(--turnstone-knot-status-font-size); max-width: 65%; overflow-wrap: anywhere; }
 .knot-save { color: var(--turnstone-knot-save-text); background-color: var(--turnstone-knot-save-background); border: 1px solid var(--turnstone-knot-save-border); padding: var(--turnstone-knot-save-padding); }
-.knot-toolbar button:not(.knot-save), .knot-effect { color: var(--turnstone-knot-effect-text); background-color: var(--turnstone-knot-effect-background); border: 1px solid var(--turnstone-knot-effect-border); padding: var(--turnstone-knot-effect-padding); }
+.knot-toolbar button:not(.knot-save), .knot-effect, .knot-live-review button { color: var(--turnstone-knot-effect-text); background-color: var(--turnstone-knot-effect-background); border: 1px solid var(--turnstone-knot-effect-border); padding: var(--turnstone-knot-effect-padding); }
+.knot-live-review { padding: var(--turnstone-knot-toolbar-padding); overflow-wrap: anywhere; }
+.knot-live-review button { margin-right: 6px; }
 .knot-citations { padding: var(--turnstone-knot-citations-padding); font-size: var(--turnstone-knot-citations-font-size); }
 .knot-citation-toggle { color: var(--turnstone-knot-citation-toggle-text); background-color: var(--turnstone-knot-citation-toggle-background); padding: var(--turnstone-knot-citation-toggle-padding); margin-bottom: 3px; border: 1px solid var(--turnstone-knot-citation-toggle-border); }
 .knot-quote-views { display: flex; gap: var(--turnstone-knot-quote-views-gap); }

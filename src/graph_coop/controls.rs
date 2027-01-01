@@ -8,6 +8,7 @@ use pandect::SessionId;
 use uuid::Uuid;
 
 mod documents;
+pub(super) mod live;
 use super::{
     Child,
     worker::{Command, Panel},
@@ -150,6 +151,7 @@ pub(crate) fn view<S: 'static>(
             )
             .attr("id", "coop-scope"),
         ));
+        live::rows(&mut children, panel, get, data);
         if !panel.guest || data.access == "editor" {
             children.push(field(0, "Address", get));
             children.push(field(1, "Title", get));
@@ -169,8 +171,18 @@ pub(crate) fn view<S: 'static>(
             children.push(field(2, "Guest key card or contact file", get));
             children.push(field(3, "Invitation folder", get));
             for (label, key, write, export) in [
-                ("Invite editor", "coop-invite-editor", true, false),
-                ("Invite reader", "coop-invite-reader", false, false),
+                (
+                    "Invite editor to entire session",
+                    "coop-invite-editor",
+                    true,
+                    false,
+                ),
+                (
+                    "Invite reader to entire session",
+                    "coop-invite-reader",
+                    false,
+                    false,
+                ),
                 ("Export current invitation", "coop-export", false, true),
             ] {
                 children.push(Box::new(

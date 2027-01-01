@@ -47,7 +47,20 @@ impl KnotDocumentSession {
     }
 
     pub(super) fn drain_events(&mut self) {
+        self.drain_hub_events();
+        self.poll_checkpoint_clock();
+    }
+
+    pub(super) fn drain_hub_events(&mut self) {
         while let Ok(event) = self.events.try_recv() {
+            if self.runner.state().draft.active() {
+                let same = matches!(&event, HubEvent::Remote(binding)
+                    if binding.target == self.runner.state().projection_target
+                        && binding.editable.base_token == self.base_token);
+                if !same {
+                    self.runner.update(|s| s.draft.revoke());
+                }
+            }
             if matches!(
                 &event,
                 HubEvent::Stale
@@ -196,6 +209,5 @@ impl KnotDocumentSession {
                 },
             }
         }
-        self.poll_checkpoint_clock();
     }
 }

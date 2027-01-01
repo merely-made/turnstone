@@ -12,6 +12,15 @@ impl App {
         kind: PaneKindId,
         source: PaneSource,
     ) -> Vec<Effect> {
+        let source = if kind.as_str() == crate::personal_meres::PANE_KIND {
+            let focus = match self.focus {
+                crate::surface::FocusTarget::Content { node, .. } => Some(node),
+                _ => self.command_observation().member,
+            };
+            crate::personal_meres::for_session(self.session_id, focus)
+        } else {
+            source
+        };
         let (space, anchor) = match self
             .active_pane
             .and_then(|active| self.space_of(active).map(|space| (space, active)))

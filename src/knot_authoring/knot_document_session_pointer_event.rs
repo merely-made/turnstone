@@ -167,6 +167,9 @@ impl KnotDocumentSession {
             .as_ref()
             .and_then(|c| c.initialize(&mut editor).err());
         let state = AuthoringState {
+            draft: Default::default(),
+            offer_wake: (!visiting).then(|| hub.review_wake.clone()),
+            offer_warning: None,
             editor,
             projection_target: opened.binding.target,
             last_intent: None,

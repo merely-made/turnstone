@@ -274,6 +274,29 @@ impl ApplicationHandler for Shell {
                 crate::shell::ShellEvent::ResidentAddressAccepted(address) => {
                     self.act(Action::OpenAddress(address));
                 },
+                crate::shell::ShellEvent::NewSessionIn(origin, here) => {
+                    if origin == self.app.session_id {
+                        let effects = self.app.new_browsing_session_in(here);
+                        self.run_effects(effects);
+                    }
+                },
+                crate::shell::ShellEvent::ListSessions(origin, request) => {
+                    self.list_browsing_sessions(origin, request);
+                },
+                crate::shell::ShellEvent::OpenBoundSession(origin, here, session) => {
+                    if origin == self.app.session_id
+                        && crate::shared_sessions::SharedCopies::under(&self.app.data_root)
+                            .location(session) == Ok(Some(here))
+                    {
+                        self.act(Action::SwitchSession(session));
+                    }
+                },
+                #[cfg(feature = "authoring")]
+                crate::shell::ShellEvent::OpenNotebookNote(origin, address) => {
+                    if origin == self.app.session_id {
+                        self.act(Action::OpenAddress(address));
+                    }
+                },
                 crate::shell::ShellEvent::SaveResidentRevision(source) => {
                     self.act(Action::SummonContributedPane {
                         kind: crate::panes::PaneKindId::new(crate::resident_graph::PANE_KIND),

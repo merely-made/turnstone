@@ -120,6 +120,13 @@ pub fn palette_actions() -> Vec<(String, Action)> {
             },
         ),
         (
+            "Open Meres and joint tools",
+            Action::SummonContributedPane {
+                kind: PaneKindId::new(crate::personal_meres::PANE_KIND),
+                source: crate::personal_meres::source(),
+            },
+        ),
+        (
             "Open resident graph",
             Action::OpenResidentGraphPrompt,
         ),

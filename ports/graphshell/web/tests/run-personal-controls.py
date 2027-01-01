@@ -26,7 +26,10 @@ root = Path(__file__).resolve().parents[1]
 ReadingControls = runpy.run_path(str(Path(__file__).with_name("reading_controls.py")))["ReadingControls"]
 
 
-class Product(ReadingControls, CommandWorkspaces, shared["Browser"]):
+JointControls = runpy.run_path(str(Path(__file__).with_name("joint_controls.py")))["JointControls"]
+
+
+class Product(JointControls, ReadingControls, CommandWorkspaces, shared["Browser"]):
     def ready(self):
         for _ in range(480):
             time.sleep(0.25)
@@ -486,6 +489,13 @@ def run(args):
     args.out.mkdir(parents=True, exist_ok=True)
 
     class Server(shared["Server"]):
+        def end_headers(self):
+            if self.path.endswith("/authoring/execute.mjs"):
+                self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'")
+            if self.path.endswith("/authoring/translate.mjs"):
+                self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'")
+            super().end_headers()
+
         def translate_path(self, path):
             source = Path(super().translate_path(path))
             if source.is_relative_to(root / "pkg"):
@@ -533,6 +543,8 @@ def run(args):
                         exercise = browser.reading_failures
                     if args.reading:
                         exercise = browser.reading
+                    if args.joint:
+                        exercise = browser.joint
                     (browser.bindings if args.bindings else exercise)(url, args.out)
                 except Exception:
                     browser.shot("failure")
@@ -549,6 +561,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--reading-failures", action="store_true")
     parser.add_argument("--reading", action="store_true")
+    parser.add_argument("--joint", action="store_true")
     parser.add_argument("--bindings", action="store_true")
     parser.add_argument("--workspaces", action="store_true")
     parser.add_argument("--out", type=Path, required=True)
