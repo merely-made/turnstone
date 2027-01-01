@@ -10,7 +10,8 @@
 **Status (2026-12-31).** D28 refines D11. The scripted Genet engines can
 open a live child after a verified click. Ask offers the link actions.
 Block suppresses the request. A surface that reports only a URL still
-takes the link path under either permissive setting.
+takes the link path under either permissive setting. A second site
+can ask to open a third. Its own site setting decides.
 
 ## Rulings in force
 
@@ -542,3 +543,14 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
   deadline even in isolation with only the script engines and parsers
   optimized. Both engines passed on the same binary with the runtime
   and document packages also optimized. Debug startup remains slow.
+
+- 2026-12-31. With Open them selected separately for the first and
+  second sites, a verification tile replied to the sign-in tile and
+  closed. Approving access then returned to the original page. Both
+  scripted engines completed these steps on the Linux desktop.
+  The inspector identifies a blocked opener policy report as Report.
+- 2026-12-31. The second site opened a third after the first site
+  closed. Both engines still accepted input there after the second
+  site closed too. In three Bole runs a presentation missed the
+  ten-second deadline before the final check. The later run passed
+  on the same binary. The startup cost is still open.
