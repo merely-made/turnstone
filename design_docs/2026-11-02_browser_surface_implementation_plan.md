@@ -95,6 +95,12 @@ dispatch for the original document and node through Inker and Graft.
 Check page activation independently. Focus, editing and scrolling remain
 separate. This does not upgrade a whole engine's accessibility rating.
 
+**[Navigation feedback](archive_docs/receipts/2026-11-02_browser_surface_implementation_plan_receipts.md#2026-12-31-navigation-feedback)
+(2026-12-31, landed).** On navigation the focused Servo surface
+exposes the new web area. Check the immediate VoiceOver response
+and enter the result by keyboard before moving the cursor to the retained
+pane. Require one typed press and retirement of the original button.
+
 **Done when:** a portable joined-tree and action check with identity and lifecycle refusal controls passes, then the real walks per platform have receipts (L317-321).
 
 ### O8. Cue platform qualification
@@ -153,14 +159,21 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 
 ## Findings
 
+- 2026-12-31: Graft projected focus to the viewport, which macOS exposes
+  as AXUnknown. Even the document root was an anonymous container:
+  `vendor/servo-layout/accessibility/accessibility_node.rs` put the web
+  area on the body. It now identifies the HTML root instead. Check the
+  focus chain in the existing mixed snapshots. This is neutral document
+  focus, not a request to move DOM focus or synthesize another press.
+
 - 2026-12-30: VoiceOver's immediate spoken response and the resulting
   page are both insufficient to identify the action path. Compare the
   two dispatch events with the published button using
   `scripts/check-cue-mixed-a11y.py --dispatch-log`. Keep host admission
   in `dispatch_guest_accessibility` and recheck the target after pending
   DOM changes in `vendor/servo-layout/accessibility/accessibility_tree.rs`.
-  VoiceOver's “no action available” after navigation remains an open
-  feedback issue. It did not recur with the target kept in place.
+  VoiceOver's “no action available” did not recur with the target kept
+  in place. The replacement document was the missing focus destination.
 
 - 2026-12-30: Native lint can check only what the producer exports. Servo
   exposed heading text but its ordinary text runs had no independently
@@ -187,6 +200,10 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 - 2026-11-02: Linux physical IME is not a complete four-stage run on one executable (first three paths on A, repaired Sky on B, L84-89); display scale 1 only is exercised natively (L47-48).
 
 ## Progress
+
+- 2026-12-31: O7 follows the Servo viewport graft to one focused HTML
+  web area across navigation. The mixed check now rejects a stranded
+  viewport, a misplaced web area or a button from another document.
 
 - 2026-12-30: O7 connects the existing foreign action route to Servo
   Click. The same HTML pass that names controls accounts for disabled
