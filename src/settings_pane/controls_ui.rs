@@ -54,7 +54,7 @@ pub(super) fn field(
 ) -> SettingsView {
     let input = cambium::lens(
         move |t: &mut TextInput| {
-            if id == "Lua source" {
+            if matches!(id, "Lua source" | "Workflow TOML") {
                 cambium::textarea_typed(t)
             } else {
                 cambium::text_field_typed(t)

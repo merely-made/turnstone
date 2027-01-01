@@ -1,0 +1,167 @@
+//! Durable intent is separate from the ephemeral witness on a rendered face.
+//! A follow binding can show the next subject on redraw, never on release.
+use super::{
+    workflows::{Kind, Value},
+    *,
+};
+#[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Rule {
+    #[default]
+    Current,
+    Follow(String),
+    Pin(String),
+}
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Reading {
+    #[default]
+    Label,
+    Pane,
+    Subject,
+    Selection,
+    Zoom,
+}
+impl Reading {
+    pub fn kind(self) -> Kind {
+        match self {
+            Self::Selection | Self::Zoom => Kind::Count,
+            _ => Kind::Text,
+        }
+    }
+}
+#[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Target {
+    pub rule: Rule,
+    pub reading: Reading,
+}
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct Source {
+    pub pane: String,
+    pub subject: String,
+    pub name: String,
+    pub selection: Option<u32>,
+    pub zoom: Option<u32>,
+}
+impl Source {
+    pub fn read(&self, r: Reading) -> Result<Value, String> {
+        Ok(match r {
+            Reading::Pane => Value::Text(self.name.clone()),
+            Reading::Subject => Value::Text(self.subject.clone()),
+            Reading::Selection => Value::Count(self.selection.ok_or("Selection unavailable")?),
+            Reading::Zoom => Value::Count(self.zoom.ok_or("Zoom unavailable")?),
+            _ => return Err("Choose a reading".into()),
+        })
+    }
+    pub fn describe(&self) -> String {
+        format!(
+            "{} · {} / {}",
+            self.name,
+            short(&self.pane),
+            short(&self.subject)
+        )
+    }
+}
+fn short(s: &str) -> String {
+    if let Some((prefix, _)) = s.split_once('/')
+        && prefix.parse::<u64>().is_ok()
+    {
+        return prefix.into();
+    }
+    s.chars().take(8).collect()
+}
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct Sources {
+    pub active: String,
+    pub rows: Vec<Source>,
+}
+impl Sources {
+    pub fn read(&self, r: Reading) -> Result<Value, String> {
+        self.resolve(&Rule::Current)?.read(r)
+    }
+    pub fn resolve(&self, r: &Rule) -> Result<&Source, String> {
+        self.rows
+            .iter()
+            .find(|s| match r {
+                Rule::Current => self.active == s.pane,
+                Rule::Follow(id) => &s.pane == id,
+                Rule::Pin(id) => &s.subject == id,
+            })
+            .ok_or_else(|| format!("Target unavailable: {r:?}"))
+    }
+}
+impl Library {
+    pub fn presented(&self, sources: &Sources) -> Self {
+        let mut view = self.clone();
+        for m in view.definitions.values_mut().flat_map(|g| &mut g.members) {
+            let Some(t) = self.targets.get(&m.key) else {
+                continue;
+            };
+            let source = sources.resolve(&t.rule).ok();
+            let reading = source.and_then(|s| s.read(t.reading).ok());
+            let text = match reading {
+                Some(Value::Count(n)) if t.reading == Reading::Zoom => format!("{n}%"),
+                Some(Value::Count(n)) => format!("{n} selected"),
+                Some(Value::Text(s)) => short(&s),
+                _ if t.reading == Reading::Label => m.label.clone(),
+                _ => "Unavailable".into(),
+            };
+            if !matches!(t.rule, Rule::Current) {
+                let (pane, subject) = source.map_or(("missing", "missing"), |s| {
+                    (s.pane.as_str(), s.subject.as_str())
+                });
+                m.label = if source.is_some() {
+                    format!(
+                        "{text} · {} {}",
+                        if matches!(t.rule, Rule::Pin(_)) {
+                            "pin"
+                        } else {
+                            "pane"
+                        },
+                        short(if matches!(t.rule, Rule::Pin(_)) {
+                            subject
+                        } else {
+                            pane
+                        })
+                    )
+                } else {
+                    "Target unavailable".into()
+                };
+                let b = &mut m.binding;
+                for id in [
+                    &mut b.command,
+                    &mut b.secondary,
+                    &mut b.hold,
+                    &mut b.wheel_up,
+                    &mut b.wheel_down,
+                ] {
+                    if !id.is_empty() {
+                        *id = format!("bound:{}:{}:{pane}:{subject}:{id}", self.revision, m.key)
+                    }
+                }
+            } else {
+                m.label = text
+            }
+        }
+        view
+    }
+    pub fn resolve_bound<'a, 'b>(
+        &self,
+        id: &'a str,
+        sources: &'b Sources,
+    ) -> Option<(&'a str, &'b Source)> {
+        let mut fields = id.strip_prefix("bound:")?.splitn(5, ':');
+        if fields.next()?.parse::<u64>().ok()? != self.revision {
+            return None;
+        }
+        let key = fields.next()?;
+        let source = sources.resolve(&self.targets.get(key)?.rule).ok()?;
+        if fields.next()? != source.pane || fields.next()? != source.subject {
+            return None;
+        }
+        let cmd = fields.next()?;
+        self.definitions
+            .values()
+            .flat_map(|g| &g.members)
+            .any(|f| f.key == key && f.binding.actions().contains(&cmd))
+            .then_some((cmd, source))
+    }
+}

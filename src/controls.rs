@@ -4,6 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod deck;
+pub mod places;
+pub mod workflows;
+pub mod subjects;
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
 pub mod geometry;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod paint;
@@ -14,6 +19,8 @@ pub mod query;
 pub(crate) mod scripts;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test,not(target_arch="wasm32")))]
+mod workspace_tests;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Shape {
@@ -141,6 +148,12 @@ pub struct Library {
     /// Visibility in the host's home view, independent of search admission.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub hidden: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub rail: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workflows: Vec<workflows::Program>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub targets: BTreeMap<String, subjects::Target>,
 }
 
 pub fn key() -> String {
@@ -189,6 +202,7 @@ impl Library {
                 return Err("Missing or duplicate placement".into());
             }
         }
+        self.validate_workflows()?;
         let mut chords = BTreeSet::new();
         for (id, group) in &self.definitions {
             if &group.id != id

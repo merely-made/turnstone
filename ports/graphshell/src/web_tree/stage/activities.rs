@@ -1,4 +1,5 @@
 use super::*;
+use crate::controls::places::Role;
 use cambium::{PointerButton, PointerEvent, PointerPhase};
 use panes::ActivityPlacement as Place;
 use workbench::DropTarget;
@@ -6,19 +7,21 @@ use workbench::DropTarget;
 type Rect = (f32, f32, f32, f32);
 #[derive(Default)]
 pub(super) struct Interaction {
-    menu: Option<(&'static str, usize)>,
+    menu: Option<(Role, usize)>,
     press: Option<(i32, (f32, f32), bool)>,
     cue: Option<Rect>,
     targets: RefCell<Vec<(Rect, DropTarget)>>,
 }
 
-pub(super) fn place(page: &mut TreePage, role: &'static str, placement: Place) {
+pub(super) fn place(page: &mut TreePage, role: Role, placement: Place) {
     let Some(project) = page.product.as_ref().and_then(|p| p.project.as_ref()) else {
         return;
     };
     if !panes::activity_entries(project)
         .iter()
-        .any(|e| e.command == RailCommand::Pane(role))
+        .any(|e| matches!(e.command, RailCommand::Pane(id) if role==Role::Builtin(id)))
+        && !(crate::controls::places::admitted(project)
+            && page.bench.personal.library().title(role).is_some())
     {
         return;
     }
@@ -31,9 +34,19 @@ pub(super) fn place(page: &mut TreePage, role: &'static str, placement: Place) {
     match pane
         .stage
         .record
-        .activity(role, pane.stage.owner, destination)
+        .activity(&role.key(), pane.stage.owner, destination)
     {
         Ok(id) => {
+            if let Some(title) = page.bench.personal.library().title(role)
+                && let Some(tile) = pane
+                    .stage
+                    .record
+                    .layout
+                    .workspace_mut()
+                    .and_then(|f| f.workspace.tile_mut(TileId(id.0)))
+            {
+                tile.title = title;
+            }
             pane.stage.dirty = true;
             if window {
                 if pane.stage.detached.is_some() {
@@ -61,7 +74,7 @@ pub(in crate::web_tree) fn cancel(page: &mut TreePage) -> bool {
     active
 }
 
-fn pointer(page: &mut TreePage, role: &'static str, event: PointerEvent) {
+fn pointer(page: &mut TreePage, role: Role, event: PointerEvent) {
     let Some(pane) = &mut page.forme else { return };
     let interaction = &mut pane.stage.activities;
     match (event.phase, event.button) {
@@ -134,7 +147,7 @@ fn pointer(page: &mut TreePage, role: &'static str, event: PointerEvent) {
     }
 }
 
-pub(super) fn source(control: Child, role: &'static str) -> Child {
+pub(super) fn source(control: Child, role: Role) -> Child {
     Box::new(
         on_key(
             on_pointer(

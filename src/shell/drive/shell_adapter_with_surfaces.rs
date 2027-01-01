@@ -79,7 +79,7 @@ impl Shell {
                         }
                     },
                     Some(PaneContent::Registered(kind))
-                        if kind.as_str() == crate::panes::kind::SETTINGS =>
+                        if crate::controls::places::editor(kind.as_str()) =>
                     {
                         if let Some(pane) = self.renderers.settings.get(&id) {
                             guards.push(("settings", rect, pane.dom_ref()));

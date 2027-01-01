@@ -19,6 +19,8 @@ pub(crate) struct Origin {
 }
 #[derive(Default)]
 struct State {
+    desk: crate::controls::workflows::Desk,
+    offers: BTreeMap<String, String>,
     path: Option<PathBuf>,
     current: Arc<Library>,
     previous: Vec<Arc<Library>>,
@@ -43,6 +45,18 @@ impl Default for Personal {
     }
 }
 impl Personal {
+    pub(crate) fn desk<T>(&self, f: impl FnOnce(&mut crate::controls::workflows::Desk) -> T) -> T {
+        f(&mut self.0.lock().unwrap().desk)
+    }
+    pub(crate) fn presented(&self) -> Arc<Library> {
+        let lib = self.library();
+        if lib.targets.is_empty() {
+            lib
+        } else {
+            self.desk(|d| Arc::new(lib.presented(&d.sources)))
+        }
+    }
+
     pub fn open(root: &Path) -> Self {
         let handle = Self::default();
         let path = root.join("personal-controls");
@@ -94,16 +108,41 @@ impl Personal {
     pub fn take_edit(&self) -> Option<String> {
         self.0.lock().unwrap().editing.take()
     }
+    pub fn refresh_offers(&self, app: &crate::app::App) {
+        let mut offers: BTreeMap<_, _> = app
+            .available_actions()
+            .into_iter()
+            .filter_map(|(label, a)| Some((crate::action::placement_id(&a)?, label)))
+            .collect();
+        for entry in crate::panes::activity_entries(&app.project) {
+            if let crate::panes::RailCommand::Pane(role) = entry.command {
+                offers.insert(
+                    format!("activity:{role}"),
+                    format!("Switch to {}", entry.name),
+                );
+            }
+        }
+        self.0.lock().unwrap().offers = offers;
+    }
     pub fn commands(&self) -> BTreeMap<String, String> {
         let mut commands: BTreeMap<_, _> = crate::action::palette_actions()
             .iter()
             .filter_map(|(label, action)| {
-                Some((
-                    crate::action::shared_command_id(action)?.to_owned(),
-                    label.clone(),
-                ))
+                Some((crate::action::placement_id(action)?, label.clone()))
             })
             .collect();
+        for (title, kind) in crate::panes::runtime_palette_entries() {
+            commands.insert(format!("pane:{}", kind.as_str()), title);
+        }
+        commands.extend(self.0.lock().unwrap().offers.clone());
+        commands.extend(self.library().published());
+        for (id, title) in [
+            ("page:zoom-in", "Increase page zoom"),
+            ("page:zoom-out", "Decrease page zoom"),
+            ("page:zoom-reset", "Reset page zoom"),
+        ] {
+            commands.insert(id.into(), title.into());
+        }
         if let Some(packs) = self.packs() {
             for c in packs.commands_for(APP_TARGET) {
                 commands.entry(c.id).or_insert(c.label);
@@ -112,7 +151,7 @@ impl Personal {
         commands
     }
     pub fn shortcut(&self, chord: KeyChord) -> Option<String> {
-        self.library()
+        self.presented()
             .definitions
             .values()
             .flat_map(|g| &g.members)
@@ -267,6 +306,41 @@ impl crate::app::App {
     }
 
     pub(crate) fn surface_action(&self, id: &str) -> Option<Action> {
+        if id.starts_with("bound:") {
+            return self.targeted(id);
+        }
+        if let Some(name) = id.strip_prefix("activity:") {
+            return crate::panes::activity_entries(&self.project)
+                .into_iter()
+                .find_map(|e| match e.command {
+                    crate::panes::RailCommand::Pane(role) if role == name => Some(
+                        Action::Activity(role.into(), crate::panes::ActivityPlacement::Base),
+                    ),
+                    _ => None,
+                });
+        }
+        if let Some(key) = id.strip_prefix("workflow:") {
+            self.personal.library().workflow(key).ok()?;
+        }
+        if id.starts_with("workflow:") || id.starts_with("circuit:") {
+            return Some(Action::InvokeNamed(id.into()));
+        }
+        if let Some(ask) = super::native::zoom(id) {
+            let member = self.browser_command_target()?.0;
+            if !self.page_zoom_offered(member) {
+                return None;
+            }
+            return Some(Action::PageZoomSet {
+                target: crate::action::PageZoomTarget {
+                    member,
+                    session: self.focused_surface_session(member),
+                },
+                ask,
+            });
+        }
+        if let Some((role, placement)) = self.personal.library().view_command(id) {
+            return Some(Action::Activity(role, placement));
+        }
         let catalog = self.command_catalog();
         let command = catalog.set.get(id)?;
         if command.disabled_reason.is_some() {
@@ -274,7 +348,7 @@ impl crate::app::App {
         }
         let action = catalog.action(id)?;
         if matches!(action,Action::RunPackCommand{id:pack} if pack==id)
-            || crate::action::shared_command_id(action) == Some(id)
+            || crate::action::placement_id(action).as_deref() == Some(id)
         {
             Some(action.clone())
         } else {

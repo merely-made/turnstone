@@ -50,6 +50,7 @@ impl Default for Record {
 }
 #[derive(Default)]
 struct Store {
+    desk: crate::controls::workflows::Desk,
     owner: Option<(IndexedDbBackend, String)>,
     current: Record,
     commands: BTreeMap<String, String>,
@@ -129,6 +130,18 @@ async fn read(store: &IndexedDbBackend, key: &str) -> Result<Record, String> {
     Ok(value)
 }
 impl Personal {
+    pub(crate) fn desk<T>(&self, f: impl FnOnce(&mut crate::controls::workflows::Desk) -> T) -> T {
+        f(&mut self.0.borrow_mut().desk)
+    }
+    pub(crate) fn presented(&self) -> Rc<Library> {
+        let lib = self.library();
+        if lib.targets.is_empty() {
+            lib
+        } else {
+            self.desk(|d| Rc::new(lib.presented(&d.sources)))
+        }
+    }
+
     pub(crate) async fn load(
         owner: Option<(IndexedDbBackend, String)>,
         commands: BTreeMap<String, String>,
@@ -155,6 +168,9 @@ impl Personal {
     pub fn commands(&self) -> BTreeMap<String, String> {
         let s = self.0.borrow();
         let mut c = s.commands.clone();
+        if c.contains_key("ui:customize") {
+            c.extend(s.current.layout.published());
+        }
         c.extend(
             s.current
                 .scripts

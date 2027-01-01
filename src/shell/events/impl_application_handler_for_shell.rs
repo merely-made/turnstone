@@ -110,6 +110,15 @@ impl ApplicationHandler for Shell {
         #[cfg(feature = "audio")]
         let active = active || self.audio.has_recorder();
         let now = std::time::Instant::now();
+        if let Some(cmd) = self
+            .renderers
+            .settings
+            .values_mut()
+            .find_map(|p| p.poll_member(now))
+        {
+            self.invoke_named(cmd);
+            self.request_redraw();
+        }
         if self.chrome.poll_history(now) {
             if let Some(id)=self.chrome.take_held_command(){self.invoke_named(id);}
             self.request_redraw();
@@ -119,6 +128,12 @@ impl ApplicationHandler for Shell {
             .deadline(active, now)
             .into_iter()
             .chain(self.chrome.history_deadline())
+            .chain(
+                self.renderers
+                    .settings
+                    .values()
+                    .filter_map(|p| p.hold_deadline()),
+            )
             .chain(self.document_clock.deadline(now))
             .chain(std::iter::once(self.engine_pack_poll))
             .min()

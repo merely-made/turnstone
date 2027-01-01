@@ -3,6 +3,9 @@
 **Status: native and web integration, 2026-12-30.** Turnstone consumption of
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-14_command_surfaces_plan.md`
 C6c and C6d (D29–D38). The shared plan owns the rulings.
+See [command workspaces](2026-12-31_command_workspaces_plan.md) for
+D40–D42, which extend this editor with independent views, target rules,
+the live command catalog and local workflows.
 [Notebook operations](2026-12-30_authoring_commands_plan.md) own clip
 validation and completion. Keep their named commands independent of placement.
 

@@ -24,7 +24,10 @@ fn study() -> Study {
         app.graph_runtimes.focused_member().unwrap()
     });
     let [a, b, c, _, x] = members;
-    app.update(Action::Activity(kind::WORKBENCH, ActivityPlacement::Base));
+    app.update(Action::Activity(
+        kind::WORKBENCH.into(),
+        ActivityPlacement::Base,
+    ));
     let pane = app.active_pane.unwrap();
     app.workbench_for_pane_mut(pane)
         .unwrap()
@@ -240,7 +243,7 @@ fn opening_from_arrange_records_the_reader_not_the_selection_and_resume_keeps_fo
         root: _root,
     } = study();
     app.update(Action::Activity(
-        crate::panes::kind::ARRANGE,
+        crate::panes::kind::ARRANGE.into(),
         ActivityPlacement::Beside,
     ));
     let peer = app.active_pane;

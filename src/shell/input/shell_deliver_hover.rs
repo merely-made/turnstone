@@ -76,6 +76,20 @@ impl Shell {
 
     pub(in super::super) fn deliver_move(&mut self, x: f32, y: f32) {
         self.chrome.move_history(None, x, y);
+        if let Some(id) = self
+            .renderers
+            .settings
+            .iter()
+            .find_map(|(id, p)| p.pressing_member().then_some(*id))
+        {
+            let plan = self.surface_plan();
+            let local = crate::surface::hit_test(&plan, self.app.focus, x, y)
+                .filter(|h| h.kind == crate::surface::SurfaceKind::Pane(id))
+                .map(|h| h.local);
+            if let Some(p) = self.renderers.settings.get_mut(&id) {
+                p.member_motion(local);
+            }
+        }
         if self.move_contributed_pointer(0, x, y) {
             return;
         }

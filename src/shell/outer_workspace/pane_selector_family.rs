@@ -10,7 +10,7 @@ pub(super) fn pane_selector_family(content: Option<&crate::panes::PaneContent>) 
         Some(PaneContent::Overmap(_)) => "overmap",
         Some(PaneContent::Registered(kind)) => match kind.as_str() {
             crate::panes::kind::TRANSCRIPT => "transcript",
-            crate::panes::kind::SETTINGS => "settings",
+            key if crate::controls::places::editor(key) => "settings",
             crate::panes::kind::ARRANGE => "arrange",
             crate::panes::kind::PUBLISHING => "publishing",
             crate::panes::kind::SHARED_KNOT => "shared-knot",

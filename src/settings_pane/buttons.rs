@@ -32,6 +32,7 @@ pub(super) const LABELS: [&str; 12] = [
 ];
 
 pub(crate) struct Draft {
+    targets: std::collections::BTreeMap<String, crate::controls::subjects::Target>,
     base: u64,
     group: Group,
     placement: String,
@@ -94,6 +95,7 @@ impl Draft {
         };
         let mut d = Self {
             base: l.revision,
+            targets: l.targets.clone(),
             group,
             placement: placement.map_or(String::new(), |p| p.id.clone()),
             nav,
@@ -204,6 +206,13 @@ fn apply(s: &mut SettingsState, detach: bool, place: bool) -> Result<(), String>
                 member.binding.shortcut.clear();
             }
         }
+        for (source, member) in d.group.members.iter().zip(&g.members) {
+            if let Some(t) = d.targets.get(&source.key) {
+                next.targets.insert(member.key.clone(), t.clone());
+            } else {
+                next.targets.remove(&member.key);
+            }
+        }
         g.name = g
             .members
             .iter()
@@ -295,6 +304,18 @@ fn usage(lib: &Library, id: &str) -> String {
 fn library(s: &SettingsState, l: &Library) -> SettingsView {
     let mut out = vec![
         title("Buttons"),
+        row(vec![
+            command_link(
+                "Workflows",
+                &crate::controls::places::Role::Builtin(crate::controls::places::WORKFLOWS)
+                    .command("open"),
+            ),
+            command_link(
+                "Personal panes",
+                &crate::controls::places::Role::Builtin(crate::controls::places::PICKER)
+                    .command("open"),
+            ),
+        ]),
         row(vec![
             press("New button", "create-button", |s| start(s, "new")),
             press("Back and Forward", "customize-navigation", |s| {
@@ -442,6 +463,9 @@ pub(super) fn view(s: &SettingsState, d: &Draft) -> SettingsView {
         ));
     }
     out.push(row(binding));
+    if !d.nav {
+        out.push(targets(s, d));
+    }
     if !d.scripted || d.pick != CLICK {
         out.push(field_at(d.pick));
     }
@@ -501,3 +525,5 @@ pub(super) fn view(s: &SettingsState, d: &Draft) -> SettingsView {
     out.extend(visuals::appearance(d));
     stack(out)
 }
+
+include!("target_picker.rs");

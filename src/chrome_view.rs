@@ -58,7 +58,10 @@ pub enum ChromeIntent {
     KeepNode(uuid::Uuid),
     PageMedia(uuid::Uuid, crate::action::PageMediaCommand),
     Address,
-    Activity(&'static str, crate::panes::ActivityPlacement),
+    Activity(
+        crate::controls::places::Role,
+        crate::panes::ActivityPlacement,
+    ),
     WorkspaceMap(bool),
     Tool(String),
     ResourceNeighborhood,
@@ -200,7 +203,7 @@ struct FormeFieldControl {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ChromeMenu {
     History(HistoryDirection),
-    Activity(&'static str, u32),
+    Activity(crate::controls::places::Role, u32),
     Panes,
     Connections,
     ConnectionReport,

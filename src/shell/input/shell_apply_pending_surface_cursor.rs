@@ -64,13 +64,28 @@ impl Shell {
             self.request_redraw();
             return;
         }
-        if button==MouseButton::Left &&
-            let Some(id)=self.renderers.settings.iter().find_map(|(id,v)|v.dragging_result().then_some(*id)){
-            let plan=self.surface_plan();
-            let local=crate::surface::hit_test(&plan,self.app.focus,x,y)
-                .filter(|hit|hit.kind==crate::surface::SurfaceKind::Pane(id)).map(|hit|hit.local);
-            if let Some(pane)=self.renderers.settings.get_mut(&id){pane.drop_result(local);}
-            self.request_redraw();return;
+        if button == MouseButton::Left
+            && let Some(id) = self
+                .renderers
+                .settings
+                .iter()
+                .find_map(|(id, v)| (v.dragging_result() || v.pressing_member()).then_some(*id))
+        {
+            let plan = self.surface_plan();
+            let local = crate::surface::hit_test(&plan, self.app.focus, x, y)
+                .filter(|hit| hit.kind == crate::surface::SurfaceKind::Pane(id))
+                .map(|hit| hit.local);
+            if let Some(pane) = self.renderers.settings.get_mut(&id) {
+                if pane.pressing_member() {
+                    if let Some(cmd) = pane.release_member(local) {
+                        self.invoke_named(cmd);
+                    }
+                } else {
+                    pane.drop_result(local);
+                }
+            }
+            self.request_redraw();
+            return;
         }
         let graph_capture = match captured {
             Some(crate::surface::SurfaceKind::Graph(pane)) => Some(pane),
@@ -296,6 +311,45 @@ impl Shell {
         }
         self.sync_content_placements();
         let plan = self.input_plan(window);
+        {
+            use inker::PointerPhase::*;
+            let hit = crate::surface::hit_test(&plan, self.app.focus, x, y);
+            let finger = host_id as u64;
+            if phase == Down
+                && let Some(hit) = hit
+                && let crate::surface::SurfaceKind::Pane(id) = hit.kind
+                && self
+                    .renderers
+                    .settings
+                    .get_mut(&id)
+                    .is_some_and(|p| p.start_touch(finger, hit.local))
+            {
+                return;
+            }
+            if let Some((id, pane)) = self
+                .renderers
+                .settings
+                .iter_mut()
+                .find(|(_, p)| p.member_touch(finger))
+            {
+                let at = hit
+                    .filter(|h| h.kind == crate::surface::SurfaceKind::Pane(*id))
+                    .map(|h| h.local);
+                match phase {
+                    Move => pane.member_motion(at),
+                    Up => {
+                        if let Some(cmd) = pane.release_member(at) {
+                            self.invoke_named(cmd)
+                        }
+                    },
+                    Cancel => {
+                        pane.cancel_result_drag();
+                    },
+                    _ => {},
+                }
+                return;
+            }
+        }
         if self.touch_input.deliver(
             &mut self.content_sessions.pool,
             &plan,

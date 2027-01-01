@@ -22,7 +22,14 @@ mod site_controls;
 mod site_data_controls;
 
 pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
-    let content=if state.bench.active() || state.bench.buttons.is_some(){
+    if let Some(role) = state.bench.role {
+        return Box::new(
+            el::<_, SettingsState, ()>("div", block_view::dedicated(state, role))
+                .attr("class", "pane settings-pane")
+                .attr("style", crate::panes::WHOLE_SLOT),
+        );
+    }
+    let content = if state.bench.active() || state.bench.buttons.is_some() {
         block_view::body(state)
     }else{application(state)};
     Box::new(el::<_,SettingsState,()>("div",(block_view::header(state),content,

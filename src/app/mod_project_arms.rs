@@ -28,10 +28,23 @@ impl App {
     }
 
     pub(crate) fn runtime_pane_rows(&self) -> Vec<(String, crate::action::Action)> {
-        crate::panes::runtime_palette_entries()
+        use crate::{action::Action, controls::places::*, panes::ActivityPlacement as Place};
+        let mut rows: Vec<_> = crate::panes::runtime_palette_entries()
             .into_iter()
-            .map(|(label, kind)| (label, crate::action::Action::SummonPane(kind)))
-            .collect()
+            .map(|(label, kind)| (label, Action::SummonPane(kind)))
+            .collect();
+        if admitted(&self.project) {
+            let lib = self.personal.library();
+            for (role, name) in lib.views() {
+                if matches!(role, Role::Personal(_)) {
+                    rows.push((format!("Open {name}"), Action::Activity(role, Place::Base)));
+                }
+            }
+            for program in &lib.workflows {
+                rows.push((lib.workflow_label(program), Action::InvokeNamed(program.command())));
+            }
+        }
+        rows
     }
 
     pub(super) fn run_mod_project(&mut self, step: Step) -> Vec<Effect> {

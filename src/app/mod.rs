@@ -16,6 +16,7 @@ use crate::{browse, session};
 
 pub(crate) mod collections;
 mod activity;
+mod control_request;
 mod files;
 mod filtering;
 pub(crate) mod not_shown;

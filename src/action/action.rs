@@ -363,7 +363,10 @@ pub enum Action {
     },
     OpenInWorkbench,
     FocusMap,
-    Activity(&'static str, crate::panes::ActivityPlacement),
+    Activity(
+        crate::controls::places::Role,
+        crate::panes::ActivityPlacement,
+    ),
     SetWorkspaceMap(bool),
     ReadGraphMember(uuid::Uuid),
     NavigateRelationship(crate::relationship_navigation::RelationshipTarget),

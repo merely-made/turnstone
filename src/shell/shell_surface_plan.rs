@@ -226,7 +226,7 @@ impl Shell {
                     out.extend(pane.take_read_actions());
                 }
             },
-            PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::SETTINGS => {
+            PaneContent::Registered(kind) if crate::controls::places::editor(kind.as_str()) => {
                 if let Some(pane) = self.renderers.settings.get_mut(&pane_id) {
                     input!(pane);
                 }

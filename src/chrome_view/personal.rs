@@ -354,3 +354,20 @@ impl ChromeSurfaces {
         None
     }
 }
+
+pub(super) fn pane_rows(state: &ChromeState, rows: &mut Vec<ChromeView>) {
+    if crate::controls::places::admitted(&state.project) {
+        use crate::controls::places::*;
+        for (role, name) in std::iter::once((Role::Builtin(PICKER), "Personal panes…".into()))
+            .chain(state.personal.views())
+        {
+            rows.push(browser_button(
+                &name,
+                Some(ChromeIntent::Activity(
+                    role,
+                    crate::panes::ActivityPlacement::Base,
+                )),
+            ));
+        }
+    }
+}

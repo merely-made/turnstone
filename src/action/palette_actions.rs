@@ -2,6 +2,20 @@ use super::*;
 
 pub fn palette_actions() -> Vec<(String, Action)> {
     let mut actions = vec![
+        (
+            "Open workflows",
+            Action::Activity(
+                crate::controls::places::WORKFLOWS.into(),
+                crate::panes::ActivityPlacement::Base,
+            ),
+        ),
+        (
+            "Personal panes",
+            Action::Activity(
+                crate::controls::places::PICKER.into(),
+                crate::panes::ActivityPlacement::Base,
+            ),
+        ),
         shared(Action::NavBack),
         shared(Action::NavForward),
         ("Back history",Action::HistoryMenu(false)),

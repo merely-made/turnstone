@@ -151,6 +151,17 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
             }
         }
         personal::toolbar::options(page, &mut overflow);
+        if page.bench.personal.commands().contains_key("ui:customize") {
+            use crate::controls::places::*;
+            for (role, name) in std::iter::once((Role::Builtin(PICKER), "Personal panes…".into()))
+                .chain(page.bench.personal.library().views())
+            {
+                overflow.push(control(&name, ShellControl::default(), move |page| {
+                    page.instrument.panes_open = false;
+                    super::stage::place_view(page, role, turnstone::panes::ActivityPlacement::Base)
+                }));
+            }
+        }
         overflow.extend([
             super::focus_card::selection_control(page),
             control(

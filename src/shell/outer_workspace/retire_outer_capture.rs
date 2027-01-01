@@ -19,7 +19,7 @@ pub(in super::super) fn retire_outer_capture(
 #[test]
 fn a_rail_drag_is_cancelled_by_its_own_window_only() {
     let mut capture = Some(OuterCapture::Activity {
-        role: crate::panes::kind::ROSTER,
+        role: crate::panes::kind::ROSTER.into(),
         start: (12., 42.),
         dragged: true,
         size: (1280, 720),

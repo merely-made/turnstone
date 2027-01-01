@@ -72,6 +72,29 @@ impl SavedProduct {
     pub(in crate::web_tree) fn control_catalog(&self) -> &CommandSet {
         &self.commands.set
     }
+    pub(in crate::web_tree) fn sync_view_commands(
+        &mut self,
+        c: &std::collections::BTreeMap<String, String>,
+    ) {
+        let old: Vec<_> = self
+            .commands
+            .set
+            .commands()
+            .iter()
+            .filter(|e| {
+                super::super::personal::dispatch::published(&e.id) && !c.contains_key(&e.id)
+            })
+            .map(|e| e.id.clone())
+            .collect();
+        for id in old {
+            self.commands.set.unregister(&id);
+        }
+        for (id, label) in c {
+            if super::super::personal::dispatch::published(id) {
+                self.register_control(id, label);
+            }
+        }
+    }
     pub(in crate::web_tree) fn register_control(&mut self, id: &str, label: &str) {
         self.commands
             .set

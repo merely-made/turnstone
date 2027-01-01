@@ -92,6 +92,18 @@ impl Shell {
                 c.route().decision.engine_id.as_str(),
                 inker::routing::ENGINE_WELD_CHROMIUM | inker::routing::ENGINE_SCRYING_WEB)))
         });
+        if button == MouseButton::Right
+            && let Some(hit) = hit
+            && let crate::surface::SurfaceKind::Pane(id) = hit.kind
+            && let Some(cmd) = self
+                .renderers
+                .settings
+                .get(&id)
+                .and_then(|p| p.member_action(hit.local, None))
+        {
+            self.invoke_named(cmd);
+            return;
+        }
         if !native_context && dispatch_primary_context_press(self, button, hit, (x, y)) {
             return;
         }
@@ -325,7 +337,7 @@ impl Shell {
                                 }
                             },
                             Some(PaneContent::Registered(kind))
-                                if kind.as_str() == crate::panes::kind::SETTINGS =>
+                                if crate::controls::places::editor(kind.as_str()) =>
                             {
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (

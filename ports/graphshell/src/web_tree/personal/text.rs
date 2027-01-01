@@ -25,6 +25,9 @@ pub(in crate::web_tree) fn focused_text(
         };
     }
     match label.as_str() {
+        "Workflow TOML" => slot!(|p| &p.bench.circuit.toml, |p| &mut p.bench.circuit.toml),
+        "Workflow name" => slot!(|p| &p.bench.circuit.name, |p| &mut p.bench.circuit.name),
+        "Operation or value" => slot!(|p| &p.bench.circuit.search, |p| &mut p.bench.circuit.search),
         "Search settings" => slot!(|p| &p.bench.search, |p| &mut p.bench.search),
         "Name a query or pane" => slot!(|p| &p.bench.name, |p| &mut p.bench.name),
         "Find in this pane" | "Query name" => {

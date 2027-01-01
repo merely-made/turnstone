@@ -111,8 +111,18 @@ impl Target {
     }
 }
 
-fn group(p: &TreePage, group: Group, place: &str, enabled: Vec<bool>, nav: bool) -> Child {
-    let (w, h) = group.style.toolbar_size(group.division, nav);
+pub(super) fn group(
+    p: &TreePage,
+    group: Group,
+    place: &str,
+    enabled: Vec<bool>,
+    nav: bool,
+) -> Child {
+    let (w, h) = if place.starts_with("panel:") {
+        (group.style.width as f32, group.style.height as f32)
+    } else {
+        group.style.toolbar_size(group.division, nav)
+    };
     let t = Rc::new(Target {
         place: place.into(),
         group,
@@ -228,7 +238,8 @@ pub(in crate::web_tree) fn append(
     row: &mut Vec<Child>,
     overflow: &mut Vec<Child>,
 ) {
-    let l = p.bench.personal.library();
+    requests::refresh(p);
+    let l = p.bench.personal.presented();
     let mut room = if compact {
         0.
     } else {
@@ -268,7 +279,8 @@ pub(in crate::web_tree) fn options(p: &TreePage, items: &mut Vec<Child>) {
     {
         items.push(action("Customize buttons", "ui:customize"));
     }
-    let l = p.bench.personal.library();
+    requests::refresh(p);
+    let l = p.bench.personal.presented();
     if l.compass.style.is_some() {
         for (name, id) in dispatch::LOCAL[2..4]
             .iter()
@@ -294,7 +306,8 @@ pub(in crate::web_tree) fn compass(
     p: &TreePage,
     c: &ScopeControls<HistoryTarget>,
 ) -> Option<Child> {
-    let l = p.bench.personal.library();
+    requests::refresh(p);
+    let l = p.bench.personal.presented();
     let compass = &l.compass;
     let mut g = Group {
         id: "navigation".into(),

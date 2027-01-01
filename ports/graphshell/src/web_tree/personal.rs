@@ -9,6 +9,8 @@ type SettingsView = Child;
 
 #[path = "../../../../src/settings_pane/bench.rs"]
 mod bench;
+#[path="../../../../src/settings_pane/workflow_ui.rs"]
+mod workflow_ui;
 #[path = "../../../../src/settings_pane/block_view.rs"]
 mod block_view;
 mod blocks;
@@ -16,11 +18,12 @@ mod blocks;
 mod buttons;
 #[path = "../../../../src/settings_pane/controls_ui.rs"]
 mod controls_ui;
-mod dispatch;
+pub(super) mod dispatch;
 mod drag;
 #[path = "../../../../src/settings_pane/prose.rs"]
 mod prose;
 mod text;
+mod requests;
 pub(super) mod toolbar;
 pub(super) use bench::Bench;
 pub(super) use dispatch::{handles, shortcut};
@@ -50,6 +53,9 @@ pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surf
                 entry.command
                     == turnstone::panes::RailCommand::Pane(turnstone::panes::kind::SETTINGS)
             });
+        for entry in turnstone::panes::activity_entries(project) {
+            p.register_control(&requests::rail_id(entry.command), entry.name);
+        }
         for (id, label) in dispatch::LOCAL {
             if id != "ui:customize" || settings {
                 p.register_control(id, label)
@@ -64,6 +70,7 @@ pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surf
     }
     let handle = Personal::load(owner, commands).await;
     if let Some(p) = product {
+        p.sync_view_commands(&handle.commands());
         for s in handle.scripts() {
             p.register_control(&s.id, &s.name);
         }
@@ -107,6 +114,7 @@ pub(super) fn poll(p: &mut TreePage) {
                 p.bench.prose.remove(&id);
             }
             if let Some(product) = &mut p.product {
+                product.sync_view_commands(&p.bench.personal.commands());
                 for s in p.bench.personal.scripts() {
                     product.register_control(&s.id, &s.name);
                 }
@@ -124,7 +132,15 @@ pub(super) fn measure(ctx: &mut AppCtx<TreePage, Logic, Child>) {
     drag::measure(ctx)
 }
 
+pub(super) fn dedicated(page: &TreePage, role: &str) -> Child {
+    requests::refresh(page);
+    drag::wrap(vec![block_view::dedicated(
+        page,
+        crate::controls::places::Role::parse(role).unwrap(),
+    )])
+}
 pub(super) fn view(page: &TreePage) -> Child {
+    requests::refresh(page);
     let mut parts = vec![block_view::header(page)];
     parts.push(if page.bench.active() || page.bench.buttons.is_some() {
         block_view::body(page)

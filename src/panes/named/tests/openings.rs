@@ -204,7 +204,7 @@ fn native_followers_see_the_restored_read_not_map_and_a_pin_still_wins() {
     app.update(Action::OpenAddress("https://named.test/b".into()));
     app.update(Action::OpenInWorkbench);
     let b = app.focused_read_target().unwrap();
-    app.update(Action::Activity(kind::GRAPH, Base));
+    app.update(Action::Activity(kind::GRAPH.into(), Base));
     let map = app.active_pane.unwrap();
     let a = app
         .with_graph_pane(map, |canvas| {
@@ -214,11 +214,11 @@ fn native_followers_see_the_restored_read_not_map_and_a_pin_still_wins() {
         .unwrap();
     app.graph_pane_select_member(map, a);
     app.publish_graph_context(map);
-    app.update(Action::Activity(kind::INSPECTOR, Beside));
+    app.update(Action::Activity(kind::INSPECTOR.into(), Beside));
     let inspect = app.active_pane.unwrap();
     assert_eq!(app.follower_context(inspect).unwrap().member, Some(a));
     save_notes(&mut app);
-    app.update(Action::Activity(kind::WORKBENCH, Base));
+    app.update(Action::Activity(kind::WORKBENCH.into(), Base));
     app.update(Action::NamedArrangement(Command::Open("Notes".into())));
     assert_eq!(app.primary_publisher(), Some(b.pane));
     assert_eq!(
@@ -267,12 +267,12 @@ fn desktop_read_restores_b_and_c_after_a_without_moving_the_map() {
             .visit(&format!("https://named.test/{path}"));
         app.graph_runtimes.focused_member().unwrap()
     });
-    app.update(Action::Activity(kind::WORKBENCH, Base));
+    app.update(Action::Activity(kind::WORKBENCH.into(), Base));
     let read = app.active_pane.unwrap();
     app.workbench_for_pane_mut(read)
         .unwrap()
         .open_split(&[b, c]);
-    app.update(Action::Activity(kind::GRAPH, Base));
+    app.update(Action::Activity(kind::GRAPH.into(), Base));
     let map = app.active_pane.unwrap();
     save_notes(&mut app);
     app.graph_pane_select_member(map, a);

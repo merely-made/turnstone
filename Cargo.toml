@@ -45,6 +45,7 @@ url = "2.5"
 serde = { version = "1", features = ["derive"] }
 incipit = { workspace = true, features = ["application", "graph"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+toml = "1"
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -220,7 +221,6 @@ sheet-leaf = { workspace = true, features = ["surface-theme"] }
 # Parse personal command drafts with the pack runtime's compiler, without running Lua.
 didgeridoo = { version = "0.5.0", git = "https://github.com/merely-made/didgeridoo", branch = "main", default-features = false }
 command-packs = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-toml = "1"
 similar = ">=2.7.0"
 
 [build-dependencies]

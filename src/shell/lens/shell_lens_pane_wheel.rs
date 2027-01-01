@@ -24,6 +24,16 @@ impl Shell {
         let SurfaceKind::Pane(pane) = hit.kind else {
             return false;
         };
+        if dy != 0.
+            && let Some(cmd) = self
+                .renderers
+                .settings
+                .get(&pane)
+                .and_then(|p| p.member_action(hit.local, Some(dy > 0.)))
+        {
+            self.invoke_named(cmd);
+            return true;
+        }
         let redraw = if let Some(surface) = self.renderers.contributed.get_mut(pane) {
             surface.wheel(dx, dy, hit.local.0, hit.local.1)
                 == crate::contributed_surface::SurfaceRequest::Redraw

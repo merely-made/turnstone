@@ -103,6 +103,7 @@ set.
 ## Current implementation plans and product direction
 
 - [Back and Forward menus](2026-12-30_back_menu_plan.md): tab pages and layout crossings on the compass (synthesis D128–D129).
+- [Commands, personal panes and workflows](2026-12-31_command_workspaces_plan.md): command coverage, pane placement, targets and workflow authoring across hosts.
 - [Personal controls and block panes](2026-12-30_personal_controls_plan.md): Turnstone adoption of command surfaces C6c and C6d.
 - [Authoring commands](2026-12-30_authoring_commands_plan.md): bind an exact source and note to a clip command and report owner completion.
 - [Arrangement history](2026-12-30_arrangement_history_plan.md): one compass step for a named Open, with each tab’s own history intact (synthesis D127).

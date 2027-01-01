@@ -140,6 +140,9 @@ impl PaneDefinition {
     }
 
     pub fn legacy_content(&self) -> Option<PaneContent> {
+        if crate::controls::places::Role::parse(&self.id).is_some() {
+            return Some(PaneContent::Registered(self.kind_id()));
+        }
         self.content_factory.map(|factory| factory())
     }
 }

@@ -291,6 +291,7 @@ pub(super) fn append_navigation_menu(
                 rows.push(browser_button("Open in new window", Some(ChromeIntent::Activity(id, Window))));
             },
             ChromeMenu::Panes => {
+                super::personal::pane_rows(state, &mut rows);
                 rows.extend(super::tab_history_rows(state));
                 let toolbar = super::toolbar::Row::new(state, win);
                 rows.extend(super::personal::menu(state,toolbar.personal));

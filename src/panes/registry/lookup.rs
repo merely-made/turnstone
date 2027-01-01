@@ -6,6 +6,14 @@ use super::{
 };
 
 pub fn pane_definition(id: &str) -> Option<DefinitionRef> {
+    if let Some(role)=crate::controls::places::Role::parse(id) {
+        let mut def=BUILTIN_PANES.iter().find(|d|d.id==super::kind::SETTINGS)?.clone();
+        def.id=Cow::Owned(id.into());
+        def.display_name=Cow::Borrowed(role.label());
+        def.palette=None;
+        def.content_factory=None;
+        return Some(DefinitionRef::Runtime(std::sync::Arc::new(def)))
+    }
     BUILTIN_PANES
         .iter()
         .find(|definition| definition.id == id)
@@ -41,6 +49,9 @@ pub fn pane_palette_entries() -> Vec<(String, PaneKindId)> {
 }
 
 pub fn legacy_pane_content(id: &PaneKindId) -> Option<PaneContent> {
+    if crate::controls::places::Role::parse(id.as_str()).is_some() {
+        return Some(PaneContent::Registered(id.clone()));
+    }
     pane_definition(id.as_str())?.legacy_content()
 }
 

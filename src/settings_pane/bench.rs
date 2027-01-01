@@ -11,12 +11,16 @@ use std::{
 
 pub(crate) struct Bench {
     pub personal: personal::Personal,
+    pub role: Option<crate::controls::places::Role>,
+    pub circuit: workflow_ui::Editor,
     pub search: TextInput,
     pub name: TextInput,
     pub query: Query,
     pub advanced: bool,
     pub panel: String,
     pub editing_panel: bool,
+    pub editing_view: String,
+    pub adding_view: String,
     pub prose: BTreeMap<String, prose::Draft>,
     pub target: String,
     pub expanded: BTreeSet<String>,
@@ -50,12 +54,16 @@ impl Bench {
     pub fn empty(personal: personal::Personal) -> Self {
         Self {
             personal,
+            role: None,
+            circuit: Default::default(),
             search: TextInput::new(""),
             name: TextInput::new(""),
             query: Query::default(),
             advanced: false,
             panel: String::new(),
             editing_panel: false,
+            editing_view: String::new(),
+            adding_view: String::new(),
             prose: Default::default(),
             target: String::new(),
             expanded: BTreeSet::new(),

@@ -228,7 +228,7 @@ mod tests {
     fn a_press_that_shows_another_place_gives_the_keys_away() {
         assert!(goes_elsewhere(&ChromeIntent::Address));
         assert!(goes_elsewhere(&ChromeIntent::Activity(
-            kind::GRAPH,
+            kind::GRAPH.into(),
             crate::panes::ActivityPlacement::Base
         )));
         assert!(!goes_elsewhere(&ChromeIntent::Reload));

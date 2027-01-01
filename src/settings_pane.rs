@@ -233,9 +233,11 @@ mod composition;
 
 mod blocks;
 mod prose;
+mod members;
 mod result_drag;
 #[cfg(test)]
 mod block_tests;
+mod workflow_ui;
 mod buttons;
 mod controls_ui;
 mod view;
@@ -257,7 +259,8 @@ pub(crate) fn validate_record(
 }
 
 pub struct SettingsPane {
-    result_drag:Option<result_drag::Drag>,
+    member: Option<members::Press>,
+    result_drag: Option<result_drag::Drag>,
     dom: DomHandle,
     runner: SettingsRunner,
     scroll: crate::ui::PaneScroll,
@@ -306,7 +309,8 @@ impl SettingsPane {
             state,
         );
         Self {
-            result_drag:None,
+            member: None,
+            result_drag: None,
             mount: mount.clone(),
             dom,
             runner,
@@ -386,9 +390,11 @@ impl SettingsPane {
         self.flush_editor_commands();
         let focused=self.result_focus();
         self.runner.update(|state| {
-            state.bench.focused=focused;
-            if let Some(id)=state.bench.personal.take_edit() {
-                buttons::start(state,&id);
+            state.bench.focused = focused;
+            if state.bench.role.is_none()
+                && let Some(id) = state.bench.personal.take_edit()
+            {
+                buttons::start(state, &id);
             }
             commands::refresh_settings(state);
         });
@@ -465,8 +471,13 @@ impl SettingsPane {
             y,
             &self.scroll,
         );
+        if self.start_member(x,y){return}
         if let Some(node) = hit {
-            if self.start_result_drag(node,x,y,w,h){return;}
+            if self.result_attr(node, "data-group").is_some()
+                || self.start_result_drag(node, x, y, w, h)
+            {
+                return;
+            }
             let _: Vec<()> = self
                 .runner
                 .dispatch_click(node, cambium::PointerClick::at((x, y)));

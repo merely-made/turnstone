@@ -15,9 +15,23 @@ pub(super) const LOCAL: [(&str, &str); 5] = [
 ];
 
 pub(in crate::web_tree) fn handles(id: &str) -> bool {
-    id.starts_with("personal-") || LOCAL.iter().any(|(key, _)| *key == id)
+    id.starts_with("activity:")
+        || published(id)
+        || id.starts_with("personal-")
+        || LOCAL.iter().any(|(key, _)| *key == id)
+}
+pub(in crate::web_tree) fn published(id: &str) -> bool {
+    [
+        "pane-open:turnstone.",
+        "pane-beside:turnstone.",
+        "pane-window:turnstone.",
+        "workflow:",
+    ]
+    .iter()
+    .any(|p| id.starts_with(p))
 }
 pub(super) fn allowed(p: &TreePage, id: &str) -> bool {
+    if id.starts_with("bound:"){return requests::bound(p,id).is_some_and(|inner|allowed(p,inner))}
     !p.shared.remote_is_shown() && SavedProduct::control_offered(p, id)
 }
 
@@ -93,7 +107,8 @@ pub(in crate::web_tree) fn shortcut(
     let Some(key) = KeyChord::parse(&key) else {
         return false;
     };
-    let l = p.bench.personal.library();
+    requests::refresh(p);
+    let l = p.bench.personal.presented();
     let Some(found) = l
         .definitions
         .values()
@@ -125,7 +140,9 @@ impl TreePage {
         }
         true
     }
-    fn resolve_control(&mut self, id: &str) -> Result<(), String> {
+    pub(super) fn resolve_control(&mut self, id: &str) -> Result<(), String> {
+        if id.starts_with("circuit:")||id.starts_with("workflow:"){return self.workflow_request(id)}
+        if id.starts_with("bound:"){return self.resolve_control(requests::bound(self,id).ok_or("Target changed or unavailable")?)}
         if !allowed(self, id) {
             return Err(format!("Unavailable command: {id}"));
         }
@@ -171,6 +188,7 @@ impl TreePage {
                 return Err(format!("{} takes no arguments", call.id));
             }
             if call.id.starts_with("personal-")
+                || call.id.starts_with("workflow:")
                 || !script.grants.split_whitespace().any(|g| g == call.id)
                 || !allowed(self, &call.id)
             {
@@ -188,6 +206,11 @@ impl TreePage {
     fn dispatch_control(&mut self, id: &str) -> Result<(), String> {
         if !allowed(self, id) {
             return Err(format!("Unavailable command: {id}"));
+        }
+        if let Some(action)=requests::rail(self,id){stage::command(self,action);return Ok(())}
+        if let Some((role,placement))=self.bench.personal.library().view_command(id) {
+            stage::place_view(self,role,placement);
+            return Ok(());
         }
         match id {
             "ui:customize" => {

@@ -19,10 +19,11 @@ from urllib.request import urlopen
 from websockets.sync.client import connect
 
 shared = runpy.run_path(str(Path(__file__).with_name("run-shared-scales.py")))
+CommandWorkspaces = runpy.run_path(str(Path(__file__).with_name("command_workspaces.py")))["CommandWorkspaces"]
 root = Path(__file__).resolve().parents[1]
 
 
-class Product(shared["Browser"]):
+class Product(CommandWorkspaces, shared["Browser"]):
     def ready(self):
         for _ in range(480):
             time.sleep(0.25)
@@ -524,7 +525,8 @@ def run(args):
                 browser = Product(sock)
                 browser.send("Runtime.enable")
                 try:
-                    browser.exercise(url, args.out)
+                    exercise = browser.workspaces if args.workspaces else browser.exercise
+                    (browser.bindings if args.bindings else exercise)(url, args.out)
                 except Exception:
                     browser.shot("failure")
                     print(browser.events[-3:], flush=True)
@@ -538,6 +540,8 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--bindings", action="store_true")
+    parser.add_argument("--workspaces", action="store_true")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--chrome", required=True)
     parser.add_argument("--pkg", type=Path, default=root / "pkg")

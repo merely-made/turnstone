@@ -58,9 +58,15 @@ fn notebook_prompt_is_bound_to_the_source_not_the_read_activity() {
     let prompt = Uuid::new_v4();
     app.show_clip_destinations(prompt, vec!["First".into(), "Second".into()]);
     assert!(app.shell_transcript().replay(entry).is_none());
-    app.update(Action::Activity(kind::GRAPH, ActivityPlacement::Base));
+    app.update(Action::Activity(
+        kind::GRAPH.into(),
+        ActivityPlacement::Base,
+    ));
     assert!(check(&app, Some(admission), &original.text).is_ok());
-    app.update(Action::Activity(kind::WORKBENCH, ActivityPlacement::Base));
+    app.update(Action::Activity(
+        kind::WORKBENCH.into(),
+        ActivityPlacement::Base,
+    ));
     assert_eq!(app.active_pane, Some(pane));
     assert!(app.omnibar.open);
     open(&mut app);

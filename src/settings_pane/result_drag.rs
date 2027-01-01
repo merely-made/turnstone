@@ -10,7 +10,7 @@ pub(super) struct Drag {
 }
 
 impl SettingsPane {
-    fn result_attr(&self, node: NodeId, name: &str) -> Option<String> {
+    pub(super) fn result_attr(&self, node: NodeId, name: &str) -> Option<String> {
         let dom = self.dom.borrow();
         std::iter::successors(Some(node), |n| dom.parent(*n)).find_map(|n| {
             dom.attribute(n, &Namespace::default(), &LocalName::from(name))
@@ -42,7 +42,7 @@ impl SettingsPane {
         self.result_drag.is_some()
     }
     pub(crate) fn cancel_result_drag(&mut self) -> bool {
-        self.result_drag.take().is_some()
+        self.member.take().is_some() | self.result_drag.take().is_some()
     }
     pub(crate) fn drop_result(&mut self, at: Option<(f32, f32)>) {
         let Some(Drag {

@@ -119,9 +119,17 @@ impl App {
             let catalog = self.command_catalog();
             let refusal = match catalog.set.get(&invocation.id) {
                 None => Some("is no longer offered".to_string()),
-                Some(command) if command.category == CONTEXT_COMMANDS => {
+                Some(command)
+                    if command.category == CONTEXT_COMMANDS
+                        && catalog
+                            .action(&invocation.id)
+                            .and_then(crate::action::placement_id)
+                            .as_deref()
+                            != Some(invocation.id.as_str()) =>
+                {
                     Some("is a context row, not a command".to_string())
                 },
+                Some(_) if invocation.id.starts_with("workflow:") => Some("is a workflow; a pack cannot borrow its commands".to_string()),
                 Some(command) if command.category == PACK_CATEGORY => {
                     Some("is a pack command; packs do not run packs".to_string())
                 },
@@ -246,7 +254,7 @@ mod tests {
         let catalog = app.command_catalog();
         for (label, host, pack) in [
             ("Fit to view", cambium::catalogue::ids::VIEW_FIT, "demo-pack:fit"),
-            ("Reseed layout", "Reseed layout", "demo-pack:reload"),
+            ("Reseed layout", "turnstone:reseed-layout", "demo-pack:reload"),
         ] {
             assert_eq!(catalog.id_of(label), Some(host));
             assert_eq!(catalog.set.get(host).unwrap().label, label);

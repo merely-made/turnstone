@@ -109,7 +109,7 @@ pub(super) fn append_window_navigation(
             for entry in activity_entries(&state.project) {
                 let (intent, pressed) = match entry.command {
                     RailCommand::Pane(id) => (
-                        ChromeIntent::Activity(id, ActivityPlacement::Base),
+                        ChromeIntent::Activity(id.into(), ActivityPlacement::Base),
                         Some(
                             state
                                 .base_activity
@@ -132,7 +132,28 @@ pub(super) fn append_window_navigation(
                     RailGroup::Tools => &mut tools,
                     RailGroup::Footer => &mut utilities,
                 };
-                group.push(activity_button(entry.mark, entry.label, entry.name, intent, pressed));
+                group.push(activity_button(
+                    entry.mark,
+                    entry.label,
+                    entry.name,
+                    intent,
+                    pressed,
+                ));
+            }
+            if crate::controls::places::admitted(&state.project) {
+                for (role, name) in state.personal.pinned() {
+                    let selected = state
+                        .base_activity
+                        .as_ref()
+                        .is_some_and(|id| id.as_str() == role.key());
+                    tools.push(activity_button(
+                        "▤",
+                        &name,
+                        &name,
+                        ChromeIntent::Activity(role, ActivityPlacement::Base),
+                        Some(selected),
+                    ));
+                }
             }
             children.push(Box::new(el("div", cambium::shell_activity_rail(projections, tools, utilities))
             .attr("class", "turnstone-activity-rail")

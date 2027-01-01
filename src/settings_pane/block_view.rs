@@ -286,15 +286,30 @@ fn show(s: &SettingsState, e: &Entry, entries: &[Entry], instance: &str) -> Sett
                 .collect(),
         ),
         "command" => command_link(&e.label, e.id.trim_start_matches("command:")),
-        "button" => row(s
-            .bench
-            .personal
-            .library()
-            .definitions
-            .get(&e.id)
-            .into_iter()
-            .flat_map(|g| g.members.iter().map(|m| command_link(&m.label, &m.binding.command)))
-            .collect()),
+        "button" => {
+            let l = s.bench.personal.presented();
+            let Some(g) = l.definitions.get(&e.id) else {
+                return note("Unavailable control");
+            };
+            let place = format!("panel:{instance}:{}", e.id);
+            #[cfg(target_arch = "wasm32")]
+            {
+                super::toolbar::group(
+                    s,
+                    g.clone(),
+                    &place,
+                    g.members
+                        .iter()
+                        .map(|m| super::dispatch::allowed(s, &m.binding.command))
+                        .collect(),
+                    false,
+                )
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                super::super::members::group(g, &place)
+            }
+        },
         _ => note("Unavailable source"),
     }
 }
@@ -467,106 +482,7 @@ fn matches(s: &SettingsState, q: &Query, entries: &[Entry], instance: &str) -> S
     }
     Box::new(el::<_, SettingsState, ()>("div", Keyed::new(rows)))
 }
-fn panel(s: &SettingsState, p: &Panel, l: &Library, entries: &[Entry]) -> SettingsView {
-    let mut out = vec![
-        title(&p.name),
-        press(
-            if s.bench.editing_panel {
-                "Done"
-            } else {
-                "Edit pane"
-            },
-            "edit-panel",
-            |s| s.bench.editing_panel ^= true,
-        ),
-    ];
-    if s.bench.editing_panel || p.blocks.is_empty() {
-        out.push(row(vec![
-            press("Add controls", "add-controls", |s| {
-                s.bench.clear();
-                s.bench.advanced = true;
-            }),
-            press("Undo layout", "undo-layout", |s| {
-                s.bench.message = s.bench.personal.undo().err().unwrap_or_default()
-            }),
-            press("Delete pane", "delete-pane", |s| {
-                let id = s.bench.panel.clone();
-                s.bench.change(|l| l.panels.retain(|p| p.id != id));
-                if s.bench.message.is_empty() {
-                    s.bench.clear();
-                }
-            }),
-        ]));
-    }
-    let mut rows = vec![];
-    for place in &p.blocks {
-        let q = l.queries.iter().find(|q| q.id == place.source);
-        let entry = entries.iter().find(|e| e.id == place.source);
-        let name = if place.title.is_empty() {
-            q.map(|q| &q.name)
-                .or_else(|| entry.map(|e| &e.label))
-                .map_or("Unavailable source", String::as_str)
-        } else {
-            &place.title
-        };
-        let id = place.id.clone();
-        let folded = s.bench.folded.contains(&id);
-        let mut tools = vec![press(
-            if folded { "Expand" } else { "Fold" },
-            "toggle-section",
-            move |s| {
-                if !s.bench.folded.remove(&id) {
-                    s.bench.folded.insert(id.clone());
-                }
-            },
-        )];
-        if s.bench.editing_panel {
-            tools.push(prose::start(place));
-            for action in ["Up", "Down", "Duplicate", "Remove"] {
-                let id = place.id.clone();
-                tools.push(press(action, action, move |s| {
-                    s.bench.change(|l| {
-                        for p in &mut l.panels {
-                            let Some(i) = p.blocks.iter().position(|v| v.id == id) else {
-                                continue;
-                            };
-                            match action {
-                                "Up" if i > 0 => p.blocks.swap(i, i - 1),
-                                "Down" if i + 1 < p.blocks.len() => p.blocks.swap(i, i + 1),
-                                "Duplicate" => {
-                                    let mut copy = p.blocks[i].clone();
-                                    copy.id = key();
-                                    p.blocks.insert(i + 1, copy);
-                                },
-                                "Remove" => {
-                                    p.blocks.remove(i);
-                                },
-                                _ => {},
-                            }
-                        }
-                    });
-                }));
-            }
-        }
-        let mut content = vec![row(vec![title(name), row(tools)])];
-        content.extend(prose::view(s, place, folded));
-        if !folded {
-            content.push(if let Some(q) = q {
-                matches(s, q, entries, &place.id)
-            } else if let Some(e) = entry {
-                show(s, e, entries, &place.id)
-            } else {
-                note("Source unavailable")
-            });
-        }
-        rows.push((place.id.clone(), Box::new(el("div",content).attr("data-placement",place.id.clone())) as SettingsView));
-    }
-    out.push(Box::new(el::<_, SettingsState, ()>(
-        "div",
-        Keyed::new(rows),
-    )));
-    stack(out)
-}
+include!("personal_views.rs");
 pub(super) fn body(s: &SettingsState) -> SettingsView {
     let b = &s.bench;
     if let Some(draft) = &b.buttons {
@@ -594,7 +510,7 @@ pub(super) fn body(s: &SettingsState) -> SettingsView {
         && b.search.text().is_empty()
         && !b.advanced
     {
-        return panel(s, p, &lib, &entries);
+        return panel(s, p, &lib, &entries, false);
     }
     stack(vec![options(s), matches(s, &b.current(), &entries, "")])
 }

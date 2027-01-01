@@ -206,13 +206,7 @@ impl App {
                 self.personal.edit(id);
                 self.summon_pane(crate::panes::PaneKindId::new(crate::panes::kind::SETTINGS))
             },
-            Action::InvokeNamed(id) => match self.surface_action(&id) {
-                Some(a)=>self.update(a),
-                None=>{
-                    self.record_event(crate::observe::AppEvent::PackRefused(format!("Command unavailable: {id}")));
-                    vec![Effect::Redraw]
-                }
-            },
+            Action::InvokeNamed(id) => self.control_request(id),
             Action::NavBack => self.history_command(false),
             Action::NavForward => self.history_command(true),
             Action::Reload => self.reload_focused(),
@@ -484,7 +478,7 @@ impl App {
             Action::SummonPane(kind) => self.summon_pane(kind),
             Action::ShowDownloads => self.show_overview_section("downloads"),
             Action::FocusMap => self.focus_workspace_map(),
-            Action::Activity(role, placement) => self.activity(role, placement),
+            Action::Activity(role, placement) => self.activity(&role.key(), placement),
             Action::SetWorkspaceMap(map) => self.set_workspace_map(map),
             Action::ReadGraphMember(member) => self.read_graph_member(member),
             Action::NavigateRelationship(target) => self.navigate_relationship(target),

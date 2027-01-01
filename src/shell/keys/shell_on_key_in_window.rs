@@ -56,13 +56,30 @@ impl Shell {
             self.request_redraw();
             return;
         }
-        if in_area && (matches!(key,WinitKey::Named(WinitNamedKey::ContextMenu)) ||
-            self.shift && matches!(key,WinitKey::Named(WinitNamedKey::F10)))
-            && let Some(intent)=self.chrome.focused_member_context(){
-            match intent{
-                crate::chrome_view::ChromeIntent::Named(id)=>self.invoke_named(id),
-                crate::chrome_view::ChromeIntent::Customize(id)=>self.act(Action::CustomizeControls(id)),
-                _=>{}
+        if !in_area
+            && (matches!(key, WinitKey::Named(WinitNamedKey::ContextMenu))
+                || self.shift && matches!(key, WinitKey::Named(WinitNamedKey::F10)))
+            && let crate::surface::FocusTarget::Pane(pane) = self.app.focus
+            && let Some(cmd) = self
+                .renderers
+                .settings
+                .get(&pane)
+                .and_then(|p| p.member_secondary())
+        {
+            self.invoke_named(cmd);
+            return;
+        }
+        if in_area
+            && (matches!(key, WinitKey::Named(WinitNamedKey::ContextMenu))
+                || self.shift && matches!(key, WinitKey::Named(WinitNamedKey::F10)))
+            && let Some(intent) = self.chrome.focused_member_context()
+        {
+            match intent {
+                crate::chrome_view::ChromeIntent::Named(id) => self.invoke_named(id),
+                crate::chrome_view::ChromeIntent::Customize(id) => {
+                    self.act(Action::CustomizeControls(id))
+                },
+                _ => {},
             }
             return;
         }

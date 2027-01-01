@@ -2,7 +2,7 @@ use super::*;
 
 enum RetainedAction {
     HistoryMenu(HistoryDirection),
-    ActivityMenu(&'static str),
+    ActivityMenu(crate::controls::places::Role),
     Member(ChromeIntent),
     Focus,
     Click,

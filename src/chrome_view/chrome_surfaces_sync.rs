@@ -268,9 +268,18 @@ impl ChromeSurfaces {
             }
         });
         let asked = self.runner.state().connection.panel.is_some();
-        let personal=app.personal.library();
-        if self.runner.state().personal.revision!=personal.revision
-            || sizes.iter().any(|&(slot,w,h)|slot==0 && self.runner.state().windows.first().is_some_and(|v|v.w!=w/v.scale || v.h!=h/v.scale)){
+        let personal = app.projected_controls();
+        if self.runner.state().personal.revision != personal.revision
+            || sizes.iter().any(|&(slot, w, h)| {
+                slot == 0
+                    && self
+                        .runner
+                        .state()
+                        .windows
+                        .first()
+                        .is_some_and(|v| v.w != w / v.scale || v.h != h / v.scale)
+            })
+        {
             self.cancel_history();
         }
         let requested = app.personal.take_history().and_then(|(d,o)|(o==app.navigation_origin()).then_some(d));
@@ -385,8 +394,19 @@ impl ChromeSurfaces {
             state.shellbar_placement = chrome.shellbar.placement.clone();
             state.shellbar_visible = chrome.projects_shellbar();
             state.zoom = chrome.appearance.zoom();
-            if !personal.toolbar.is_empty(){
-                state.available=app.personal.commands().into_keys().collect();
+            if !personal.toolbar.is_empty() {
+                state.available = app.personal.commands().into_keys().collect();
+                for id in personal
+                    .definitions
+                    .values()
+                    .flat_map(|g| &g.members)
+                    .flat_map(|m| m.binding.actions())
+                    .filter(|id| id.starts_with("bound:"))
+                {
+                    if app.targeted(id).is_some() {
+                        state.available.insert(id.to_owned());
+                    }
+                }
             }
             state.personal=personal;
             let mut scope_controls = app.scope_controls();

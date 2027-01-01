@@ -175,9 +175,26 @@ pub(super) fn rail(page: &TreePage, project: &Application) -> Option<Child> {
             move |page| command(page, item.command),
         );
         group.push(match item.command {
-            RailCommand::Pane(role) if stage.is_some() => activities::source(control, role),
+            RailCommand::Pane(role) if stage.is_some() => activities::source(control, role.into()),
             _ => control,
         });
+    }
+    if crate::controls::places::admitted(project) {
+        for (role, name) in page.bench.personal.library().pinned() {
+            let pressed = Some(base.as_ref().is_some_and(|id| id.as_str() == role.key()));
+            let control = instrument::activity(
+                "▤",
+                &name,
+                &name,
+                ShellControl {
+                    pressed,
+                    disabled: stage.is_none(),
+                    ..Default::default()
+                },
+                move |page| place_view(page, role, panes::ActivityPlacement::Base),
+            );
+            tools.push(activities::source(control, role));
+        }
     }
     Some(cambium::shell_activity_rail(views, tools, footer))
 }
@@ -192,7 +209,9 @@ pub(super) fn command(page: &mut TreePage, command: RailCommand) {
             }
             page.shared.map_display.fit_pending.set(true);
         },
-        RailCommand::Pane(role) => activities::place(page, role, panes::ActivityPlacement::Base),
+        RailCommand::Pane(role) => {
+            activities::place(page, role.into(), panes::ActivityPlacement::Base)
+        },
     }
     page.shared.dirty.set(true);
 }
@@ -311,6 +330,9 @@ fn slot(
                 .attr("class", "turnstone-roster"),
             )),
             _ if role.as_str() == kind::ARRANGE => Some(arrange(page)),
+            _ if crate::controls::places::Role::parse(role.as_str()).is_some() => {
+                Some(personal::dedicated(page, role.as_str()))
+            },
             _ if role.as_str() == kind::SETTINGS => Some(personal::view(page)),
             _ if role.as_str() == kind::TRAIL => Some(personal::memory(page)),
             _ if role.as_str() == kind::COMMS => Some(personal::places(page)),
@@ -497,3 +519,11 @@ const SHEET: &str = "
 .turnstone-roster .grid-cell, .turnstone-roster .grid-header-cell { white-space:nowrap; overflow:hidden; }
 .turnstone-workspace .turnstone-roster { width:100%; height:100%; min-height:0; min-width:0; overflow:hidden; }
 ";
+
+pub(super) fn place_view(
+    page: &mut TreePage,
+    role: crate::controls::places::Role,
+    placement: panes::ActivityPlacement,
+) {
+    activities::place(page, role, placement)
+}
