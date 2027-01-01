@@ -23,6 +23,14 @@ The shared plan owns the decisions. Extends [personal controls](2026-12-30_perso
 - **Integration.** Compare native and packaged browser input, persisted
   results, refused cases, restore and constrained presentation.
 
+- **Browser reader, 2027-01-01.** Apply command surfaces D14 to web
+  Read. Use the same 17 stops as native. Reflow the individual showing,
+  transform input and accessibility with the page and preserve the
+  surrounding chrome and graph camera. Verify the dial preview, release,
+  cancellation, command and target binding in packaged Chrome. Exercise
+  [the notebook owner](2026-12-30_authoring_commands_plan.md) through the
+  same catalog.
+
 ## Findings
 
 - 2026-12-31. The native palette used labels for commands outside
@@ -43,8 +51,16 @@ their original IDs. Other actions use host keys (for example
 `pane:zoom-dial`) or identify their argument. An ephemeral context row
 without a reusable key is not an operation to save. The browser's
 `web_tree::personal` publishes the current product's operations, rail
-and user definitions to the browser catalog. It does not synthesize
-native operations such as page-engine zoom or writing a Knot notebook.
+and user definitions to the browser catalog. A Read-enabled browser
+publishes the page zoom and notebook names with local implementations.
+The zoom dial, commands and keyboard share the same 17 stops as native.
+The retained reader reflows at the inverse scale, then scales the scene
+and accessibility bounds, not the containing window. Pointer positions
+and scrolling use the inverse once. A drag targets one showing and
+session; a changed target cancels the gesture.
+[Notebook writes](2026-12-30_authoring_commands_plan.md) require their
+own confirmation. Scripts and placements can request that review, not
+confirm it.
 
 The picker publishes Open, Open beside and Open in new window. Moving
 a tab still uses the workspace. On web the existing secondary presenter
@@ -69,7 +85,7 @@ carries the layout revision, member, pane, subject and command. On use the
 host checks these against the live publishers and current offer. Changing
 documents invalidates an outstanding gesture. The next rendering follows
 the new document for a following rule. Pin keeps the selected subject.
-Map selection belongs to the view. Native Read distinguishes the live
+Map selection belongs to the view. Read on both platforms distinguishes the live
 document from a second showing and its independently zoomable session.
 A focus-only operation cannot run by moving focus behind the user's back.
 
@@ -126,3 +142,15 @@ checkpoints and a generic guest runtime remain separate stack work.
   request is tested in the workspace model; the headed checks cover tabs
   and the browser split. These checks do not qualify physical touch,
   screen readers or deployment to a public site.
+
+- 2027-01-01. `run-personal-controls.py --reading` drove Chrome's packaged
+  Read view. A first attempt modified transform zero: the compositor
+  rejected the fragment and continued showing the previous page. Keep
+  identity at zero and remap the drawing operations instead. The corrected
+  100% → 200% drag left the page pixels alone during preview and on
+  Escape. Release changed the rendered page while the rail stayed fixed;
+  reset restored the original crop. Buttons and shortcuts agreed.
+  The retained-content suite passed on O-PC, including the separately
+  requested GPU test. The two-showing regression checks that access
+  identity, hidden access refusal and fragment identity survive zoom.
+  These are Turnstone page steps, independent of browser-window zoom.

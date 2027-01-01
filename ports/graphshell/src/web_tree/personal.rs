@@ -32,6 +32,8 @@ pub(super) use text::focused_text;
 pub(super) const SHEET: &str = include_str!("personal/settings.css");
 
 pub(super) struct Surface {
+    pub(super) dial: reading::zoom::Dial,
+    pub(super) book: notebook::Book,
     decks: [Deck; 4],
     applying: bool,
     saving_note: Option<String>,
@@ -41,12 +43,14 @@ pub(super) struct Surface {
 }
 
 pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surface) {
+    let book = notebook::Book::load(product.as_deref()).await;
     let mut commands = std::collections::BTreeMap::new();
     let mut owner = None;
     if let Some(p) = product.as_deref_mut()
         && let Some(project) = p.project.as_ref()
     {
         let app = project.id().to_owned();
+        let read = project.available(turnstone::panes::kind::WORKBENCH);
         let settings = turnstone::panes::activity_entries(project)
             .iter()
             .any(|entry| {
@@ -59,6 +63,11 @@ pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surf
         for (id, label) in dispatch::LOCAL {
             if id != "ui:customize" || settings {
                 p.register_control(id, label)
+            }
+        }
+        if read {
+            for (id, label) in reading::zoom::COMMANDS.into_iter().chain(notebook::COMMANDS) {
+                p.register_control(id, label);
             }
         }
         for c in p.control_catalog().commands() {
@@ -83,6 +92,8 @@ pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surf
     (
         Bench::empty(handle),
         Surface {
+            book,
+            dial: Default::default(),
             decks,
             applying: false,
             saving_note: None,
@@ -94,14 +105,15 @@ pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surf
 }
 
 pub(super) fn cancel(p: &mut TreePage) -> bool {
-    toolbar::cancel(p) || drag::cancel(p)
+    toolbar::cancel(p) || drag::cancel(p) || notebook::cancel(p) || reading::zoom::cancel(p)
 }
 
 pub(super) fn needs_poll(p: &TreePage) -> bool {
-    p.bench.personal.ready() || toolbar::due(p)
+    p.bench.personal.ready() || toolbar::due(p) || notebook::ready(p)
 }
 
 pub(super) fn poll(p: &mut TreePage) {
+    notebook::poll(p);
     if p.bench.personal.ready() {
         let saved = p.bench.personal.complete();
         let applied = std::mem::take(&mut p.personal.applying);

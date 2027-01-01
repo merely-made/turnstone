@@ -1050,6 +1050,10 @@ fn view(page: &TreePage) -> Child {
                     panes_dismiss,
                     #[cfg(feature = "product")]
                     stage::activity_menu(page),
+                    #[cfg(feature = "product")]
+                    reading::zoom::panel(page),
+                    #[cfg(feature = "product")]
+                    notebook::view(page),
                     commands::view(page),
                 ),
             )
@@ -2715,6 +2719,8 @@ mod content_backdrop;
 mod controls;
 #[cfg(feature = "product")]
 mod personal;
+#[cfg(feature = "product")]
+mod notebook;
 #[cfg(feature = "product")]
 mod connection;
 #[cfg(feature = "product")]

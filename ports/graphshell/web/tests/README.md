@@ -16,6 +16,17 @@ mirror's measured coordinates and keyboard input. It also advances the
 profile revision in that disposable database to exercise a stale save
 and reloads as a follower to check refusal. Keep captures outside git.
 
+### Read and Knot
+
+Use the same command with `--reading` for the zoom dial, keyboard and
+notebook happy path, and `--reading-failures` for stale source, note
+transaction abort, Map-only retry and follower checks. Keep the output
+directories distinct. The driver supplies a Markdown file through the
+file input, compares the painted page before preview and after release,
+and inspects the browser-local note, citation bytes and receipt. The
+faults affect only the disposable profile. These runs do not use the
+paired desktop editor.
+
 ## Shared view device scales
 
 `run-shared-scales.py` is a separate offscreen and headless check. Use a

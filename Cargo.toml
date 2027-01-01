@@ -62,7 +62,7 @@ graphshell-client.workspace = true
 periplus.workspace = true
 hound = "3.5"
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3"] }
-gather = { workspace = true, features = ["portable-clip"] }
+gather = { workspace = true, features = ["portable-clip", "clip"] }
 eidetic.workspace = true
 image = { version = "0.25", default-features = false }
 netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main", default-features = false }

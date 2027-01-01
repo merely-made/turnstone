@@ -13,3 +13,14 @@
 .personal-settings [data-result] { padding:4px 0; }
 .personal-settings .shell-control { max-width:100%; }
 .personal-settings [data-grip] { cursor:grab; }
+
+.reader-zoom,.browser-notebook { position:absolute;right:12px;top:48px;display:flex;gap:8px;padding:12px;background-color:#10222e;color:#e0edf4;border:1px solid #405866;max-width:86%;overflow-y:auto;max-height:78%; }
+.reader-zoom { flex-direction:row;flex-wrap:wrap;align-items:center;width:420px; }
+.browser-notebook { flex-direction:column;width:484px; }
+.browser-notebook h2 { font-size:18px;margin:0; }
+.browser-notebook p { margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere; }
+.browser-notebook .knot-line { display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap; }
+.browser-notebook .source { background-color:#0a1820;padding:8px;border-left:2px solid #e5bd76; }
+.browser-notebook button,.reader-zoom button { background-color:#203948;border-radius:4px;padding:5px 8px; }
+.browser-notebook button:hover,.reader-zoom button:hover { background-color:#35576d; }
+.browser-notebook .commit { background-color:#f0c578;color:#101920; }

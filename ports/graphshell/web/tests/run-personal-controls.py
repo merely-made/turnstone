@@ -23,7 +23,10 @@ CommandWorkspaces = runpy.run_path(str(Path(__file__).with_name("command_workspa
 root = Path(__file__).resolve().parents[1]
 
 
-class Product(CommandWorkspaces, shared["Browser"]):
+ReadingControls = runpy.run_path(str(Path(__file__).with_name("reading_controls.py")))["ReadingControls"]
+
+
+class Product(ReadingControls, CommandWorkspaces, shared["Browser"]):
     def ready(self):
         for _ in range(480):
             time.sleep(0.25)
@@ -526,6 +529,10 @@ def run(args):
                 browser.send("Runtime.enable")
                 try:
                     exercise = browser.workspaces if args.workspaces else browser.exercise
+                    if args.reading_failures:
+                        exercise = browser.reading_failures
+                    if args.reading:
+                        exercise = browser.reading
                     (browser.bindings if args.bindings else exercise)(url, args.out)
                 except Exception:
                     browser.shot("failure")
@@ -540,6 +547,8 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--reading-failures", action="store_true")
+    parser.add_argument("--reading", action="store_true")
     parser.add_argument("--bindings", action="store_true")
     parser.add_argument("--workspaces", action="store_true")
     parser.add_argument("--out", type=Path, required=True)

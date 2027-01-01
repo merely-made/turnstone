@@ -1,6 +1,6 @@
 # Authoring commands in Turnstone
 
-**Status: implemented, 2026-12-30.** Native notebook commands, typed completion, reviewed Map linking and local session reopen verified.
+**Status: native and browser owners implemented, 2027-01-01.** Both paths report notebook completion separately from the reviewed Map link.
 
 ## Decisions
 
@@ -18,7 +18,20 @@ The host owns the live source and destination. Knot owns the write.
 
   Links: area The stack · draws on authoring-commands D1, graphshell:common-authoring D3 · plans authoring-commands · summary Wait for complete owner evidence before adding the graph relation.
 
+- **D3. Browser destination (Mark, 2027-01-01).** Refines D1 and applies synthesis D69. “Use a browser-local Knot notebook by default, with pinned and one-off notes. Keep the existing desktop pairing route separate. (Recommended)”
+
+  Links: area authoring · amends authoring-commands D1 · draws on graphshell-synthesis D69 · plans authoring-commands · summary Give web clips a browser-local Knot owner distinct from desktop pairing and private graph quotations.
+
 ## Phases and done-conditions
+
+- **Web owner.** Use Knot's own source transaction. Freeze the passage,
+  showing, note and revision, recheck authorizations and persist the note
+  with its citation in private browser storage. Confirm only after reading
+  back the installed result. Check pinning, one-off selection, cancellation,
+  stale writes, read-only access and restart in the packaged application.
+  Only the separately reviewed link can publish a Map relation; check
+  that a failed note never reaches that step and that a failed link
+  cannot cause another append.
 
 - **Clip and link.** Freeze both targets for review, recheck both before
   starting, then recheck graph authority at commit. Add exactly one
@@ -46,7 +59,48 @@ The host owns the live source and destination. Knot owns the write.
   endpoints and provenance. Reopen the failed-evidence case too: the note
   keeps the passage once and the Map must not acquire a citation.
 
+## Browser owner and review
+
+A local notebook lives in IndexedDB, scoped to the current graph and
+persona. Its notes use stable IDs and revisions. Opening a linked note
+resolves that ID locally. Only the reviewed Map step adds a reference to
+the graph, never the private text or quotation ledger. Open the notebook
+from Panes or Read. Closing and reopening a note does not select a new
+destination. Choosing once leaves the pin alone.
+
+[The owner](../ports/graphshell/src/web_tree/notebook/owner.rs) loads
+the saved bytes. Callers take a snapshot, review a replacement or append
+and submit that review once. Knot supplies the edit transaction. Append
+uses the same fixed passage, selector, evidence URI and Markdown conversion
+as the desktop endpoint. Source offsets describe the installation revision;
+later prose edits leave the ledger intact. A changed notebook aborts the
+compare-and-write transaction. The note, citations, pin and receipt install
+together. Readback matches the entire stored result, including call ID,
+note ID, base and installed revisions, content digest and citation count.
+
+The browser command takes the selection in the current Read showing or
+selected Map parts. A reader with available text parts can offer an
+explicit passage picker. Confirmation checks the source again. For
+**Clip and link**, the graph revision and endpoints must also still
+match. Only a confirmed notebook write allows the pending graph save;
+retrying a failed graph save does not resubmit the insertion. Keeping a
+quotation privately and sending a one-use desktop review remain separate.
+
 ## Findings
+
+- 2027-01-01. Chrome on O-PC exercised the packaged application against
+  a supplied Markdown file. IndexedDB readback checked the exact note,
+  installation revision, source bytes, digest, citation ranges and
+  one-off destination. The pin survived a one-off write. A concurrent
+  change refused the reviewed write. Reload retained the note and the
+  separate Map reference. Injecting a Map failure exposed a stack trace
+  in the notebook. Report that the note saved and offer **Retry Map
+  save** using only the pending graph operation. The owner installed
+  during a graph edit is temporary. Check the live, directed cites
+  assertion against the selected persona when reading back the Map,
+  rather than the graph's default writer outside that edit. Tests:
+  [reading_controls.py](../ports/graphshell/web/tests/reading_controls.py).
+  Evidence: O-PC `Code/testing/turnstone/2027-01-01-web-reading`.
 
 - 2026-12-30. Native [notebook](../src/shell/notebook.rs) persistence
   survived two fresh processes with the source server offline. The

@@ -151,6 +151,12 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
             }
         }
         personal::toolbar::options(page, &mut overflow);
+        if page.bench.personal.commands().contains_key("knot:open") && !page.shared.remote_is_shown() {
+            overflow.push(control("Open Knot notebook", ShellControl::default(), |page| {
+                page.instrument.panes_open = false;
+                page.invoke_control("knot:open");
+            }));
+        }
         if page.bench.personal.commands().contains_key("ui:customize") {
             use crate::controls::places::*;
             for (role, name) in std::iter::once((Role::Builtin(PICKER), "Personal panes…".into()))

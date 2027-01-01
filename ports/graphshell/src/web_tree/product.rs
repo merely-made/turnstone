@@ -13,6 +13,7 @@ use uuid::Uuid;
 mod commands;
 mod detail;
 mod document_parts;
+mod notebook_link;
 mod fields;
 mod find;
 mod goal;
@@ -70,6 +71,7 @@ pub(super) enum CouplingOperation {
 
 #[derive(Clone)]
 enum PendingOperation {
+    Citation(notebook::owner::Scope, notebook::LinkReply),
     Query(query::PendingQuery),
     Promoted(promoted_links::PendingWrite),
 }
@@ -523,6 +525,12 @@ impl SavedProduct {
                     .ok_or("Promoted-link retry counter exhausted")?;
                 pending.correlation = next.clone();
                 Some(next)
+            },
+            Some(PendingOperation::Citation(scope, _)) => {
+                if retained.as_ref() != Some(scope) {
+                    return Err("Link belongs to another notebook".into());
+                }
+                None
             },
             None => None,
         };
@@ -1515,6 +1523,14 @@ impl SavedProduct {
             }
             self.app = Some(app);
             match pending_operation {
+                Some(PendingOperation::Citation(scope, reply)) => {
+                    if result.is_ok() { self.pending_operation = None; }
+                    *reply.borrow_mut() = Some(if self.retained_scope() == Some(scope) {
+                        result.clone()
+                    } else {
+                        Err("Graph changed while saving the link".into())
+                    });
+                },
                 Some(PendingOperation::Query(query)) => self.complete_query(query, &result),
                 Some(PendingOperation::Promoted(promoted)) => {
                     self.complete_promoted(promoted, &result)

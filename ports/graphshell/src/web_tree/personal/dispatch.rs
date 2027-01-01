@@ -15,7 +15,9 @@ pub(super) const LOCAL: [(&str, &str); 5] = [
 ];
 
 pub(in crate::web_tree) fn handles(id: &str) -> bool {
-    id.starts_with("activity:")
+    reading::zoom::handles(id)
+        || notebook::handles(id)
+        || id.starts_with("activity:")
         || published(id)
         || id.starts_with("personal-")
         || LOCAL.iter().any(|(key, _)| *key == id)
@@ -33,6 +35,8 @@ pub(in crate::web_tree) fn published(id: &str) -> bool {
 pub(super) fn allowed(p: &TreePage, id: &str) -> bool {
     if id.starts_with("bound:"){return requests::bound(p,id).is_some_and(|inner|allowed(p,inner))}
     !p.shared.remote_is_shown() && SavedProduct::control_offered(p, id)
+        && (!reading::zoom::handles(id) || reading::zoom::Showing::current(p).is_some())
+        && (!notebook::handles(id) || notebook::allowed(p, id))
 }
 
 // Intercept before field editing, including when focus is on the rail,
@@ -104,27 +108,35 @@ pub(in crate::web_tree) fn shortcut(
             key.insert_str(0, prefix);
         }
     }
-    let Some(key) = KeyChord::parse(&key) else {
-        return false;
-    };
-    requests::refresh(p);
-    let l = p.bench.personal.presented();
-    let Some(found) = l
-        .definitions
-        .values()
-        .flat_map(|g| &g.members)
-        .map(|m| &m.binding)
-        .chain([&l.compass.back, &l.compass.forward])
-        .find(|b| KeyChord::parse(&b.shortcut) == Some(key))
-    else {
-        return false;
-    };
-    if !event.repeat {
-        runner.update(|p| {
-            p.invoke_control(&found.command);
-        });
+    if let Some(key) = KeyChord::parse(&key) {
+        requests::refresh(p);
+        let library = p.bench.personal.presented();
+        if let Some(found) = library.definitions.values()
+            .flat_map(|g| &g.members)
+            .map(|m| &m.binding)
+            .chain([&library.compass.back, &library.compass.forward])
+            .find(|b| KeyChord::parse(&b.shortcut) == Some(key))
+        {
+            if !event.repeat {
+                runner.update(|p| { p.invoke_control(&found.command); });
+            }
+            return true;
+        }
     }
-    true
+    // An explicitly assigned shortcut takes precedence over the defaults.
+    if (m.ctrl || m.meta) && !m.alt && let Key::Character(c) = &event.key {
+        let id = match c.as_str() {
+            "+" | "=" => "page:zoom-in",
+            "-" | "_" => "page:zoom-out",
+            "0" => "page:zoom-reset",
+            _ => return false,
+        };
+        if allowed(p, id) {
+            runner.update(|p| { p.invoke_control(id); });
+            return true;
+        }
+    }
+    false
 }
 
 impl TreePage {
@@ -206,6 +218,12 @@ impl TreePage {
     fn dispatch_control(&mut self, id: &str) -> Result<(), String> {
         if !allowed(self, id) {
             return Err(format!("Unavailable command: {id}"));
+        }
+        if reading::zoom::handles(id) {
+            return reading::zoom::run(self, id, reading::zoom::Showing::current(self));
+        }
+        if notebook::handles(id) {
+            return notebook::run(self, id);
         }
         if let Some(action)=requests::rail(self,id){stage::command(self,action);return Ok(())}
         if let Some((role,placement))=self.bench.personal.library().view_command(id) {

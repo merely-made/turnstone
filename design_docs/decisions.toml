@@ -16,6 +16,15 @@ summary = "Wait for complete owner evidence before adding the graph relation."
 draws_on = ["authoring-commands D1", "graphshell:common-authoring D3"]
 plans = ["authoring-commands"]
 
+[decisions."authoring-commands D3"]
+title = "Browser destination (Mark, 2027-01-01)"
+source = "design_docs/2026-12-30_authoring_commands_plan.md"
+area = "authoring"
+summary = "Give web clips a browser-local Knot owner distinct from desktop pairing and private graph quotations."
+draws_on = ["graphshell-synthesis D69"]
+amends = ["authoring-commands D1"]
+plans = ["authoring-commands"]
+
 [decisions."browser-graph-actions D1"]
 title = "Reopen a saved graph revision in its workspace pane (Mark, 2026-12-02)"
 source = "design_docs/2026-12-02_browser_graph_actions_plan.md"

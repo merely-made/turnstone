@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod deck;
+pub mod page_zoom;
 pub mod places;
 pub mod workflows;
 pub mod subjects;

@@ -258,6 +258,11 @@ fn accept(page: &mut TreePage, destination: Destination) {
     page.shared.dirty.set(true);
 }
 pub(super) fn address_only(member: Uuid, address: &str) -> Child {
+    if address == format!("knot://local/{member}.md") {
+        return Box::new(cambium::button("Open in Knot notebook", move |p: &mut TreePage, _| {
+            super::notebook::open_reference(p, member);
+        }));
+    }
     if turnstone::browser::external_address(address).is_none() {
         return Box::new(el("p", "This entry has no saved document."));
     }

@@ -18,10 +18,12 @@ pub(super) fn samples(p: &TreePage) -> Sources {
                         Some(p.shared.canvas.borrow().selected_members().len() as u32);
                 },
                 PaneContent::Workbench => {
-                    let Some(member) = editor.model().preferences.focused_reading else {
-                        continue;
-                    };
-                    source.subject = member.to_string();
+                    let Some(member) = editor.current().preferences.focused_reading else { continue };
+                    let document = forme::document(p, member);
+                    source.subject = format!("{document}/{member}");
+                    if let Some(showing) = reading::zoom::Showing::get(p, member) {
+                        source.zoom = showing.scale(p).map(|z| (z * 100.).round() as u32);
+                    }
                 },
                 _ => continue,
             }
@@ -58,6 +60,10 @@ pub(super) fn bound<'a>(p: &TreePage, id: &'a str) -> Option<&'a str> {
     let (cmd, source) = l.resolve_bound(id, &live)?;
     if cmd.starts_with("bound:") || cmd.starts_with("circuit:") {
         return None;
+    }
+    if reading::zoom::handles(cmd) || notebook::handles(cmd) {
+        let target = reading::zoom::Showing::current(p)?;
+        return (source.subject == target.subject()).then_some(cmd);
     }
     if cmd == "ui:customize" || dispatch::published(cmd) && !cmd.starts_with("workflow:") {
         return Some(cmd);
