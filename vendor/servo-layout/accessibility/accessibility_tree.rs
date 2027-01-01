@@ -168,6 +168,10 @@ impl AccessibilityTree {
 
         self.apply_changes_from_dom_tree(&context, &mut update);
 
+        if let Some(root) = &self.root_node {
+            root.borrow_mut().update_document_name(root_dom_node, &mut update);
+        }
+
         self.update_focused_node(context.focused_element, &mut update);
 
         self.handle_pending_scroll_updates(&mut update);

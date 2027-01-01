@@ -1,6 +1,35 @@
 use super::{NodeSurfaces, Shell};
 use crate::surface::{FocusTarget, SurfaceKind};
 
+#[cfg(any(target_os = "macos", test))]
+fn macos_surface_update(mut update: accesskit::TreeUpdate) -> accesskit::TreeUpdate {
+    use accesskit::{Node, Role};
+
+    if let Some(tree) = &update.tree
+        && let [first, second] = update.nodes.as_mut_slice()
+    {
+        let ((id, viewport), (child, graft)) = if first.0 == tree.root {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        if *id == tree.root
+            && viewport.role() == Role::ScrollView
+            && viewport.children() == [*child]
+            && graft.tree_id().is_some()
+        {
+            let mut semantics = viewport.clone();
+            semantics.clear_bounds();
+            semantics.clear_transform();
+            semantics.clear_children();
+            if semantics == Node::new(Role::ScrollView) {
+                viewport.set_role(Role::GenericContainer);
+            }
+        }
+    }
+    update
+}
+
 impl Shell {
     pub(super) fn activate_surface_accessibility(&mut self, node: uuid::Uuid, resync: bool) {
         let Some(producer) = self.content_sessions.surface_mut(&node) else {
@@ -37,6 +66,8 @@ impl Shell {
                 let Some(update) = producer.poll_accessibility_update() else {
                     break;
                 };
+                #[cfg(target_os = "macos")]
+                let update = macos_surface_update(update);
                 changed = true;
                 if let Err(error) = self.surface_a11y.apply(node, update) {
                     tracing::debug!(%node, %error, "foreign accessibility update refused");
@@ -162,4 +193,36 @@ pub(super) fn deliver_foreign_action(
                     .map_err(|error| error.to_string())
             })
     })
+}
+
+#[test]
+fn macos_a11y_excludes_passive_viewports_but_keeps_real_scroll_controls() {
+    use accesskit::{Action, Affine, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate, Uuid};
+
+    let mut viewport = Node::new(Role::ScrollView);
+    viewport.set_bounds(Rect::new(0., 0., 640., 320.));
+    viewport.set_transform(Affine::scale(2.));
+    viewport.push_child(NodeId(9));
+    let mut graft = Node::new(Role::GenericContainer);
+    graft.set_tree_id(TreeId(Uuid::from_u128(42)));
+    let update = TreeUpdate {
+        tree_id: TreeId(Uuid::from_u128(41)),
+        tree: Some(TreeInfo::new(NodeId(7))),
+        nodes: vec![(NodeId(9), graft), (NodeId(7), viewport)],
+        focus: NodeId(9),
+    };
+    let mut expected = update.clone();
+    expected.nodes[1].1.set_role(Role::GenericContainer);
+    assert_eq!(macos_surface_update(update.clone()), expected);
+    let mut named = update.clone();
+    named.nodes[1].1.set_label("Scroll panel");
+    let mut interactive = update.clone();
+    interactive.nodes[1].1.add_action(Action::ScrollDown);
+    let mut local = update.clone();
+    local.nodes[0].1.clear_tree_id();
+    let mut focus = update;
+    focus.nodes.clear();
+    for original in [named, interactive, local, focus] {
+        assert_eq!(macos_surface_update(original.clone()), original);
+    }
 }

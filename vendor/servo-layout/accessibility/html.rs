@@ -38,7 +38,38 @@ pub(super) fn aria_disabled(element: &ServoLayoutElement<'_>) -> bool {
         .is_some_and(|v| v.eq_ignore_ascii_case("true"))
 }
 
+fn document_title(root: &ServoLayoutNode<'_>) -> Option<String> {
+    let title = [local_name!("head"), local_name!("title")]
+        .into_iter()
+        .try_fold(*root, |parent, tag| parent.dom_children().find(|node| {
+            node.as_html_element().is_some_and(|el| el.local_name() == &tag)
+        }))?;
+    let mut text = String::new();
+    for child in title.dom_children().filter(|node| node.is_text_node()) {
+        text.push_str(&child.text_content());
+    }
+    let name = text.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
+    (!name.is_empty()).then_some(name)
+}
+
 impl AccessibilityNode {
+    pub(in crate::accessibility) fn update_document_name(
+        &mut self,
+        root: &ServoLayoutNode<'_>,
+        update: &mut AccessibilityUpdate,
+    ) {
+        if self.role() == Role::RootWebArea {
+            self.update_label(document_title(root).as_deref(), update);
+        }
+    }
+
+    fn update_label(&mut self, label: Option<&str>, update: &mut AccessibilityUpdate) {
+        self.set_label(label);
+        if self.dirty_state.updated() {
+            update.add(self);
+        }
+    }
+
     pub(super) fn set_control(
         &mut self,
         element: &ServoLayoutElement<'_>,
@@ -210,14 +241,7 @@ impl AccessibilityNode {
             let label = name
                 .clone()
                 .or_else(|| (!texts.is_empty()).then(|| texts.join(" ")));
-            if let Some(label) = label {
-                node.set_label(&label);
-            } else {
-                node.clear_label();
-            }
-            if node.dirty_state.updated() {
-                update.add(&mut node);
-            }
+            node.update_label(label.as_deref(), update);
         }
     }
 }

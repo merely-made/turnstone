@@ -13,8 +13,9 @@ unions a text node's own fragments in document CSS pixels.
 Document whitespace is hidden only when line layout discarded it.
 Scroll and host transforms remain with the existing tree owners.
 
-`accessibility/html.rs` resolves text field and button names when the
-document changes. Static text is navigable except where a control or heading
+`accessibility/html.rs` names the HTML web area from its own head title,
+including title-only changes and removal. It resolves text field and button
+names separately. Static text is navigable except where a control or heading
 already speaks it. Hidden or empty runs must not offer text ranges.
 Enabled buttons and links expose Click, the action Servo's script thread
 handles. Layout rechecks the current node and its visibility after applying
@@ -23,9 +24,14 @@ accessibility mapping.
 
 Retire the corresponding changes as upstream supplies them. Check all four
 `cue_ui_mixed.scn` captures with native lint and
-`scripts/check-cue-mixed-a11y.py <receiving>`, then verify with VoiceOver:
-read the heading, field, button and paragraph once each. After the final
-capture use VO-Space once. With `grafting_servo::a11y=debug` and
+`scripts/check-cue-mixed-a11y.py <receiving>` (add `--macos` when reviewing
+Mac output elsewhere). Then verify with VoiceOver:
+read the heading, field, button and paragraph once each. At the final
+capture move the VoiceOver cursor to the retained heading, then use
+VO-Shift-F4 and VO-F3 to check the focused page name. Move to the Servo
+button and press VO-Space once. Use VO-F3 again before moving the cursor.
+It should identify the result document, not the window or its heading.
+With `grafting_servo::a11y=debug` and
 `turnstone::servo::a11y=debug` in `RUST_LOG`, pass
 `--dispatch-log <stdout.log>` to the same checker. It matches the
 button's tree and node to both debug events. Check the result page's

@@ -129,3 +129,37 @@ than the older adapter in the base commit's resolution.
   inputs, including stale graft, duplicate web area and duplicate press.
   Turnstone on Mac and Windows: 85 focused tests passed on each.
   Windows Graft: 23 passed, one unrelated ANGLE hardware test ignored.
+
+## 2027-01-01: web area name
+
+Local evidence: `Code/testing/turnstone/2027-01-01-vo-title` on iMac-M4
+and O-PC. Turnstone base `165c16814`, same resolution on both machines.
+Metal binary SHA-256
+`4c95ba2c5f35cc97cba92c84e5366dc57cf30b7ad11df65ee406a68d6a2b899c`.
+
+- The previous run failed the name check four times. With the title
+  alone (`changes`), VO-F3 still answered “is in the VoiceOver cursor”
+  at three sampling delays. In the separate AppKit and WebKit controls
+  (`matrix`), VO-F3 named the web areas. All four title-only captures
+  failed the macOS viewport check.
+- `authored-fixed` ran the unmodified mixed script. `fixed` added
+  capture barriers and paired lint checks for real VoiceOver. Each
+  passed with four nonblank captures and the two existing 240-frame
+  busy waits. The ordered heading, field, button and paragraph were
+  readable at all four stops. Chrome and retained text stayed reachable.
+- VO-F3 correctly identified the paragraph while the cursor was still
+  in it. Returning from the retained pane to keyboard focus gave
+  “Servo A web content is in the VoiceOver cursor”. After VO-Space
+  it gave “Servo A | result= | clicks=1 web content is in the VoiceOver
+  cursor”. Each page had one focused AXWebArea. Keyboard interaction
+  reached the result heading and a click count of one.
+- `scripts/check-cue-mixed-a11y.py fixed --dispatch-log fixed/stdout.log`
+  matched one typed click to the original button. One result request,
+  old button retired. The local checks rejected 21 broken inputs.
+  Turnstone: 86 focused tests passed on each OS, including preservation
+  of named and actionable scroll views.
+- Separate loopback control `retitle`, same binary: VO-F3 followed
+  `document.title` (“North Shore”) and a direct text change (“Harbour
+  report”). Removing the title left just “web content” despite the
+  window retaining its previous title. Recreating it gave “Restored
+  title”. VoiceOver was off again after both automated walks.

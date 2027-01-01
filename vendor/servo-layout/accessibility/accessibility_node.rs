@@ -489,14 +489,12 @@ impl AccessibilityNode {
 
         update.counters.nodes_updated_from_tree += 1;
 
-        if local_damage.contains(LocalAccessibilityDamage::SubtreeChanged) ||
-            local_damage.contains(LocalAccessibilityDamage::RoleChanged)
+        if self.role() != Role::RootWebArea &&
+            local_damage.intersects(
+                LocalAccessibilityDamage::SubtreeChanged | LocalAccessibilityDamage::RoleChanged,
+            )
         {
-            if let Some(text) = self.label_from_descendants() {
-                new_damage.insert(self.set_label(text.as_str()));
-            } else {
-                new_damage.insert(self.clear_label());
-            }
+            new_damage.insert(self.set_label(self.label_from_descendants().as_deref()));
         }
 
         new_damage
@@ -658,20 +656,14 @@ impl AccessibilityNode {
         self.accesskit_node.label()
     }
 
-    fn set_label(&mut self, label: &str) -> LocalAccessibilityDamage {
-        if Some(label) == self.accesskit_node.label() {
+    fn set_label(&mut self, label: Option<&str>) -> LocalAccessibilityDamage {
+        if label == self.accesskit_node.label() {
             return LocalAccessibilityDamage::empty();
         }
-        self.accesskit_node.set_label(label);
-        self.dirty_state |= DirtyState::Updated;
-        LocalAccessibilityDamage::TextChanged
-    }
-
-    fn clear_label(&mut self) -> LocalAccessibilityDamage {
-        if self.accesskit_node.label().is_none() {
-            return LocalAccessibilityDamage::empty();
+        match label {
+            Some(label) => self.accesskit_node.set_label(label),
+            None => self.accesskit_node.clear_label(),
         }
-        self.accesskit_node.clear_label();
         self.dirty_state |= DirtyState::Updated;
         LocalAccessibilityDamage::TextChanged
     }

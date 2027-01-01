@@ -101,6 +101,12 @@ exposes the new web area. Check the immediate VoiceOver response
 and enter the result by keyboard before moving the cursor to the retained
 pane. Require one typed press and retirement of the original button.
 
+**[Web area name](archive_docs/receipts/2026-11-02_browser_surface_implementation_plan_receipts.md#2027-01-01-web-area-name)
+(2027-01-01, landed).** VO-F3 must identify the
+focused Servo document by its current name, including after navigation.
+Verify title-only changes and removal. Keep one web area, the original
+reading order and the single typed action.
+
 **Done when:** a portable joined-tree and action check with identity and lifecycle refusal controls passes, then the real walks per platform have receipts (L317-321).
 
 ### O8. Cue platform qualification
@@ -159,6 +165,13 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 
 ## Findings
 
+- 2027-01-01: The focused web area lacked its own name. Setting
+  `AXTitle` fixed the focus announcement but VO-F3 still failed under
+  the viewport's `AXUnknown` parent. `src/shell/foreign_a11y.rs` lets
+  macOS skip just the geometry-only scroll wrapper around a graft.
+  A named or actionable scroll view stays exposed. The document name
+  comes from the current HTML title, independently of shell chrome.
+
 - 2026-12-31: Graft projected focus to the viewport, which macOS exposes
   as AXUnknown. Even the document root was an anonymous container:
   `vendor/servo-layout/accessibility/accessibility_node.rs` put the web
@@ -200,6 +213,10 @@ Retain exact revisions, commands, controls, machine/backend, pixel results and f
 - 2026-11-02: Linux physical IME is not a complete four-stage run on one executable (first three paths on A, repaired Sky on B, L84-89); display scale 1 only is exercised natively (L47-48).
 
 ## Progress
+
+- 2027-01-01: O7 verifies the current web area name before and after
+  navigation. The mixed check distinguishes a missing document title
+  from a viewport that obscures the name on macOS.
 
 - 2026-12-31: O7 follows the Servo viewport graft to one focused HTML
   web area across navigation. The mixed check now rejects a stranded
