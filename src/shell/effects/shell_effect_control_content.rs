@@ -334,7 +334,7 @@ impl Shell {
                 }
             },
             Effect::SaveReadingPreferences => {
-                if let Err(error) = self.app.reading.save(&self.app.session_dir()) {
+                if let Err(error) = self.app.save_reading() {
                     tracing::warn!(%error, "reading preferences were not saved");
                 }
             },

@@ -25,6 +25,11 @@ pub(crate) fn project_app_with_routes_and_contributions(
             routes.insert(id, action_envelope(tree.root, id, route));
         }
     }
+    let controls = history_page::history_nodes(app).map(|page| page.controls);
+    for (index, (id, action)) in controls.into_iter().flatten().enumerate() {
+        let route = A11yRoute::HistoryControl { index, action };
+        routes.insert(id, action_envelope(tree.root, id, route));
+    }
     if let Some(pane) = orrery_pane {
         for (_, node) in app.graph_runtimes.graph().nodes() {
             let id = node_id_for_path(&format!("turnstone/frozen-projection/instance/{}", node.id));

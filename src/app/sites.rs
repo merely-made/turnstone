@@ -211,12 +211,19 @@ impl App {
             },
             Command::PutOnMap(origin) => self.put_site_on_map(&origin),
             Command::Forget(origin) => {
-                crate::history_page::forgotten::ForgottenSites::record_forget(
+                let forgotten = crate::history_page::forgotten::ForgottenSites::record_forget(
                     &self.data_root,
+                    self.current_persona_id(),
                     &origin,
                     self.now_ms
                         .unwrap_or_else(crate::history_page::reader::now_epoch_ms),
                 );
+                if let Err(error) = forgotten {
+                    tracing::warn!(%error, "a forgotten site was not written down");
+                    self.reading.workbench_notice = Some(format!(
+                        "The history page may still show {origin}. Forgetting it there could not be saved: {error}"
+                    ));
+                }
                 let mut effects =
                     self.change_site(&origin, "settings", |site| *site = SiteSettings::default());
                 effects.push(Effect::EditProfile(ProfileEdit::ForgetSite(origin)));

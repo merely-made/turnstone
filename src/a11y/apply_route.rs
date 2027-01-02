@@ -10,6 +10,17 @@ pub(crate) fn apply_route(
             app.update(crate::action::Action::OmnibarOpen { command: false })
         },
         Some(A11yRoute::Action(action)) => app.update(action.clone()),
+        Some(A11yRoute::HistoryControl { index, action }) => {
+            if history_page::control(app, *index).is_some_and(|(_, current)| current == *action) {
+                app.update(crate::action::Action::HistoryPage(action.clone()))
+            } else {
+                app.note(crate::observe::AppEvent::InteractionMissed {
+                    what: "a11y-action",
+                    target: "the history page changed".to_string(),
+                });
+                Vec::new()
+            }
+        },
         Some(A11yRoute::OmnibarRow {
             index,
             suggestion,

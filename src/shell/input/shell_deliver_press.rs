@@ -88,6 +88,9 @@ impl Shell {
         if !history_read_hit && reject_primary_omnibar_press(self) {
             return;
         }
+        if crate::history_page::input::covers(&self.app, (self.width, self.height), (x, y)) {
+            return;
+        }
         if button != MouseButton::Left {
             self.leave_frame_focus();
         }

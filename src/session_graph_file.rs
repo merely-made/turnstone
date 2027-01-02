@@ -56,6 +56,14 @@ pub(crate) fn load(path: &Path) -> io::Result<Option<Graph>> {
 }
 
 pub(crate) fn write_bytes_with_backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    replace_bytes(path, bytes, true)
+}
+
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    replace_bytes(path, bytes, false)
+}
+
+fn replace_bytes(path: &Path, bytes: &[u8], backup: bool) -> io::Result<()> {
     static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(parent)?;
@@ -87,9 +95,9 @@ pub(crate) fn write_bytes_with_backup(path: &Path, bytes: &[u8]) -> io::Result<(
         }
     };
 
-    let backup = path.with_extension("json.previous");
-    if path.exists()
-        && let Err(error) = std::fs::copy(path, &backup)
+    if backup
+        && path.exists()
+        && let Err(error) = std::fs::copy(path, path.with_extension("json.previous"))
     {
         let _ = std::fs::remove_file(&temporary);
         return Err(error);

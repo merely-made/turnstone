@@ -327,7 +327,7 @@ pub enum Effect {
     },
     MarkForeignReadingDone {
         session: crate::panes::SessionId,
-        member: uuid::Uuid,
+        url: String,
         generation: u64,
     },
     SetHistoryPageSessions(pandect::HistorySessions),

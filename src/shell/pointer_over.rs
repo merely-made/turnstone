@@ -75,15 +75,7 @@ impl Shell {
                         && y >= s.rect.y
                         && y < s.rect.y + s.rect.h
                 }),
-                None => {
-                    let area = crate::chrome_view::workspace_area(
-                        self.app.shell_chrome_config(),
-                        true,
-                        w.max(1),
-                        h.max(1),
-                    );
-                    x >= area.x && x < area.x + area.w && y >= area.y && y < area.y + area.h
-                },
+                None => crate::history_page::input::covers(&self.app, (w, h), (x, y)),
             });
             self.app.history_page.set_pointer_inside(inside)
         } else {

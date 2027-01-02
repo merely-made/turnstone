@@ -323,7 +323,10 @@ impl Shell {
     pub(super) fn poll_live_settings(&mut self) -> bool {
         let settings = self.live_settings.snapshot();
         self.follow_settings(&settings);
-        self.app.apply_chrome_settings_snapshot(&settings)
+        let changed = self.app.apply_chrome_settings_snapshot(&settings);
+        let effects = self.app.follow_history_settings();
+        self.run_effects(effects);
+        changed
     }
 
     pub(super) fn act(&mut self, action: Action) {

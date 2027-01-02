@@ -3,25 +3,24 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use eidetic::browsing::frecency::{FrecencyConfig, frecency_by};
-use eidetic::browsing::{BrowsingTrace, PageRef, TraceEvent};
+use eidetic::browsing::{BrowsingTrace, PageRef, TraceEvent, TraceTransition};
 use kernel::graph::NodeTrail;
 use pandect::HistorySessions;
 
 pub(crate) use super::digest::{
-    CurrentReadingEntry, CurrentSessionInput, DigestCache, DigestRequest, reading_entries_from_state,
+    CurrentSessionInput, DigestCache, DigestRequest,
 };
 use super::digest::{
     CachedSession, FileStamp, RawNodes, ScoredAddress, SessionDigest, UnfinishedCandidate,
-    access_sequence, collect_live_graph_nodes, collect_snapshot_nodes, map_access_transition,
-    map_transition,
+    collect_live_graph_nodes, collect_snapshot_nodes, map_transition,
 };
 use super::forgotten::ForgottenSites;
 use super::trail::{TrailBuildInput, build_last_trail};
 use super::{
-    HistoryPageModel, OMIT_TRAIL_FROM_KEEP_COMING_BACK, RecurringRow, UnfinishedRow, site_label,
+    HistoryPageModel, MIN_VISITS_TO_KEEP_COMING_BACK, OMIT_TRAIL_FROM_KEEP_COMING_BACK, RecurringRow, UnfinishedRow, site_label,
 };
 use crate::panes::SessionId;
-use crate::reading_view::ReadingState;
+use crate::reading_view::{ReadingProgress, ReadingState, page_address, same_page};
 use crate::session::manifest_store::ManifestStore;
 use crate::session::{session_dir, sessions_root};
 
@@ -32,7 +31,7 @@ fn digest_from_parts(
     is_foreign: bool,
     trails: &BTreeMap<String, NodeTrail>,
     nodes: &RawNodes,
-    reading_entries: &[CurrentReadingEntry],
+    reading: &BTreeMap<String, ReadingProgress>,
     forgotten: &ForgottenSites,
     active_node_id: Option<&str>,
     trail_limit: usize,
@@ -50,23 +49,29 @@ fn digest_from_parts(
     });
 
     let mut ordered_events = Vec::new();
-    let mut seen_visit_stamps = BTreeSet::new();
+    let mut held = BTreeSet::new();
+    let mut visits_by_url: BTreeMap<String, usize> = BTreeMap::new();
     let mut latest_by_url: BTreeMap<String, u64> = BTreeMap::new();
-    let mut latest_by_node: BTreeMap<String, u64> = BTreeMap::new();
     for (node_id, trail) in trails {
-        if !nodes.live_nodes.contains(node_id) {
-            continue;
-        }
+        let live = nodes.live_nodes.contains(node_id);
         for (visit_idx, visit) in trail.visits.iter().enumerate() {
             let url = visit.url.trim();
-            if url.is_empty() || forgotten.is_forgotten(url, visit.at_ms) {
+            if url.is_empty() {
                 continue;
             }
-            seen_visit_stamps.insert((url.to_owned(), visit.at_ms));
+            if let Some(site) = forgotten.forgets(url, visit.at_ms) {
+                held.insert(site);
+                continue;
+            }
+            if !live {
+                continue;
+            }
+            let transition = map_transition(visit.transition);
+            if transition != TraceTransition::Reload {
+                *visits_by_url.entry(url.to_owned()).or_insert(0) += 1;
+            }
             let entry = latest_by_url.entry(url.to_owned()).or_insert(0);
             *entry = (*entry).max(visit.at_ms);
-            let node_entry = latest_by_node.entry(node_id.clone()).or_insert(0);
-            *node_entry = (*node_entry).max(visit.at_ms);
             let referring_url = visit
                 .parent
                 .and_then(|parent_idx| trail.visits.get(parent_idx as usize))
@@ -90,7 +95,7 @@ fn digest_from_parts(
                         url: url.to_owned(),
                         title: None,
                     },
-                    transition: map_transition(visit.transition),
+                    transition,
                     at_ms: visit.at_ms,
                     dwell_ms: None,
                     candidates: Vec::new(),
@@ -98,44 +103,6 @@ fn digest_from_parts(
             ));
         }
     }
-    for record in &nodes.facet_records {
-        let url = record.address.trim();
-        if url.is_empty()
-            || forgotten.is_forgotten(url, record.at_ms)
-            || !seen_visit_stamps.insert((url.to_owned(), record.at_ms))
-        {
-            continue;
-        }
-        let node_id = record.container_id.to_string();
-        let entry = latest_by_url.entry(url.to_owned()).or_insert(0);
-        *entry = (*entry).max(record.at_ms);
-        let node_entry = latest_by_node.entry(node_id).or_insert(0);
-        *node_entry = (*node_entry).max(record.at_ms);
-        let (seg, idx) = access_sequence(record);
-        ordered_events.push((
-            (record.at_ms, seg, idx, record.record_id.to_string()),
-            TraceEvent {
-                from: record
-                    .referring_address
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|u| !u.is_empty())
-                    .map(|u| PageRef {
-                        url: u.to_owned(),
-                        title: None,
-                    }),
-                to: PageRef {
-                    url: url.to_owned(),
-                    title: None,
-                },
-                transition: map_access_transition(record.transition),
-                at_ms: record.at_ms,
-                dwell_ms: record.dwell_ms,
-                candidates: Vec::new(),
-            },
-        ));
-    }
-
     ordered_events.sort_by(|a, b| a.0.cmp(&b.0));
     let events: Vec<TraceEvent> = ordered_events.into_iter().map(|(_, ev)| ev).collect();
     let ref_ms = events.last().map_or(0, |e| e.at_ms);
@@ -160,6 +127,7 @@ fn digest_from_parts(
                     .cloned()
                     .unwrap_or_else(|| super::fallback_title(&url)),
                 latest_at_ms: latest_by_url.get(&url).copied().unwrap_or(0),
+                visits: visits_by_url.get(&url).copied().unwrap_or(0),
                 url,
                 score_at_ref,
                 ref_ms,
@@ -167,24 +135,38 @@ fn digest_from_parts(
             .collect()
     };
 
+    let mut latest_by_page: BTreeMap<&str, u64> = BTreeMap::new();
+    for (url, &at) in &latest_by_url {
+        let latest = latest_by_page.entry(page_address(url)).or_insert(0);
+        *latest = (*latest).max(at);
+    }
     let mut unfinished = Vec::new();
-    for entry in reading_entries {
-        let Some((url, title)) = nodes.url_by_uuid.get(&entry.member) else {
-            continue;
-        };
-        let last_visited_ms = latest_by_node
-            .get(&entry.member.to_string())
-            .copied()
-            .unwrap_or(0);
-        if url.trim().is_empty() || forgotten.is_forgotten(url, last_visited_ms) {
+    for (url, progress) in reading {
+        let last_visited_ms = latest_by_page.get(url.as_str()).copied().unwrap_or(0);
+        if let Some(site) = forgotten.forgets(url, last_visited_ms) {
+            held.insert(site);
             continue;
         }
+        let showing = |id: &uuid::Uuid| {
+            nodes.url_by_uuid.get(id).filter(|(shown, _)| same_page(shown, url))
+        };
+        let member = if nodes.url_by_uuid.contains_key(&progress.member) {
+            progress.member
+        } else if let Some(other) = nodes.url_by_uuid.keys().find(|id| showing(id).is_some()) {
+            *other
+        } else {
+            continue;
+        };
+        let title = showing(&member)
+            .map(|(_, title)| title.clone())
+            .or_else(|| nodes.titles_by_url.get(url).cloned())
+            .or_else(|| progress.title.clone())
+            .unwrap_or_else(|| super::fallback_title(url));
         unfinished.push(UnfinishedCandidate {
-            member: entry.member,
+            member,
             url: url.clone(),
-            title: title.clone(),
-            progress: entry.progress,
-            anchor: entry.anchor.clone(),
+            title,
+            progress: progress.clone(),
             last_visited_ms,
         });
     }
@@ -195,6 +177,7 @@ fn digest_from_parts(
         last_trail,
         scored,
         unfinished,
+        held,
     }
 }
 
@@ -223,10 +206,10 @@ fn load_foreign_session_digest(
     }
 
     let reading_state = ReadingState::load_with_limits(&dir, Default::default());
-    let reading_entries = if reading_state.load_error.is_none() {
-        reading_entries_from_state(&reading_state)
+    let reading = if reading_state.load_error.is_none() {
+        reading_state.progress
     } else {
-        Vec::new()
+        BTreeMap::new()
     };
 
     let digest = match crate::session_graph_file::load_profiled_snapshot(&graph_path)
@@ -242,7 +225,7 @@ fn load_foreign_session_digest(
                 true,
                 &trails,
                 &nodes,
-                &reading_entries,
+                &reading,
                 forgotten,
                 None,
                 trail_limit,
@@ -283,7 +266,12 @@ fn manifest_label(manifest: &pandect::GraphSessionManifest) -> String {
 }
 
 pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> HistoryPageModel {
-    let forgotten = ForgottenSites::load(&req.data_root);
+    let persona = req.current.persona_id;
+    let (forgotten, mut forgotten_sites_error) =
+        match ForgottenSites::load(&req.data_root, persona) {
+            Ok(forgotten) => (forgotten, None),
+            Err(error) => (ForgottenSites::default(), Some(error)),
+        };
     let current_digest = {
         let nodes = collect_live_graph_nodes(&req.current.graph, &req.current.removed_node_ids);
         let trails = req.current.graph.navigation().trails();
@@ -302,8 +290,10 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
 
     let mut digests = vec![current_digest];
     let mut unreadable_sessions = 0usize;
+    let mut held = digests[0].held.clone();
 
     if req.config.sessions == HistorySessions::All && !req.data_root.as_os_str().is_empty() {
+        let mut unreadable_trash = false;
         let mut store = ManifestStore::new();
         let root = sessions_root(&req.data_root);
         let current_dir = req.current.session_id.as_uuid().to_string();
@@ -323,8 +313,8 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
             .iter()
             .filter_map(|(_, m)| {
                 (m.session_id != req.current.session_id
-                    && m.persona_id == req.current.persona_id
-                    && m.trashed.is_none())
+                    && m.persona_id == persona
+                    && (m.trashed.is_none() || !forgotten.is_empty()))
                 .then(|| m.clone())
             })
             .collect();
@@ -339,9 +329,21 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
                 &forgotten,
                 req.config.trail_pages,
             ) {
-                Ok(digest) => digests.push(digest),
+                Ok(digest) => {
+                    held.extend(digest.held.iter().cloned());
+                    if manifest.trashed.is_none() {
+                        digests.push(digest);
+                    }
+                },
+                Err(_) if manifest.trashed.is_some() => unreadable_trash = true,
                 Err(_) => unreadable_sessions += 1,
             }
+        }
+        if unreadable_sessions == 0
+            && !unreadable_trash
+            && let Err(error) = forgotten.drop_unheld(&req.data_root, persona, &held)
+        {
+            forgotten_sites_error = Some(error);
         }
     }
 
@@ -375,6 +377,7 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
 
     struct AggRow {
         score: f64,
+        visits: usize,
         best_at: (u64, bool),
         title: String,
         session_id: SessionId,
@@ -393,6 +396,7 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
                 .entry(item.url.clone())
                 .and_modify(|agg| {
                     agg.score += contribution;
+                    agg.visits += item.visits;
                     if stamp > agg.best_at {
                         agg.best_at = stamp;
                         agg.title = item.title.clone();
@@ -402,6 +406,7 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
                 })
                 .or_insert_with(|| AggRow {
                     score: contribution,
+                    visits: item.visits,
                     best_at: stamp,
                     title: item.title.clone(),
                     session_id: digest.session_id,
@@ -412,7 +417,7 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
 
     let mut recurring: Vec<RecurringRow> = grouped
         .into_iter()
-        .filter(|(_, agg)| agg.score > 0.0)
+        .filter(|(_, agg)| agg.score > 0.0 && agg.visits >= MIN_VISITS_TO_KEEP_COMING_BACK)
         .map(|(url, agg)| RecurringRow {
             site: site_label(&url),
             title: agg.title,
@@ -456,7 +461,7 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
                     site: site_label(&cand.url),
                     url: cand.url.clone(),
                     percent,
-                    anchor: cand.anchor.clone(),
+                    anchor: cand.progress.anchor.clone(),
                     scroll_y: cand.progress.scroll_y,
                 },
             ));
@@ -475,6 +480,7 @@ pub(crate) fn build_model(cache: &mut DigestCache, req: &DigestRequest) -> Histo
         unfinished,
         keep_coming_back: recurring,
         unreadable_sessions,
+        forgotten_sites_error,
     }
 }
 

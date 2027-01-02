@@ -363,7 +363,7 @@ impl Shell {
             },
             Effect::MarkForeignReadingDone {
                 session,
-                member,
+                url,
                 generation,
             } => {
                 let follow_up = self.app.history_page.open.then(|| {
@@ -373,7 +373,7 @@ impl Shell {
                     crate::history_page::worker::HistoryWorkerCommand::MarkForeignDone {
                         data_root: self.app.data_root.clone(),
                         session,
-                        member,
+                        url,
                         follow_up,
                     },
                 );

@@ -179,9 +179,6 @@ impl App {
         if let Some(anchor) = state.anchors.remove(&source) {
             state.anchors.insert(target, anchor);
         }
-        if let Some(progress) = state.progress.remove(&source) {
-            state.progress.insert(target, progress);
-        }
         state.find.remove(&source);
         if state.active.get(&source.pane) == Some(&source) {
             state.active.remove(&source.pane);

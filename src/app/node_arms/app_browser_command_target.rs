@@ -55,7 +55,7 @@ impl App {
         Some((member, node.url().to_string()))
     }
 
-    pub(in super::super) fn member_address(&self, member: Uuid) -> Option<&str> {
+    pub(crate) fn member_address(&self, member: Uuid) -> Option<&str> {
         let graph = self.graph_runtimes.graph_containing_member(member)?;
         let (_, node) = self
             .graph_runtimes

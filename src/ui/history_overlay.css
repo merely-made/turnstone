@@ -17,7 +17,6 @@
 .history-workspace-overlay .history-trail-col { display:flex; flex-direction:column; gap:6px; min-width:140px; max-width:240px; flex-shrink:0; }
 .history-workspace-overlay .history-trail-node { white-space:normal; overflow-wrap:anywhere; }
 .history-workspace-overlay .history-trail-current { border-color:var(--tabard-color-primary); background-color:var(--tabard-color-surface-2); color:var(--tabard-color-text-header); font-weight:bold; }
-.history-workspace-overlay .history-sr-list { position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; }
 .history-workspace-overlay .history-list { display:flex; flex-direction:column; gap:6px; }
 .history-workspace-overlay .history-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .history-workspace-overlay .history-row-open { flex:1 1 240px; min-width:0; white-space:normal; overflow-wrap:anywhere; }

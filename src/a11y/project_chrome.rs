@@ -71,83 +71,9 @@ pub(super) fn project_chrome(app: &App) -> UxTree {
             children.push(id);
         }
     }
-    if app.history_page.open {
-        let base = "turnstone/chrome/history-page";
-        let cfg = app.effective_history_config();
-        let model = &app.history_page.model;
-        let mut hp_children = Vec::new();
-        if !cfg.all_sections_off() {
-            for (suffix, label) in [("scope-all", "All sessions"), ("scope-this", "This session")] {
-                let id = node_id_for_path(&format!("{base}/{suffix}"));
-                let mut btn = Node::new(Role::Button);
-                btn.set_label(label);
-                nodes.push((id, btn));
-                hp_children.push(id);
-            }
-            if let Some(notice) = model.unreadable_notice() {
-                let id = node_id_for_path(&format!("{base}/unreadable"));
-                let mut st = Node::new(Role::Status);
-                st.set_label(notice);
-                nodes.push((id, st));
-                hp_children.push(id);
-            }
-            if cfg.last_trail
-                && let Some(trail) = &model.last_trail
-            {
-                let mut items = Vec::new();
-                for (i, entry) in trail.visit_order.iter().enumerate() {
-                    let id = node_id_for_path(&format!("{base}/trail/{i}"));
-                    let mut item = Node::new(Role::ListItem);
-                    item.set_label(entry.accessible_label());
-                    nodes.push((id, item));
-                    items.push(id);
-                }
-                let list_id = node_id_for_path(&format!("{base}/trail"));
-                let mut list = Node::new(Role::List);
-                list.set_label("Last trail");
-                list.set_children(items);
-                nodes.push((list_id, list));
-                hp_children.push(list_id);
-            }
-            if cfg.unfinished {
-                let mut items = Vec::new();
-                for (i, row) in model.unfinished.iter().enumerate() {
-                    let id = node_id_for_path(&format!("{base}/unfinished/{i}"));
-                    let mut item = Node::new(Role::ListItem);
-                    item.set_label(format!("{} ({}%)", row.title, row.percent));
-                    nodes.push((id, item));
-                    items.push(id);
-                }
-                let list_id = node_id_for_path(&format!("{base}/unfinished"));
-                let mut list = Node::new(Role::List);
-                list.set_label("Unfinished");
-                list.set_children(items);
-                nodes.push((list_id, list));
-                hp_children.push(list_id);
-            }
-            if cfg.keep_coming_back {
-                let mut items = Vec::new();
-                for (i, row) in model.keep_coming_back.iter().enumerate() {
-                    let id = node_id_for_path(&format!("{base}/recurring/{i}"));
-                    let mut item = Node::new(Role::ListItem);
-                    item.set_label(format!("{} ({})", row.title, row.site));
-                    nodes.push((id, item));
-                    items.push(id);
-                }
-                let list_id = node_id_for_path(&format!("{base}/recurring"));
-                let mut list = Node::new(Role::List);
-                list.set_label("Keep coming back to");
-                list.set_children(items);
-                nodes.push((list_id, list));
-                hp_children.push(list_id);
-            }
-        }
-        let region_id = node_id_for_path(base);
-        let mut region = Node::new(Role::Region);
-        region.set_label("History page");
-        region.set_children(hp_children);
-        nodes.push((region_id, region));
-        children.push(region_id);
+    if let Some(page) = history_page::history_nodes(app) {
+        nodes.extend(page.nodes);
+        children.push(page.region);
     }
     if app.document_find.open {
         let input_id = node_id_for_path("turnstone/chrome/document-find/input");

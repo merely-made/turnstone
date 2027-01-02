@@ -2,6 +2,7 @@ use super::*;
 
 impl App {
     pub fn adopt_session(&mut self, id: crate::panes::SessionId) -> Vec<Effect> {
+        self.save_waiting_reading();
         self.sheet = None;
         self.shared_difference = None;
         self.clear_private_research();

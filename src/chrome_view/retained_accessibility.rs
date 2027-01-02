@@ -103,7 +103,7 @@ impl ChromeSurfaces {
         let dom = self.dom.borrow();
         let mut published = std::collections::HashMap::new();
         let areas = ChromeArea::ALL.into_iter().flat_map(ChromeArea::classes);
-        for class in areas.chain([&connection_card::DECK, &"history-workspace-overlay"]) {
+        for class in areas.chain([&connection_card::DECK]) {
             let mut pending = dom.all_with_class(root, class);
             while let Some(node) = pending.pop() {
                 published.insert(node, false);

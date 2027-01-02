@@ -68,6 +68,9 @@ impl Shell {
                 return;
             },
         }
+        if crate::history_page::input::covers(&self.app, (self.width, self.height), (x, y)) {
+            return;
+        }
         let plan = self.surface_plan();
         if let Some(hit) = crate::surface::hit_test(&plan, self.app.focus, x, y)
             && let crate::surface::SurfaceKind::Content(node) = hit.kind

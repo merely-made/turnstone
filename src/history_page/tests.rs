@@ -174,16 +174,12 @@ fn repeated_ctrl_t_refocuses_address_bar_and_all_sections_off_is_blank_with_ctrl
     app.compute_history_page_now(&mut cache);
     app.update(Action::HistoryPage(HistoryPageAction::StepFocus(1)));
     assert_eq!(app.history_page.focused_control, Some(0));
-
-    // Pressing Ctrl+T while open focuses the address bar again.
     app.update(Action::NewTile);
     assert!(app.history_page.open);
     assert_eq!(app.history_page.focused_control, None);
     assert!(app.omnibar.open && app.omnibar.new_tile);
     assert_eq!(app.focus, FocusTarget::Chrome);
     app.update(Action::OmnibarClose);
-
-    // All four switches off: blank page, no Omnibar until Ctrl+L.
     let mut chrome = app.shell_chrome_config().clone();
     chrome.history_page.address_bar = false;
     chrome.history_page.last_trail = false;
@@ -201,15 +197,11 @@ fn repeated_ctrl_t_refocuses_address_bar_and_all_sections_off_is_blank_with_ctrl
             .interactive_actions(&app.effective_history_config())
             .is_empty()
     );
-
-    // Ctrl+L still opens the Omnibar while the blank history page is up.
     app.update(Action::OmnibarOpen { command: false });
     assert!(app.omnibar.open);
     app.update(Action::OmnibarClose);
     assert!(!app.history_page.open && !app.omnibar.open);
     assert_eq!(app.focus, prior_focus);
-
-    // Setting Ctrl+T to AddressBar restores address-bar-only behavior.
     let mut chrome = app.shell_chrome_config().clone();
     chrome.history_page.open = NewTileOpens::AddressBar;
     chrome.history_page.address_bar = true;
@@ -222,7 +214,6 @@ fn repeated_ctrl_t_refocuses_address_bar_and_all_sections_off_is_blank_with_ctrl
 fn read_pane_and_workspace_overlay_placement_and_scope_switch_share_setting() {
     let root = tempfile::tempdir().unwrap();
     let mut app = App::test_stub_at(root.path().to_path_buf());
-    // Default layout starts on Map (Orrery) with no visible Read pane.
     assert_eq!(app.history_page_read_pane(), None);
     let layout_on_map = app.frisket.clone();
     app.update(Action::NewTile);
@@ -238,8 +229,6 @@ fn read_pane_and_workspace_overlay_placement_and_scope_switch_share_setting() {
     );
     assert!(fx.contains(&Effect::SetHistoryPageSessions(HistorySessions::Current)));
     app.update(Action::OmnibarClose);
-
-    // Switch base activity to Read (Workbench): history page now mounts in that Read pane.
     app.update(Action::Activity(kind::WORKBENCH.into(), ActivityPlacement::Base));
     let read_pane = app.active_pane.unwrap();
     assert_eq!(app.history_page_read_pane(), Some(read_pane));
@@ -347,8 +336,6 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
     let mut app = App::test_stub_at(root.path().to_path_buf());
     app.now_ms = Some(100_000);
     let active_persona = app.current_persona_id();
-
-    // Build current session with a recurring page, a deleted page, a forgotten page, and a newer trail page.
     let mut current_graph = Graph::new();
     add_visited(
         &mut current_graph,
@@ -382,8 +369,6 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
         apply_graph_delta(&mut current_graph, GraphDelta::RemoveNode { key: deleted_key }),
         GraphDeltaResult::NodeRemoved(true)
     ));
-
-    // Newest visit in scope (at 90_000) so it becomes Last trail and leaves the others for Keep coming back to.
     let latest_parent_id = Uuid::from_u128(0x3005);
     add_visited(
         &mut current_graph,
@@ -401,11 +386,13 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
         90_000,
     );
     app.graph_runtimes.set_graph(current_graph);
-
-    // Forget https://forgotten.test at t = u64::MAX so all prior visits are forgotten.
-    ForgottenSites::record_forget(root.path(), "https://forgotten.test/secret", u64::MAX);
-
-    // Foreign session 1 (same persona, live): visits https://handbook.test/guide multiple times + unique foreign page.
+    ForgottenSites::record_forget(
+        root.path(),
+        active_persona,
+        "https://forgotten.test/secret",
+        u64::MAX,
+    )
+    .unwrap();
     let mut foreign_graph = Graph::new();
     let f_shared_id = Uuid::from_u128(0x4001);
     add_visited(
@@ -436,6 +423,13 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
         Some("Archive Paper"),
         65_000,
     );
+    nav_at(
+        &mut foreign_graph,
+        Uuid::from_u128(0x4002),
+        "https://archive.test/paper",
+        NodeHistoryTransitionKind::LinkClick,
+        66_000,
+    );
     let foreign_id = write_foreign_session(
         root.path(),
         Some("Winter Research"),
@@ -444,8 +438,6 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
         Some(&foreign_graph),
         false,
     );
-
-    // Foreign session 2: trashed -> must be excluded.
     let mut trashed_graph = Graph::new();
     add_visited(
         &mut trashed_graph,
@@ -462,8 +454,6 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
         Some(&trashed_graph),
         false,
     );
-
-    // Foreign session 3: different persona -> must be excluded.
     let mut other_persona_graph = Graph::new();
     add_visited(
         &mut other_persona_graph,
@@ -480,8 +470,6 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
         Some(&other_persona_graph),
         false,
     );
-
-    // Foreign sessions 4 & 5: damaged graph.json -> skipped and counted.
     write_foreign_session(root.path(), Some("Broken 1"), active_persona, false, None, true);
     write_foreign_session(root.path(), Some("Broken 2"), active_persona, false, None, true);
 
@@ -510,18 +498,8 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
     assert!(!urls.contains(&"https://deleted.test/gone"));
     assert!(!urls.contains(&"https://forgotten.test/secret"));
 
-    // Shared address across two sessions ranks above single-visit page.
-    let shared_row = model
-        .keep_coming_back
-        .iter()
-        .find(|r| r.url == "https://handbook.test/guide")
-        .expect("shared recurring row");
-    let solo_row = model
-        .keep_coming_back
-        .iter()
-        .find(|r| r.url == "https://solo.test/once")
-        .expect("solo row");
-    assert!(shared_row.score > solo_row.score);
+    assert!(!urls.contains(&"https://solo.test/once"));
+    assert!(urls.contains(&"https://handbook.test/guide"));
 
     let foreign_row = model
         .keep_coming_back
@@ -532,8 +510,6 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
         foreign_row.foreign_session,
         Some((foreign_id, "Winter Research".into()))
     );
-
-    // Narrowing scope to This session drops foreign rows and foreign unreadable count.
     app.update(Action::HistoryPage(HistoryPageAction::SetSessions(
         HistorySessions::Current,
     )));
@@ -546,8 +522,6 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
             .iter()
             .all(|r| r.url != "https://archive.test/paper")
     );
-
-    // Choosing a row opens it in a new tile of the current session and closes the history page.
     let before_count = app.graph_runtimes.graph().node_count();
     app.update(Action::HistoryPage(HistoryPageAction::OpenAddress(
         "https://archive.test/paper".into(),
@@ -559,27 +533,4 @@ fn frecency_groups_across_sessions_and_respects_persona_trash_removal_forget_and
             .is_some_and(|w| !w.open_members().is_empty()),
         "opened in a Read tile of the current session"
     );
-}
-
-#[test]
-fn synced_access_history_node_facets_fold_into_frecency_without_double_counting() {
-    use incipit_session::access::{AccessContext, record_access};
-
-    let root = tempfile::tempdir().unwrap();
-    let mut app = App::test_stub_at(root.path().to_path_buf());
-    app.now_ms = Some(50_000);
-    let mut graph = Graph::new();
-    let synced = add_node(&mut graph, Some(Uuid::from_u128(0x7001)), "https://synced.test/doc".into(), PortablePoint::zero());
-    for at_ms in [10_000, 20_000, 30_000] {
-        record_access(&mut graph, synced, &AccessContext { persona: "p".into(), device: "d".into(), at_ms }, "turnstone").unwrap();
-    }
-    add_visited(&mut graph, Uuid::from_u128(0x7002), "https://trail.test/latest", None, 40_000);
-    app.graph_runtimes.set_graph(graph);
-
-    let mut cache = DigestCache::default();
-    app.update(Action::NewTile);
-    app.compute_history_page_now(&mut cache);
-    assert_eq!(app.history_page.model.keep_coming_back.len(), 1);
-    assert_eq!(app.history_page.model.keep_coming_back[0].url, "https://synced.test/doc");
-    assert_eq!(app.history_page.model.keep_coming_back[0].title, "synced.test/doc");
 }

@@ -1,7 +1,5 @@
 use super::*;
 
-/// The history page's model, settings, focused control, loading state and
-/// place over the workspace.
 pub(super) type HistoryOverlay = (
     crate::history_page::HistoryPageModel,
     crate::history_page::EffectiveHistoryConfig,
@@ -10,7 +8,6 @@ pub(super) type HistoryOverlay = (
     crate::surface::Rect,
 );
 
-/// The open history page, when no Read pane is showing it.
 pub(super) fn history_overlay(
     app: &App,
     chrome: &crate::shell_services::ShellChromeConfig,

@@ -2,7 +2,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
 use armillary::{ActorHandle, Emitter, Wake, spawn_named};
-use uuid::Uuid;
 
 use super::reader::{DigestCache, DigestRequest, build_model};
 use crate::action::Update;
@@ -15,7 +14,7 @@ pub(crate) enum HistoryWorkerCommand {
     MarkForeignDone {
         data_root: PathBuf,
         session: SessionId,
-        member: Uuid,
+        url: String,
         follow_up: Option<Box<DigestRequest>>,
     },
 }
@@ -58,13 +57,15 @@ pub(crate) fn spawn_history_worker(
                     HistoryWorkerCommand::MarkForeignDone {
                         data_root,
                         session,
-                        member,
+                        url,
                         follow_up,
                     } => {
                         let dir = session_dir(&data_root, session);
                         let mut state = ReadingState::load_with_limits(&dir, Default::default());
-                        if state.load_error.is_none() && state.mark_member_done(member) {
-                            let _ = state.save(&dir);
+                        if state.load_error.is_none() && state.mark_done(&url) {
+                            if let Err(error) = state.save(&dir) {
+                                tracing::warn!(%error, "a page marked done in another session was not saved");
+                            }
                         }
                         if let Some(request) = follow_up {
                             let model = build_model(&mut cache, &request);

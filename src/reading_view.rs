@@ -19,10 +19,16 @@ pub struct ReadTarget {
     #[serde(default)]
     pub detached: bool,
 }
+const MAX_BYTES: usize = 2 * 1024 * 1024;
 #[cfg(test)]
 mod tests;
+pub(crate) mod place;
+mod progress;
+pub(crate) mod save_timer;
 pub(crate) mod source;
 mod views;
+pub use progress::ReadingProgress;
+pub(crate) use progress::{PageSample, page_address, same_page};
 
 impl ReadTarget {
     pub(crate) fn primary(pane: PaneId, member: Uuid) -> Self {
@@ -58,15 +64,6 @@ pub enum ReadAction {
 }
 pub type FindUi = cambium::ReadFind;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct ReadingProgress {
-    pub furthest: f32,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub done: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scroll_y: Option<f32>,
-}
-
 #[derive(Default)]
 pub struct ReadingState {
     pub(crate) pages: crate::content::live_views::Lineages,
@@ -76,8 +73,10 @@ pub struct ReadingState {
     preferences: tabard::ReadingProjections<ReadTarget>,
     pub find: BTreeMap<ReadTarget, FindUi>,
     pub anchors: BTreeMap<ReadTarget, tabard::ReadingAnchor>,
-    pub progress: BTreeMap<ReadTarget, ReadingProgress>,
-    pub(crate) pending_scroll_restore: BTreeMap<Uuid, f32>,
+    pub progress: BTreeMap<String, ReadingProgress>,
+    pub(crate) pending_scroll_restore: progress::PendingPlaces,
+    seen: progress::SeenPages,
+    pub(crate) save_timer: save_timer::SaveTimer,
     pub trails: BTreeMap<ReadTarget, tabard::ReadingTrail<ReadVisit>>,
     pub(crate) active: BTreeMap<PaneId, ReadTarget>,
     last_reader: std::collections::HashMap<crate::panes::GraphId, PaneId>,
@@ -115,6 +114,8 @@ struct SavedReading {
     trails: Vec<(PaneId, tabard::ReadingTrail<ReadVisit>)>,
     #[serde(default)]
     scope: crate::scope_navigation::ScopeState,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    progress: BTreeMap<String, ReadingProgress>,
 }
 #[derive(Serialize, Deserialize)]
 struct Choice {
@@ -126,8 +127,6 @@ struct Choice {
     active: bool,
     #[serde(default)]
     anchor: Option<tabard::ReadingAnchor>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    progress: Option<ReadingProgress>,
 }
 fn bare_anchor(saved: &serde_json::Value) -> bool {
     fn visit(value: &serde_json::Value) -> bool {
@@ -176,7 +175,7 @@ impl ReadingState {
                 },
                 Err(e) => return Err(e.to_string()),
             };
-            if bytes.len() > 2 * 1024 * 1024 {
+            if bytes.len() > MAX_BYTES {
                 return Err("Reading state exceeds size limit".into());
             }
             if bytes.trim_ascii_start().starts_with(b"[") {
@@ -188,6 +187,7 @@ impl ReadingState {
                 choices,
                 trails,
                 scope,
+                progress,
             } = serde_json::from_slice(&bytes).map_err(|e| {
                 if serde_json::from_slice(&bytes).is_ok_and(|saved| bare_anchor(&saved)) {
                     crate::old_form::refusal(&path, "a scope bookmark that is only its anchor")
@@ -207,7 +207,9 @@ impl ReadingState {
             scope
                 .navigation
                 .validate(|place| place.valid(), |bookmark| bookmark.validate())?;
+            let room = limits.remembered_ids.saturating_sub(choices.len());
             let mut state = Self {
+                progress: progress::checked(progress, room)?,
                 pages: crate::content::live_views::Lineages::restore(pages, limits.remembered_ids)?,
                 sources,
                 limits,
@@ -241,18 +243,6 @@ impl ReadingState {
                 if let Some(anchor) = choice.anchor {
                     anchor.validate()?;
                     state.anchors.insert(choice.target, anchor);
-                }
-                if let Some(mut prog) = choice.progress {
-                    if !prog.furthest.is_finite() {
-                        return Err("Invalid reading progress".into());
-                    }
-                    prog.furthest = prog.furthest.clamp(0.0, 1.0);
-                    if let Some(y) = prog.scroll_y.filter(|y| y.is_finite() && *y > 0.0) {
-                        state.pending_scroll_restore.entry(target.member).or_insert(y);
-                    } else {
-                        prog.scroll_y = None;
-                    }
-                    state.progress.insert(choice.target, prog);
                 }
             }
             state.preferences.validate()?;
@@ -291,12 +281,11 @@ impl ReadingState {
             .preferences
             .keys()
             .chain(self.anchors.keys())
-            .chain(self.progress.keys())
             .chain(self.trails.keys())
             .chain(self.active.values())
             .copied()
             .collect();
-        let choices = targets
+        let choices: Vec<_> = targets
             .into_iter()
             .map(|target| Choice {
                 target,
@@ -304,22 +293,30 @@ impl ReadingState {
                 trail: self.trails.get(&target).cloned(),
                 active: self.active.get(&target.pane) == Some(&target),
                 anchor: self.anchors.get(&target).cloned(),
-                progress: self.progress.get(&target).copied(),
             })
             .collect();
-        let saved = SavedReading {
+        let room = self.limits.remembered_ids.saturating_sub(choices.len());
+        let mut saved = SavedReading {
+            progress: progress::newest(&self.progress, room),
             pages: self.pages.saved(),
             sources: self.sources.clone(),
             choices,
             trails: Vec::new(),
             scope: self.scope.clone(),
         };
-        let bytes = serde_json::to_vec_pretty(&saved).map_err(|e| e.to_string())?;
+        let written = |saved: &SavedReading| {
+            serde_json::to_vec_pretty(saved).map_err(|e| e.to_string())
+        };
+        let mut bytes = written(&saved)?;
+        while bytes.len() > MAX_BYTES && !saved.progress.is_empty() {
+            saved.progress = progress::newest(&saved.progress, saved.progress.len() / 2);
+            bytes = written(&saved)?;
+        }
         self.preferences.validate()?;
         if saved.choices.len() > self.limits.remembered_ids
             || saved.pages.len() > self.limits.remembered_ids
             || saved.sources.len() > self.limits.remembered_ids
-            || bytes.len() > 2 * 1024 * 1024
+            || bytes.len() > MAX_BYTES
         {
             return Err("Reading state exceeds size limit".into());
         }
@@ -329,52 +326,6 @@ impl ReadingState {
         std::fs::rename(temp, root.join("reading-projections.json")).map_err(|e| e.to_string())
     }
 
-    pub fn mark_member_done(&mut self, member: Uuid) -> bool {
-        let mut changed = false;
-        for (target, prog) in &mut self.progress {
-            if target.member == member && !prog.done {
-                prog.done = true;
-                changed = true;
-            }
-        }
-        self.pending_scroll_restore.remove(&member);
-        changed
-    }
-
-    pub(crate) fn record_progress(
-        &mut self,
-        target: ReadTarget,
-        reached: f32,
-        scroll_y: Option<f32>,
-        moved: bool,
-        reopen_threshold: f32,
-    ) -> bool {
-        let reached = reached.clamp(0.0, 1.0);
-        let prev = self.progress.get(&target).copied().unwrap_or_default();
-        let mut next = prev;
-        if next.done {
-            if moved && reached < reopen_threshold {
-                next.done = false;
-                next.furthest = reached;
-            }
-        } else if reached > next.furthest {
-            next.furthest = reached;
-        }
-        next.scroll_y = scroll_y.filter(|y| y.is_finite() && *y > 0.0);
-        let furthest_changed = (next.furthest - prev.furthest).abs() > 0.002;
-        let done_changed = next.done != prev.done;
-        let scroll_changed = match (next.scroll_y, prev.scroll_y) {
-            (Some(a), Some(b)) => (a - b).abs() > 2.0,
-            (None, None) => false,
-            _ => true,
-        };
-        if furthest_changed || done_changed || scroll_changed {
-            self.progress.insert(target, next);
-            true
-        } else {
-            false
-        }
-    }
 }
 impl App {
     pub(crate) fn has_reading_controls(&self, target: ReadTarget) -> bool {

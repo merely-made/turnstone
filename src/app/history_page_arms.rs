@@ -1,15 +1,16 @@
 use std::collections::BTreeSet;
 
 use pandect::{HistorySessions, NewTileOpens, PersonaId};
+use uuid::Uuid;
 
 use super::App;
 use crate::action::{Action, Effect, SpaceRef};
-use crate::history_page::reader::{
-    CurrentSessionInput, DigestCache, DigestRequest, build_model, now_epoch_ms,
-    reading_entries_from_state,
-};
+use crate::history_page::reader::{CurrentSessionInput, DigestRequest, now_epoch_ms};
+#[cfg(test)]
+use crate::history_page::reader::{DigestCache, build_model};
 use crate::history_page::{EffectiveHistoryConfig, HistoryPageAction, HistoryPageModel};
 use crate::panes::{PaneContent, PaneId};
+use crate::reading_view::same_page;
 use crate::surface::FocusTarget;
 use crate::ui::OmnibarState;
 
@@ -18,7 +19,6 @@ impl App {
         EffectiveHistoryConfig::from_settings(&self.shell_chrome_config().history_page)
     }
 
-    /// Returns the visible Read pane in the primary window when one is showing.
     pub fn history_page_read_pane(&self) -> Option<PaneId> {
         if let Some(maximized) = self.maximized {
             return (self.space_of(maximized) == Some(SpaceRef::Primary)
@@ -59,7 +59,6 @@ impl App {
         let active_node_id = self
             .browser_command_target()
             .map(|(member, _)| member.to_string());
-        let reading = reading_entries_from_state(&self.reading);
         let current = CurrentSessionInput::from_graph(
             self.session_id,
             self.session_label(self.session_id),
@@ -67,7 +66,7 @@ impl App {
             self.graph_runtimes.graph(),
             removed_node_ids,
             active_node_id,
-            reading,
+            self.reading.progress.clone(),
         );
         DigestRequest {
             generation,
@@ -79,7 +78,6 @@ impl App {
         }
     }
 
-    /// Synchronous helper for tests or headless callers without a Shell worker.
     #[cfg(test)]
     pub(crate) fn compute_history_page_now(&mut self, cache: &mut DigestCache) {
         if !self.history_page.open {
@@ -114,6 +112,7 @@ impl App {
         };
         let prior_pane = self.active_pane;
         self.history_page.open = true;
+        self.history_page.followed = Some(cfg.clone());
         self.history_page.return_focus = Some(prior_focus);
         self.history_page.return_active_pane = Some(prior_pane);
         self.history_page.focused_control = None;
@@ -161,6 +160,7 @@ impl App {
             return;
         }
         let cfg = self.effective_history_config();
+        self.history_page.followed = Some(cfg.clone());
         if cfg.all_sections_off() {
             self.history_page.loading = false;
             self.history_page.pending_model = None;
@@ -169,10 +169,27 @@ impl App {
         self.history_page.generation = self.history_page.generation.wrapping_add(1);
         let generation = self.history_page.generation;
         self.history_page.loading = true;
+        self.history_page.asked |= user_initiated;
         effects.push(Effect::RefreshHistoryPage {
             generation,
-            user_initiated,
+            user_initiated: self.history_page.asked,
         });
+    }
+
+    pub(crate) fn follow_history_settings(&mut self) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        let cfg = self.effective_history_config();
+        let Some(followed) = self.history_page.followed.as_ref() else {
+            return effects;
+        };
+        if !self.history_page.open || *followed == cfg {
+            return effects;
+        }
+        if followed.address_bar && !cfg.address_bar && self.omnibar.new_tile {
+            self.omnibar = OmnibarState::default();
+        }
+        self.request_history_refresh(false, &mut effects);
+        effects
     }
 
     pub(super) fn dismiss_history_page_restoring_focus(&mut self) {
@@ -188,7 +205,7 @@ impl App {
         }
     }
 
-    pub(super) fn accept_history_page(
+    pub(crate) fn accept_history_page(
         &mut self,
         generation: u64,
         user_initiated: bool,
@@ -198,6 +215,7 @@ impl App {
             return Vec::new();
         }
         self.history_page.loading = false;
+        self.history_page.asked = false;
         let cfg = self.effective_history_config();
         if !user_initiated
             && self.history_page.pointer_inside
@@ -227,20 +245,19 @@ impl App {
             },
             HistoryPageAction::OpenUnfinished(target) => {
                 self.close_history_and_omnibar_for_commit();
-                let in_current = target.session == self.session_id
-                    && self
-                        .graph_runtimes
-                        .graph()
-                        .get_node_by_id(target.member)
-                        .is_some();
+                let in_current =
+                    target.session == self.session_id && self.shows(target.member, &target.url);
                 let mut fx = if in_current {
                     self.read_graph_member(target.member)
                 } else {
-                    self.open_omnibar_address(target.url, true, None)
+                    self.open_omnibar_address(target.url.clone(), true, None)
                 };
-                if let Some(rt) = self.focused_read_target() {
-                    if let Some(y) = target.scroll_y.filter(|y| y.is_finite() && *y > 0.0) {
-                        self.reading.pending_scroll_restore.insert(rt.member, y);
+                if let Some(rt) = self
+                    .focused_read_target()
+                    .filter(|rt| self.shows(rt.member, &target.url))
+                {
+                    if let Some(y) = target.scroll_y {
+                        self.reading.restore_place(rt.member, &target.url, y);
                     }
                     if let Some(anchor) = target.anchor {
                         self.reading.anchors.insert(rt, anchor.clone());
@@ -250,15 +267,16 @@ impl App {
                 }
                 fx
             },
-            HistoryPageAction::MarkDone { session, member } => {
+            HistoryPageAction::MarkDone { session, url } => {
                 self.history_page
                     .model
                     .unfinished
-                    .retain(|row| !(row.session == session && row.member == member));
+                    .retain(|row| !(row.session == session && row.url == url));
                 self.history_page.generation = self.history_page.generation.wrapping_add(1);
                 let generation = self.history_page.generation;
+                self.history_page.asked = true;
                 if session == self.session_id {
-                    self.reading.mark_member_done(member);
+                    self.reading.mark_done(&url);
                     vec![
                         Effect::SaveReadingPreferences,
                         Effect::RefreshHistoryPage {
@@ -271,7 +289,7 @@ impl App {
                     vec![
                         Effect::MarkForeignReadingDone {
                             session,
-                            member,
+                            url,
                             generation,
                         },
                         Effect::Redraw,
@@ -297,6 +315,33 @@ impl App {
                 };
                 self.history_page_action(chosen)
             },
+        }
+    }
+
+    pub(crate) fn shows(&self, member: Uuid, address: &str) -> bool {
+        self.member_address(member)
+            .is_some_and(|shown| same_page(shown, address))
+    }
+
+    pub(crate) fn shown_title(&self, member: Uuid, address: &str) -> Option<String> {
+        let graph = self.graph_runtimes.graph_containing_member(member)?;
+        let canvas = self.graph_runtimes.canvas(graph)?;
+        let (_, node) = canvas.graph().get_node_by_id(member)?;
+        (same_page(node.url(), address) && !node.title.is_empty() && node.title != node.url())
+            .then(|| node.title.clone())
+    }
+
+    pub(crate) fn save_reading(&mut self) -> Result<(), String> {
+        self.reading.save_timer.saved();
+        self.reading.save(&self.session_dir())
+    }
+
+    pub(crate) fn save_waiting_reading(&mut self) {
+        if self.reading.save_timer.pending()
+            && self.session_dir().exists()
+            && let Err(error) = self.save_reading()
+        {
+            tracing::warn!(%error, "reading positions were not saved");
         }
     }
 

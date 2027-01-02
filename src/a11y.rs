@@ -54,6 +54,10 @@ pub enum A11yRoute {
     WindowCaption(cambium_rootstock::WindowCommand),
     Frame(crate::frame_controls::FrameRoute),
     OpenOmnibar,
+    HistoryControl {
+        index: usize,
+        action: crate::history_page::HistoryPageAction,
+    },
     Action(crate::action::Action),
     OmnibarRow {
         index: usize,
@@ -147,12 +151,14 @@ pub(crate) use forest_lines::{forest_lines, forest_nodes};
 #[path = "a11y/matches_lines.rs"]
 mod matches_lines;
 pub(crate) use matches_lines::matches_lines;
+#[path = "a11y/history_page.rs"]
+mod history_page;
 #[path = "a11y/host_input_focus.rs"]
 mod host_input_focus;
 pub(crate) use host_input_focus::host_input_focus;
 #[path = "a11y/focus_host_input.rs"]
 mod focus_host_input;
-pub(crate) use focus_host_input::focus_host_input;
+pub(crate) use focus_host_input::{focus_history_control, focus_host_input};
 #[path = "a11y/project_frozen_projection.rs"]
 mod project_frozen_projection;
 use project_frozen_projection::project_frozen_projection;

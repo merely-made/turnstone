@@ -287,7 +287,7 @@ impl Shell {
                         Some(A11yRoute::RetainedChrome { node, .. }) => {
                             self.chrome.routes_accessibility_action(*node, action)
                         },
-                        Some(A11yRoute::OpenOmnibar) => {
+                        Some(A11yRoute::OpenOmnibar | A11yRoute::HistoryControl { .. }) => {
                             matches!(action, Action::Click | Action::Focus)
                         },
                         Some(
@@ -537,6 +537,9 @@ impl Shell {
             return;
         }
         if request.action != accesskit::Action::Click {
+            if crate::a11y::focus_history_control(&mut self.app, &route) {
+                self.request_redraw();
+            }
             return;
         }
         if let crate::a11y::A11yRoute::SelectMember { pane, .. }

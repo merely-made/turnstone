@@ -224,6 +224,7 @@ pub(crate) fn build_last_trail(input: &TrailBuildInput<'_>) -> Option<(u64, Draw
     };
 
     let mut col_of: BTreeMap<VKey, usize> = BTreeMap::new();
+    let mut row_of: BTreeMap<VKey, usize> = BTreeMap::new();
     let mut columns: Vec<Vec<TrailNodeView>> = Vec::new();
     for key in &tree_order {
         if !kept_set.contains(key) {
@@ -234,6 +235,7 @@ pub(crate) fn build_last_trail(input: &TrailBuildInput<'_>) -> Option<(u64, Draw
             .and_then(|p| col_of.get(p))
             .map_or(0, |c| c + 1);
         col_of.insert(key.clone(), col);
+        row_of.insert(key.clone(), columns.get(col).map_or(0, Vec::len));
         while columns.len() <= col {
             columns.push(Vec::new());
         }
@@ -246,6 +248,13 @@ pub(crate) fn build_last_trail(input: &TrailBuildInput<'_>) -> Option<(u64, Draw
             is_current: *key == current_key,
             came_from,
         });
+    }
+
+    let mut firsts = Vec::with_capacity(columns.len());
+    let mut before = 0;
+    for column in &columns {
+        firsts.push(before);
+        before += column.len();
     }
 
     let mut visit_keys: Vec<VKey> = kept_set.into_iter().collect();
@@ -263,6 +272,7 @@ pub(crate) fn build_last_trail(input: &TrailBuildInput<'_>) -> Option<(u64, Draw
                 url: v.url.clone(),
                 is_current: key == current_key,
                 came_from: parent_map.get(&key).map(&title_of),
+                position: firsts[col_of[&key]] + row_of[&key],
             }
         })
         .collect();

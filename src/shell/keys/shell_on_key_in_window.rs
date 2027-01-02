@@ -197,6 +197,20 @@ impl Shell {
             }
             return;
         }
+        if slot == 0 {
+            use crate::history_page::input::{PageKey, page_key};
+            let held = self.session_modifiers();
+            let chord = self.browser_command(key);
+            let edits = stroke.text_command(held).is_some();
+            match page_key(&mut self.app, key, held, chord, edits) {
+                PageKey::Do(action) => {
+                    self.act(action);
+                    return;
+                },
+                PageKey::Take => return,
+                PageKey::Pass => {},
+            }
+        }
         if !self.app.omnibar.open
             && !self.app.document_find.open
             && self.is_reopen_reading_chord(key)
@@ -252,85 +266,6 @@ impl Shell {
         }
         if self.deliver_frame_key(slot, size, key) {
             return;
-        }
-        if slot == 0 && self.app.history_page.open && !self.app.document_find.open {
-            if let Some(chord) = self.browser_command(key) {
-                match chord {
-                    crate::shell_services::BrowserCommand::NewTile => {
-                        self.act(Action::NewTile);
-                        return;
-                    },
-                    crate::shell_services::BrowserCommand::Address => {
-                        self.app.history_page.focused_control = None;
-                        self.act(Action::OmnibarOpen { command: false });
-                        return;
-                    },
-                    _ => {},
-                }
-            }
-            match key {
-                WinitKey::Named(WinitNamedKey::Escape) => {
-                    self.act(Action::OmnibarClose);
-                    return;
-                },
-                WinitKey::Named(WinitNamedKey::Tab) if !self.ctrl && !self.alt && !self.meta => {
-                    let step = if self.shift { -1 } else { 1 };
-                    self.act(Action::HistoryPage(
-                        crate::history_page::HistoryPageAction::StepFocus(step),
-                    ));
-                    return;
-                },
-                WinitKey::Named(WinitNamedKey::Enter)
-                    if self.app.history_page.focused_control.is_some() =>
-                {
-                    self.act(Action::HistoryPage(
-                        crate::history_page::HistoryPageAction::ActivateFocused,
-                    ));
-                    return;
-                },
-                WinitKey::Character(s)
-                    if s.as_str() == " "
-                        && !self.ctrl
-                        && !self.alt
-                        && !self.meta
-                        && self.app.history_page.focused_control.is_some() =>
-                {
-                    self.act(Action::HistoryPage(
-                        crate::history_page::HistoryPageAction::ActivateFocused,
-                    ));
-                    return;
-                },
-                WinitKey::Named(WinitNamedKey::ArrowDown)
-                    if !self.ctrl
-                        && !self.alt
-                        && !self.meta
-                        && self.app.history_page.focused_control.is_some() =>
-                {
-                    self.act(Action::HistoryPage(
-                        crate::history_page::HistoryPageAction::StepFocus(1),
-                    ));
-                    return;
-                },
-                WinitKey::Named(WinitNamedKey::ArrowUp)
-                    if !self.ctrl
-                        && !self.alt
-                        && !self.meta
-                        && self.app.history_page.focused_control.is_some() =>
-                {
-                    self.act(Action::HistoryPage(
-                        crate::history_page::HistoryPageAction::StepFocus(-1),
-                    ));
-                    return;
-                },
-                _ => {
-                    if self.app.omnibar.open
-                        && self.app.history_page.focused_control.is_some()
-                        && stroke.text_command(self.session_modifiers()).is_some()
-                    {
-                        self.app.history_page.focused_control = None;
-                    }
-                },
-            }
         }
         if !self.app.omnibar.open
             && !self.app.document_find.open

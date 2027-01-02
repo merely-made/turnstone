@@ -1,17 +1,17 @@
 use std::time::Instant;
 
-use inker::{DocumentSession, SessionEngine, SessionSpawnRequest};
+use inker::{SessionEngine, SessionSpawnRequest};
 use kernel::geometry::PortablePoint;
 use kernel::graph::apply::add_node;
 use kernel::graph::{Graph, NodeHistoryTransitionKind};
 use uuid::Uuid;
 
 use super::reader::DigestCache;
+use super::rules_tests::scroll_to;
 use super::*;
 use crate::action::{Action, Effect};
 use crate::app::App;
-use crate::panes::PaneId;
-use crate::reading_view::{ReadTarget, ReadingState};
+use crate::reading_view::ReadingState;
 
 #[test]
 fn reading_halfway_reopens_as_unfinished_and_reading_to_the_end_removes_it() {
@@ -23,8 +23,6 @@ fn reading_halfway_reopens_as_unfinished_and_reading_to_the_end_removes_it() {
     let _ = app
         .graph_runtimes
         .set_node_title_for(target.member, "The Long Essay".into());
-
-    // Build a real ReaderDocumentSession with long content (> 800px tall) and measure halfway vs end.
     let paragraphs: String = (0..80)
         .map(|i| {
             format!(
@@ -41,8 +39,6 @@ fn reading_halfway_reopens_as_unfinished_and_reading_to_the_end_removes_it() {
     let mut session = engine.spawn(&req).expect("reader session");
     let content_h = session.content_height(640, 480) as f32;
     assert!(content_h > 480.0 * 2.0, "fixture must be taller than two screens");
-
-    // Scroll halfway (~52%).
     let target_scroll = 0.52 * content_h - 480.0;
     session.scroll_to(target_scroll);
     let reader = session
@@ -51,19 +47,13 @@ fn reading_halfway_reopens_as_unfinished_and_reading_to_the_end_removes_it() {
         .unwrap();
     let reached = (reader.scroll_y() + 480.0) / content_h;
     assert!(reached > 0.45 && reached < 0.60);
-    assert!(app.reading.record_progress(
-        target,
-        reached,
-        Some(reader.scroll_y()),
-        true,
-        0.90,
-    ));
+    let page = (target.member, "https://essays.test/long-read");
+    let size = (480.0, content_h);
+    scroll_to(&mut app.reading, page, &[0.0, reader.scroll_y()], size, None);
 
     let sdir = app.session_dir();
     std::fs::create_dir_all(&sdir).unwrap();
     app.reading.save(&sdir).unwrap();
-
-    // Reopen reading-projections.json into a fresh ReadingState as after a profile restart.
     let mut reopened = App::test_stub_at(root.path().to_path_buf());
     reopened.session_id = app.session_id;
     reopened.graph_runtimes.set_graph(app.graph_runtimes.graph().clone());
@@ -78,8 +68,6 @@ fn reading_halfway_reopens_as_unfinished_and_reading_to_the_end_removes_it() {
     assert_eq!(row.url, "https://essays.test/long-read");
     assert_eq!(row.title, "The Long Essay");
     assert!((48..=56).contains(&row.percent));
-
-    // Continue reading past 90% -> row disappears from Unfinished.
     session.scroll_to(content_h);
     let reader = session
         .as_any_ref()
@@ -87,13 +75,7 @@ fn reading_halfway_reopens_as_unfinished_and_reading_to_the_end_removes_it() {
         .unwrap();
     let end_reached = ((reader.scroll_y() + 480.0) / content_h).min(1.0);
     assert!(end_reached >= 0.90);
-    reopened.reading.record_progress(
-        target,
-        end_reached,
-        Some(reader.scroll_y()),
-        true,
-        0.90,
-    );
+    scroll_to(&mut reopened.reading, page, &[0.0, reader.scroll_y()], size, None);
     reopened.compute_history_page_now(&mut cache);
     assert!(
         reopened.history_page.model.unfinished.is_empty(),
@@ -119,19 +101,17 @@ fn done_hides_row_across_restart_until_scrolled_again_and_open_restores_place() 
         line_offset: 0.0,
         fallback_y: 620.0,
     };
-    app.reading.anchors.insert(target, anchor.clone());
-    app.reading
-        .record_progress(target, 0.45, Some(620.0), true, 0.90);
+    let page = (target.member, "https://essays.test/chapter-two");
+    let size = (280.0, 2_000.0);
+    scroll_to(&mut app.reading, page, &[0.0, 620.0], size, Some(&anchor));
 
     let mut cache = DigestCache::default();
     app.update(Action::NewTile);
     app.compute_history_page_now(&mut cache);
     assert_eq!(app.history_page.model.unfinished.len(), 1);
-
-    // Clicking Done removes the row and persists across a restart.
     app.update(Action::HistoryPage(HistoryPageAction::MarkDone {
         session: app.session_id,
-        member: target.member,
+        url: page.1.into(),
     }));
     assert!(app.history_page.model.unfinished.is_empty());
     let sdir = app.session_dir();
@@ -150,32 +130,16 @@ fn done_hides_row_across_restart_until_scrolled_again_and_open_restores_place() 
         restarted.history_page.model.unfinished.is_empty(),
         "Done survives a restart"
     );
-
-    // Stationary re-observation frame does NOT clear Done.
-    restarted
-        .reading
-        .record_progress(target, 0.45, Some(620.0), false, 0.90);
+    scroll_to(&mut restarted.reading, page, &[620.0], size, Some(&anchor));
     restarted.compute_history_page_now(&mut cache);
     assert!(restarted.history_page.model.unfinished.is_empty());
-
-    // Scrolling to a new place (< 90%) clears Done so the page reappears.
-    restarted
-        .reading
-        .record_progress(target, 0.64, Some(940.0), true, 0.90);
+    scroll_to(&mut restarted.reading, page, &[940.0], size, Some(&anchor));
     restarted.compute_history_page_now(&mut cache);
     assert_eq!(restarted.history_page.model.unfinished.len(), 1);
-    assert_eq!(restarted.history_page.model.unfinished[0].percent, 64);
-
-    // Opening the unfinished row returns to the saved anchor and seeds HTML scroll restore.
+    assert_eq!(restarted.history_page.model.unfinished[0].percent, 61);
     let row = restarted.history_page.model.unfinished[0].clone();
     let fx = restarted.update(Action::HistoryPage(HistoryPageAction::OpenUnfinished(
-        UnfinishedTarget {
-            session: row.session,
-            member: row.member,
-            url: row.url,
-            anchor: row.anchor,
-            scroll_y: row.scroll_y,
-        },
+        row.target(),
     )));
     assert!(!restarted.history_page.open);
     assert!(fx.iter().any(|e| matches!(
@@ -183,14 +147,13 @@ fn done_hides_row_across_restart_until_scrolled_again_and_open_restores_place() 
         Effect::RestoreReadingAnchor { anchor: restored, .. } if restored == &anchor
     )));
     assert_eq!(
-        restarted.reading.pending_scroll_restore.get(&target.member),
-        Some(&940.0)
+        restarted.reading.place_to_restore(page.0, page.1, size.0, size.1),
+        Some(940.0)
     );
 }
 
 #[test]
 fn page_shorter_than_window_never_appears_and_livery_html_tracks_scroll() {
-    // 1. Short page: content_height <= viewport_height.
     let engines = crate::shell::standard_content_engines();
     let short_html = "<html><body><p>A brief note that fits in one window.</p></body></html>";
     let short_req = SessionSpawnRequest::new("https://short.test/note")
@@ -211,12 +174,8 @@ fn page_shorter_than_window_never_appears_and_livery_html_tracks_scroll() {
     let mut app = App::test_stub_at(root.path().to_path_buf());
     app.update(Action::OpenAddress("https://short.test/note".into()));
     let short_member = app.graph_runtimes.focused_member().unwrap();
-    let short_target = ReadTarget::primary(PaneId(1), short_member);
-    // Simulate retain_reading_positions guard: content_h <= vh must NOT record progress.
-    if short_h > 600 {
-        app.reading
-            .record_progress(short_target, 0.5, Some(0.0), true, 0.90);
-    }
+    let page = (short_member, "https://short.test/note");
+    scroll_to(&mut app.reading, page, &[0.0, 5.0], (600.0, short_h as f32), None);
     let mut cache = DigestCache::default();
     app.update(Action::NewTile);
     app.compute_history_page_now(&mut cache);
@@ -224,8 +183,6 @@ fn page_shorter_than_window_never_appears_and_livery_html_tracks_scroll() {
         app.history_page.model.unfinished.is_empty(),
         "a page shorter than the window never appears in Unfinished"
     );
-
-    // 2. Long ordinary HTML page in genet.livery: gives content_height and scroll_y.
     let blocks: String = (0..90)
         .map(|i| format!("<p style=\"margin:24px 0;\">HTML section {i}: built-in livery layout measures full height and scroll offset.</p>"))
         .collect();
@@ -267,8 +224,6 @@ fn ten_thousand_page_session_leaves_address_bar_instant_and_digests_cleanly() {
 
     let root = tempfile::tempdir().unwrap();
     let _ = std::fs::create_dir_all(sessions_root(root.path()));
-
-    // Build a 10,200-node snapshot in O(N) via set_trails instead of O(N^2) single-visit hydrations.
     let mut seed = Graph::new();
     let _ = add_node(
         &mut seed,
@@ -299,7 +254,7 @@ fn ten_thousand_page_session_leaves_address_bar_instant_and_digests_cleanly() {
         }];
         let mut final_url = first_url.clone();
         if i % 50 == 0 && i < 10_180 {
-            let hub = format!("https://recurring.test/hub-{}", i % 8);
+            let hub = format!("https://recurring.test/hub-{}", (i / 50) % 8);
             let hub_at = 30_000 + i;
             visits[0].forward = Some(1);
             visits.push(TrailVisit {
@@ -346,8 +301,6 @@ fn ten_thousand_page_session_leaves_address_bar_instant_and_digests_cleanly() {
     }
     snapshot.navigation.set_trails(&trails).unwrap();
     let graph = crate::materialize_snapshot(&snapshot, None).unwrap();
-
-    // Case A: Profile with a saved 10,200-page foreign session on disk + lightweight active session.
     let mut app = App::test_stub_at(root.path().to_path_buf());
     app.now_ms = Some(100_000);
     app.update(Action::OmnibarOpen { command: false });
@@ -398,8 +351,6 @@ fn ten_thousand_page_session_leaves_address_bar_instant_and_digests_cleanly() {
         app.history_page.model.keep_coming_back.len(),
         DEFAULT_LIST_ROWS
     );
-
-    // Warm reopen against DigestCache.
     app.update(Action::OmnibarClose);
     let t_warm = Instant::now();
     app.update(Action::NewTile);
@@ -408,8 +359,6 @@ fn ten_thousand_page_session_leaves_address_bar_instant_and_digests_cleanly() {
     let warm_addr_ms = t_warm.elapsed().as_secs_f64() * 1000.0;
     app.apply_update(rx.recv().unwrap());
     let disk_warm_last_row_ms = t_warm.elapsed().as_secs_f64() * 1000.0;
-
-    // Case B: Active live session itself holds 10,200 pages.
     let root_live = tempfile::tempdir().unwrap();
     let mut live_app = App::test_stub_at(root_live.path().to_path_buf());
     live_app.now_ms = Some(100_000);

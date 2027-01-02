@@ -145,7 +145,15 @@ impl Shell {
         }
     }
 
+    pub(super) fn save_settled_reading(&mut self, now: Instant) -> Option<Instant> {
+        if self.app.reading.save_timer.due(now) {
+            self.app.save_waiting_reading();
+        }
+        self.app.reading.save_timer.deadline()
+    }
+
     pub(super) fn finish_session_saves(&mut self) {
+        self.app.save_waiting_reading();
         loop {
             if let Some(finished) = self.session_saves.wait() {
                 self.session_save_finished(finished);

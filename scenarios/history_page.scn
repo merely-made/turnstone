@@ -12,6 +12,58 @@ settle 4
 assert omnibar closed
 assert nodes == 12
 
+# With the address bar off, the page over the Map takes every key, click and wheel turn.
+open mere://history/passing-page
+settle 12
+assert nodes == 13
+act id:pane:settings
+settle 6
+act Maximize pane
+settle 6
+scroll 590 400 6000
+settle 8
+click surface:settings .toggle History page: show address bar
+settle 4
+click surface:settings .setting-apply @data-setting=history_page.address_bar
+settle 4
+act Close pane
+settle 6
+key ctrl+t
+settle 30
+assert omnibar closed
+capture history_bar_off
+key delete
+key space
+click-at 700 700
+scroll 700 700 300
+settle 8
+assert nodes == 13
+capture history_bar_off_after_input
+key ctrl+l
+settle 6
+assert omnibar open
+key escape
+settle 4
+assert omnibar closed
+assert nodes == 13
+
+# The same Delete removes the selected page once the history page is closed.
+key delete
+settle 8
+assert nodes == 12
+act id:pane:settings
+settle 6
+act Maximize pane
+settle 6
+scroll 590 400 6000
+settle 8
+click surface:settings .toggle History page: show address bar
+settle 4
+click surface:settings .setting-apply @data-setting=history_page.address_bar
+settle 4
+act Close pane
+settle 6
+
 # Record two visits in an earlier session so cross-session rows appear.
 key ctrl+t
 type mere://history/archive-one
@@ -27,6 +79,11 @@ settle 10
 assert omnibar closed
 assert nodes == 14
 
+key ctrl+l
+type mere://history/archive-one
+key enter
+settle 10
+
 act New session
 settle 12
 assert sessions == 2
@@ -36,21 +93,60 @@ assert nodes == 0
 open mere://history/harbour-almanac
 settle 8
 assert nodes == 1
+key ctrl+l
+type mere://history/harbour-log
+key enter
+settle 8
+key ctrl+l
+type mere://history/harbour-almanac
+key enter
+settle 8
+assert nodes == 1
 key escape
 settle 4
 
 # Create a multi-screen local HTML article (~4,200px tall) and read it partway so it appears in Unfinished.
-write-file ${TURNSTONE_ROOT}/field-notes.html <html><head><title>Shoreline Field Notes</title></head><body><h1>Shoreline Field Notes</h1><div style="height:140px;">Section 1: tidal flats along the outer headland.</div><div style="height:140px;">Section 2: pebble turning and littoral foraging.</div><div style="height:140px;">Section 3: kelp wrack and amphipod shelter.</div><div style="height:140px;">Section 4: high-water roosts on shingle bars.</div><div style="height:140px;">Section 5: winter plumage along rocky breakwaters.</div><div style="height:140px;">Section 6: passage flocks on northern estuaries.</div><div style="height:140px;">Section 7: barnacle zones and low-tide channels.</div><div style="height:140px;">Section 8: mussel beds at spring low water.</div><div style="height:140px;">Section 9: windward ledges after autumn gales.</div><div style="height:140px;">Section 10: saltmarsh creeks and mudflat margins.</div><div style="height:140px;">Section 11: ring recoveries across Atlantic flyways.</div><div style="height:140px;">Section 12: gravel spits and harbour seawalls.</div><div style="height:140px;">Section 13: periwinkle grazing in upper pools.</div><div style="height:140px;">Section 14: cobble beaches and drift timber.</div><div style="height:140px;">Section 15: spring staging before arctic departure.</div><div style="height:140px;">Section 16: tundra nesting beside coastal ponds.</div><div style="height:140px;">Section 17: late-summer return to temperate shores.</div><div style="height:140px;">Section 18: tide-line survey notes and counts.</div><div style="height:140px;">Section 19: dusk flights to offshore islets.</div><div style="height:140px;">Section 20: autumn migration staging grounds.</div><div style="height:140px;">Section 21: intertidal boulder fields at neap tide.</div><div style="height:140px;">Section 22: storm beach wrack lines and drift algae.</div><div style="height:140px;">Section 23: sheltered lagoon channels at dawn.</div><div style="height:140px;">Section 24: coastal transect counts and tables.</div><div style="height:140px;">Section 25: winter site fidelity across seasons.</div><div style="height:140px;">Section 26: moult chronology on Atlantic coasts.</div><div style="height:140px;">Section 27: nocturnal roost departures by tide.</div><div style="height:140px;">Section 28: closing summary of coastal observations.</div></body></html>
+write-file ${TURNSTONE_ROOT}/field-notes.html <html><head><title>Shoreline Field Notes</title></head><body><h1>Shoreline Field Notes</h1><div style="height:140px;">Section 1: tidal flats along the outer headland.</div><div style="height:140px;">Section 2: pebble turning and littoral foraging.</div><div style="height:140px;">Section 3: kelp wrack and amphipod shelter.</div><div style="height:140px;">Section 4: high-water roosts on shingle bars.</div><a href="shore-birds.html" style="display:block;height:140px;">Section 5: winter plumage along rocky breakwaters.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 6: passage flocks on northern estuaries.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 7: barnacle zones and low-tide channels.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 8: mussel beds at spring low water.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 9: windward ledges after autumn gales.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 10: saltmarsh creeks and mudflat margins.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 11: ring recoveries across Atlantic flyways.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 12: gravel spits and harbour seawalls.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 13: periwinkle grazing in upper pools.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 14: cobble beaches and drift timber.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 15: spring staging before arctic departure.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 16: tundra nesting beside coastal ponds.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 17: late-summer return to temperate shores.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 18: tide-line survey notes and counts.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 19: dusk flights to offshore islets.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 20: autumn migration staging grounds.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 21: intertidal boulder fields at neap tide.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 22: storm beach wrack lines and drift algae.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 23: sheltered lagoon channels at dawn.</a><a href="shore-birds.html" style="display:block;height:140px;">Section 24: coastal transect counts and tables.</a><div style="height:140px;">Section 25: winter site fidelity across seasons.</div><div style="height:140px;">Section 26: moult chronology on Atlantic coasts.</div><div style="height:140px;">Section 27: nocturnal roost departures by tide.</div><div style="height:140px;">Section 28: closing summary of coastal observations.</div></body></html>
+write-file ${TURNSTONE_ROOT}/shore-birds.html <html><head><title>Shore Birds</title></head><body><h1>Shore Birds</h1><div style="height:140px;">Bird 1.</div><div style="height:140px;">Bird 2.</div><div style="height:140px;">Bird 3.</div><div style="height:140px;">Bird 4.</div><div style="height:140px;">Bird 5.</div><div style="height:140px;">Bird 6.</div><div style="height:140px;">Bird 7.</div><div style="height:140px;">Bird 8.</div><div style="height:140px;">Bird 9.</div><div style="height:140px;">Bird 10.</div><div style="height:140px;">Bird 11.</div><div style="height:140px;">Bird 12.</div><div style="height:140px;">Bird 13.</div><div style="height:140px;">Bird 14.</div><div style="height:140px;">Bird 15.</div><div style="height:140px;">Bird 16.</div><div style="height:140px;">Bird 17.</div><div style="height:140px;">Bird 18.</div><div style="height:140px;">Bird 19.</div><div style="height:140px;">Bird 20.</div><div style="height:140px;">Bird 21.</div><div style="height:140px;">Bird 22.</div><div style="height:140px;">Bird 23.</div><div style="height:140px;">Bird 24.</div><div style="height:140px;">Bird 25.</div><div style="height:140px;">Bird 26.</div><div style="height:140px;">Bird 27.</div><div style="height:140px;">Bird 28.</div></body></html>
 drop-file 400 400 ${TURNSTONE_ROOT}/field-notes.html
 settle 15
 assert nodes == 2
 act Open in tile
 settle 20
-click-at 600 400
-settle 4
-key pagedown
-assert scrolled moved
-settle 12
+scroll 600 400 1900
+settle 40
+capture history_half_read_tile
+
+# A link inside the half-read page adds its page; the tile then moves to that address, which starts unread.
+click-at 250 400
+settle 20
+assert nodes == 3
+key ctrl+l
+type file:///${TURNSTONE_ROOT}/shore-birds.html
+key enter
+settle 30
+capture history_tile_moved_on
+captures-differ history_half_read_tile history_tile_moved_on
+key ctrl+t
+settle 16
+assert a11y Shoreline Field Notes (41%)
+capture history_link_unfinished
+
+# Opening that row finds the tile has moved on, so the page opens again in its own tile at the place left.
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key enter
+settle 50
+assert omnibar closed
+assert nodes == 4
+capture history_unfinished_reopened
 
 # Visit a recurring page and then a two-step Last trail in this session.
 key ctrl+t
@@ -58,26 +154,27 @@ type mere://history/tide-table
 key enter
 settle 10
 assert omnibar closed
-assert nodes == 3
+assert nodes == 5
 
 key ctrl+t
 type mere://history/trail-start
 key enter
 settle 10
 assert omnibar closed
-assert nodes == 4
+assert nodes == 6
 
 key ctrl+l
 type mere://history/trail-current
 key enter
 settle 10
 assert omnibar closed
-assert nodes == 4
+assert nodes == 6
 
 # Open the history page with rows across Last trail, Unfinished, and Keep coming back to.
 key ctrl+t
 settle 16
 assert omnibar open
+assert a11y Shoreline Field Notes (
 capture history_with_rows
 
 # Open a row from the keyboard alone (Tab past All sessions and This session to the first trail node, then Enter).
@@ -87,8 +184,8 @@ key tab
 key enter
 settle 12
 assert omnibar closed
-assert nodes == 5
-assert wb-cell trail-start
+assert nodes == 6
+assert wb-cell harbour-almanac
 
 # Narrow scope to This session using the scope switch.
 key ctrl+t
@@ -109,18 +206,22 @@ act id:pane:settings
 settle 6
 act Maximize pane
 settle 6
-scroll 590 400 3200
+scroll 590 400 6000
 settle 8
 click surface:settings .toggle History page: show address bar
+settle 4
 click surface:settings .setting-apply @data-setting=history_page.address_bar
 settle 4
 click surface:settings .toggle History page: show last trail
+settle 4
 click surface:settings .setting-apply @data-setting=history_page.last_trail
 settle 4
 click surface:settings .toggle History page: show unfinished pages
-click surface:settings .setting-apply @data-setting=history_page.unfinished
+settle 4
+click-at 286 867
 settle 4
 click surface:settings .toggle History page: show keep coming back to
+settle 4
 click surface:settings .setting-apply @data-setting=history_page.keep_coming_back
 settle 6
 act Close pane
@@ -137,5 +238,5 @@ assert omnibar open
 key escape
 settle 4
 assert omnibar closed
-assert nodes == 5
+assert nodes == 6
 assert snap capture-errors == 0

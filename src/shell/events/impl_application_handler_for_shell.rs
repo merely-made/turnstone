@@ -123,6 +123,7 @@ impl ApplicationHandler for Shell {
             if let Some(id)=self.chrome.take_held_command(){self.invoke_named(id);}
             self.request_redraw();
         }
+        let reading_save = self.save_settled_reading(now);
         let deadline = self
             .surface_poll_clock
             .deadline(active, now)
@@ -135,6 +136,7 @@ impl ApplicationHandler for Shell {
                     .filter_map(|p| p.hold_deadline()),
             )
             .chain(self.document_clock.deadline(now))
+            .chain(reading_save)
             .chain(std::iter::once(self.engine_pack_poll))
             .min()
             .unwrap_or_else(|| now + std::time::Duration::from_secs(60));

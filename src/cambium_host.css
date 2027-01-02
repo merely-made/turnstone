@@ -86,7 +86,6 @@
 .history-trail-col { display: flex; flex-direction: column; gap: var(--turnstone-pane-control-gap); min-width: 140px; max-width: 240px; flex-shrink: 0; }
 .history-trail-node { white-space: normal; overflow-wrap: anywhere; }
 .history-trail-current { border-color: var(--turnstone-pack-switch-pressed-border); background-color: var(--turnstone-pack-switch-pressed-background); color: var(--turnstone-pack-switch-pressed-text); font-weight: bold; }
-.history-sr-list { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .history-list { display: flex; flex-direction: column; gap: var(--turnstone-pane-control-gap); }
 .history-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--turnstone-pane-control-gap); }
 .history-row-open { flex: 1 1 240px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }

@@ -8,20 +8,23 @@ use crate::surface::FocusTarget;
 
 pub(crate) mod digest;
 pub(crate) mod forgotten;
+pub(crate) mod input;
 pub(crate) mod reader;
 pub(crate) mod trail;
 pub(crate) mod view;
 pub(crate) mod worker;
 
 #[cfg(test)]
+mod rules_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod unfinished_tests;
 
-/// Proposed defaults (not ruled by Mark; kept in one place so they stay easy to change).
 pub const DEFAULT_LIST_ROWS: usize = 6;
 pub const DEFAULT_TRAIL_PAGES: usize = 12;
 pub const DEFAULT_UNFINISHED_PERCENT: u8 = 90;
+pub const MIN_VISITS_TO_KEEP_COMING_BACK: usize = 2;
 pub const OMIT_TRAIL_FROM_KEEP_COMING_BACK: bool = true;
 
 pub(crate) const MAX_LIST_ROWS: usize = 50;
@@ -88,7 +91,7 @@ pub enum HistoryPageAction {
     SetSessions(HistorySessions),
     OpenAddress(String),
     OpenUnfinished(UnfinishedTarget),
-    MarkDone { session: SessionId, member: Uuid },
+    MarkDone { session: SessionId, url: String },
     OpenSession(SessionId),
     StepFocus(isize),
     ActivateFocused,
@@ -110,6 +113,7 @@ pub struct TrailListEntry {
     pub url: String,
     pub is_current: bool,
     pub came_from: Option<String>,
+    pub position: usize,
 }
 
 impl TrailListEntry {
@@ -143,6 +147,25 @@ pub struct UnfinishedRow {
     pub scroll_y: Option<f32>,
 }
 
+impl UnfinishedRow {
+    pub fn target(&self) -> UnfinishedTarget {
+        UnfinishedTarget {
+            session: self.session,
+            member: self.member,
+            url: self.url.clone(),
+            anchor: self.anchor.clone(),
+            scroll_y: self.scroll_y,
+        }
+    }
+
+    pub fn done(&self) -> HistoryPageAction {
+        HistoryPageAction::MarkDone {
+            session: self.session,
+            url: self.url.clone(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecurringRow {
     pub title: String,
@@ -159,6 +182,7 @@ pub struct HistoryPageModel {
     pub unfinished: Vec<UnfinishedRow>,
     pub keep_coming_back: Vec<RecurringRow>,
     pub unreadable_sessions: usize,
+    pub forgotten_sites_error: Option<String>,
 }
 
 impl HistoryPageModel {
@@ -174,6 +198,13 @@ impl HistoryPageModel {
             1 => Some("1 session could not be read".into()),
             n => Some(format!("{n} sessions could not be read")),
         }
+    }
+
+    pub fn notices(&self) -> Vec<String> {
+        let forgotten = self.forgotten_sites_error.as_ref().map(|error| {
+            format!("The list of forgotten sites could not be used, so their pages may show here: {error}")
+        });
+        self.unreadable_notice().into_iter().chain(forgotten).collect()
     }
 
     pub fn interactive_actions(&self, config: &EffectiveHistoryConfig) -> Vec<HistoryPageAction> {
@@ -198,17 +229,8 @@ impl HistoryPageModel {
         }
         if config.unfinished {
             for row in &self.unfinished {
-                actions.push(HistoryPageAction::OpenUnfinished(UnfinishedTarget {
-                    session: row.session,
-                    member: row.member,
-                    url: row.url.clone(),
-                    anchor: row.anchor.clone(),
-                    scroll_y: row.scroll_y,
-                }));
-                actions.push(HistoryPageAction::MarkDone {
-                    session: row.session,
-                    member: row.member,
-                });
+                actions.push(HistoryPageAction::OpenUnfinished(row.target()));
+                actions.push(row.done());
                 if row.foreign_session.is_some() {
                     actions.push(HistoryPageAction::OpenSession(row.session));
                 }
@@ -233,6 +255,8 @@ pub struct HistoryPageState {
     pub return_active_pane: Option<Option<PaneId>>,
     pub generation: u64,
     pub loading: bool,
+    pub asked: bool,
+    pub followed: Option<EffectiveHistoryConfig>,
     pub model: HistoryPageModel,
     pub pending_model: Option<HistoryPageModel>,
     pub pointer_inside: bool,
@@ -243,6 +267,8 @@ impl HistoryPageState {
     pub fn close(&mut self) -> (Option<FocusTarget>, Option<Option<PaneId>>) {
         self.open = false;
         self.loading = false;
+        self.asked = false;
+        self.model = HistoryPageModel::default();
         self.pending_model = None;
         self.pointer_inside = false;
         self.focused_control = None;

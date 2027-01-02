@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use inker::DocumentSession;
 
+use crate::reading_view::PageSample;
 use crate::surface::{Rect, SurfaceId, SurfaceKind};
 
 use super::{NodeSessions, Shell};
@@ -93,7 +94,13 @@ impl Shell {
             f32::from(self.app.effective_history_config().unfinished_percent) / 100.0;
         let plan = self.surface_plan();
         let layout_scale = self.app.shell_chrome_config().layout_scale(0).max(0.01);
+        let at_ms = crate::history_page::reader::now_epoch_ms();
         let mut changed = false;
+        if !self.app.reading.pending_scroll_restore.is_empty() {
+            let mut places = std::mem::take(&mut self.app.reading.pending_scroll_restore);
+            places.retain(|(member, address), _| self.app.shows(*member, address));
+            self.app.reading.pending_scroll_restore = places;
+        }
         for key in self
             .content_sessions
             .pool
@@ -130,7 +137,7 @@ impl Shell {
                 };
                 (
                     r.reading_anchor().map(tabard_anchor),
-                    Some((vh, r.scroll_y(), ch)),
+                    Some((r.source_document().address.clone(), vh, r.scroll_y(), ch)),
                 )
             } else if let Some(d) =
                 session.downcast_mut::<mere_document_lanes::SmolwebDocumentSession>()
@@ -152,126 +159,96 @@ impl Shell {
                 };
                 (
                     d.document().reading_anchor().map(tabard_anchor),
-                    Some((vh, d.document().scroll_y(), ch)),
+                    Some((d.document().source_document().address.clone(), vh, d.document().scroll_y(), ch)),
                 )
             } else {
                 (None, None)
             };
-            let mut anchor_moved = false;
-            if let Some(anchor) = anchor {
-                changed |= self.app.retain_scope_anchor(target, &anchor);
+            if let Some(anchor) = &anchor {
+                changed |= self.app.retain_scope_anchor(target, anchor);
                 if let Some(trail) = self.app.reading.trails.get_mut(&target) {
                     if trail.current().is_some_and(|visit| visit.member == node)
-                        && trail.current_anchor() != Some(&anchor)
+                        && trail.current_anchor() != Some(anchor)
                     {
                         trail.anchor_current(anchor.clone());
                         changed = true;
                     }
                 }
-                if self.app.reading.anchors.get(&target) != Some(&anchor) {
-                    self.app.reading.anchors.insert(target, anchor);
-                    anchor_moved = true;
+                if self.app.reading.anchors.get(&target) != Some(anchor) {
+                    self.app.reading.anchors.insert(target, anchor.clone());
                     changed = true;
                 }
             }
-            if let Some((vh, scroll_y, content_h)) = metrics {
-                let vh_f = vh as f32;
-                let has_existing = self.app.reading.progress.contains_key(&target);
-                if vh > 0 && content_h > vh_f && (scroll_y > 0.5 || has_existing) {
-                    let prev_y = self
-                        .app
-                        .reading
-                        .progress
-                        .get(&target)
-                        .and_then(|p| p.scroll_y)
-                        .unwrap_or(0.0);
-                    let moved =
-                        (anchor_moved || (scroll_y - prev_y).abs() > 1.0) && scroll_y > 0.5;
-                    let reached = (scroll_y + vh_f) / content_h;
-                    changed |= self.app.reading.record_progress(
-                        target,
-                        reached,
-                        Some(scroll_y),
-                        moved,
-                        reopen_threshold,
-                    );
-                }
+            if let Some((address, vh, scroll_y, content_h)) = metrics {
+                let title = self.app.shown_title(node, &address);
+                let page = PageSample {
+                    surface: appearance,
+                    member: node,
+                    address: &address,
+                    title: title.as_deref(),
+                    window_h: vh as f32,
+                    content_h,
+                    scroll_y,
+                    restored: false,
+                    anchor: anchor.as_ref(),
+                    at_ms,
+                };
+                changed |= self.app.reading.observe_page(page, reopen_threshold);
             }
         }
         for surface in &plan {
             let SurfaceKind::Content(node) = surface.kind else {
                 continue;
             };
-            let target = panes
-                .iter()
-                .find_map(|&pane| {
-                    self.app
-                        .read_target_for_appearance(pane, node, surface.id)
-                })
-                .or_else(|| {
-                    self.app
-                        .reading
-                        .active
-                        .values()
-                        .find(|t| t.member == node)
-                        .copied()
-                });
-            let Some(target) = target else {
+            let in_tile = panes.iter().any(|&pane| {
+                self.app
+                    .read_target_for_appearance(pane, node, surface.id)
+                    .is_some()
+            });
+            if !in_tile && !self.app.reading.active.values().any(|t| t.member == node) {
                 continue;
-            };
+            }
             let vw = (surface.rect.w / layout_scale).round().max(1.0) as u32;
             let vh = (surface.rect.h / layout_scale).round().max(1.0) as u32;
             let vh_f = vh as f32;
-            let pending_restore = self.app.reading.pending_scroll_restore.get(&node).copied();
             let session_key = self.content_sessions.surface_session(node, surface.id);
+            let reading = &self.app.reading;
             let sampled = self.content_sessions.session_mut(&session_key).and_then(|session| {
                 let livery = session
                     .as_any()
                     .downcast_mut::<genet_documents::LiveryDocumentSession>()?;
+                let address = livery.address().to_owned();
                 let content_h = livery.content_height(vw, vh) as f32;
-                let mut restored = false;
-                if let Some(restore_y) = pending_restore
-                    && content_h > vh_f
-                {
-                    livery.scroll_to(restore_y);
-                    restored = true;
+                let place = reading.place_to_restore(node, &address, vh_f, content_h);
+                if let Some(y) = place {
+                    livery.scroll_to(y);
                 }
                 let zoom = livery.page_zoom().max(0.01);
                 let scroll_y = livery
                     .document()
                     .with_authoring_geometry(|f| f.scroll.1 * zoom)
                     .unwrap_or(0.0);
-                Some((content_h, scroll_y, restored))
+                Some((address, content_h, scroll_y, place.is_some()))
             });
-            if let Some((content_h, scroll_y, restored)) = sampled {
-                if restored {
-                    self.app.reading.pending_scroll_restore.remove(&node);
-                }
-                let has_existing = self.app.reading.progress.contains_key(&target);
-                if vh > 0 && content_h > vh_f && (scroll_y > 0.5 || has_existing) {
-                    let prev_y = self
-                        .app
-                        .reading
-                        .progress
-                        .get(&target)
-                        .and_then(|p| p.scroll_y)
-                        .unwrap_or(0.0);
-                    let moved = !restored && (scroll_y - prev_y).abs() > 1.0 && scroll_y > 0.5;
-                    let reached = (scroll_y + vh_f) / content_h;
-                    changed |= self.app.reading.record_progress(
-                        target,
-                        reached,
-                        Some(scroll_y),
-                        moved,
-                        reopen_threshold,
-                    );
-                }
+            if let Some((address, content_h, scroll_y, restored)) = sampled {
+                let title = self.app.shown_title(node, &address);
+                let page = PageSample {
+                    surface: surface.id,
+                    member: node,
+                    address: &address,
+                    title: title.as_deref(),
+                    window_h: vh_f,
+                    content_h,
+                    scroll_y,
+                    restored,
+                    anchor: None,
+                    at_ms,
+                };
+                changed |= self.app.reading.observe_page(page, reopen_threshold);
             }
         }
         if changed {
-            if let Err(error) = self.app.reading.save(&self.app.session_dir()) {
-                tracing::warn!(%error,"Reading positions were not saved");
-            }
+            self.app.reading.save_timer.changed(std::time::Instant::now());
         }
     }
 

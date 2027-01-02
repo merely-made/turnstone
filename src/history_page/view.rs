@@ -3,7 +3,7 @@ use pandect::HistorySessions;
 
 use super::{
     DrawnTrail, EffectiveHistoryConfig, HistoryPageAction, HistoryPageModel, RecurringRow,
-    UnfinishedRow, UnfinishedTarget,
+    UnfinishedRow,
 };
 
 type HpView<S, A> = Box<dyn AnyView<S, A, GenetCtx, GenetElement>>;
@@ -105,13 +105,15 @@ where
         .attr("aria-label", "Sessions shown");
 
     let mut header_items: Vec<HpView<S, A>> = vec![Box::new(scope_group)];
-    if let Some(notice) = model.unreadable_notice() {
+    let notices = model.notices();
+    for notice in &notices {
         header_items.push(Box::new(
-            el::<_, S, A>("div", notice)
+            el::<_, S, A>("div", notice.clone())
                 .attr("class", "status-line history-unreadable")
                 .attr("role", "status"),
         ));
-    } else if loading && !model.has_shown_rows(config) {
+    }
+    if notices.is_empty() && loading && !model.has_shown_rows(config) {
         header_items.push(Box::new(
             el::<_, S, A>("div", "Reading history…")
                 .attr("class", "status-line")
@@ -223,28 +225,7 @@ where
             }
             children.push(Box::new(
                 el::<_, S, A>("div", cols)
-                    .attr("class", "graph-canvas-swatch history-trail-graph")
-                    .attr("aria-hidden", "true"),
-            ));
-
-            let sr_items: Vec<HpView<S, A>> = trail
-                .visit_order
-                .iter()
-                .map(|entry| -> HpView<S, A> {
-                    let summary = entry.accessible_label();
-                    Box::new(
-                        el::<_, S, A>("div", summary.clone())
-                            .attr("class", "history-sr-item")
-                            .attr("role", "listitem")
-                            .attr("aria-label", summary),
-                    )
-                })
-                .collect();
-            children.push(Box::new(
-                el::<_, S, A>("div", sr_items)
-                    .attr("class", "history-sr-list")
-                    .attr("role", "list")
-                    .attr("aria-label", "Last trail visits"),
+                    .attr("class", "graph-canvas-swatch history-trail-graph"),
             ));
         },
         _ => {
@@ -298,13 +279,7 @@ where
                     "setting-apply history-row-open",
                     None,
                     Some(("data-history-unfinished", row.url.clone())),
-                    HistoryPageAction::OpenUnfinished(UnfinishedTarget {
-                        session: row.session,
-                        member: row.member,
-                        url: row.url.clone(),
-                        anchor: row.anchor.clone(),
-                        scroll_y: row.scroll_y,
-                    }),
+                    HistoryPageAction::OpenUnfinished(row.target()),
                 ),
                 action_button(
                     builder,
@@ -312,10 +287,7 @@ where
                     "setting-apply history-secondary-btn history-done-btn",
                     None,
                     Some(("data-history-done", row.url.clone())),
-                    HistoryPageAction::MarkDone {
-                        session: row.session,
-                        member: row.member,
-                    },
+                    row.done(),
                 ),
             ];
             if row.foreign_session.is_some() {
