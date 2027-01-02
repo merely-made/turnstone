@@ -1,0 +1,48 @@
+settle 12
+key escape
+resize 1180 800
+
+open ${FLIP_FIXTURES}/form.html
+settle 60
+act Open in tile
+settle 60
+assert snap browser-current-engine == genet.livery
+
+click surface:content role:textbox Place
+settle 4
+type Skagen, "north" </script>
+click surface:content role:textbox Second stop
+settle 4
+type Ebeltoft
+click surface:content role:passwordinput Key
+settle 4
+type hush
+click surface:content role:textbox Card
+settle 4
+type 4111
+click surface:content role:textbox Guide
+settle 4
+type Ida
+click surface:content role:textbox Note
+settle 4
+type first line
+key enter
+type second line
+settle 6
+capture 00_filled_in_genet
+scroll ${FLIP_X} ${FLIP_Y} 700
+settle 20
+capture 01_scrolled_in_genet
+
+act Always open with System webview: ${FLIP_FIXTURES}
+settle 200
+assert snap browser-current-engine == scrying.web
+assert snap browser-current-content == live
+capture 02_flipped_to_scry
+assert event page-carried
+assert event restored=3 kept=0 missing=1 scrolled=true
+assert snap browser-current ~ place=Skagen, "north" </script> | stops=/Ebeltoft | key= | card= | guide=Ida | boat=false | note=first line+second line | token=this-visit
+assert snap browser-current ~ heard=guide,note,place,stop
+assert snap browser-current ~ scroll=3
+captures-differ 00_filled_in_genet 01_scrolled_in_genet
+assert snap capture-errors == 0

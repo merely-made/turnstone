@@ -172,6 +172,10 @@ pub enum AppEvent {
         node: Uuid,
         viewer: String,
     },
+    PageCarried {
+        node: Uuid,
+        outcome: String,
+    },
     PageZoomChanged {
         node: Uuid,
         percent: u32,

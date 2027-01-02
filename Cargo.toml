@@ -153,7 +153,7 @@ pollster = "1"
 dirs = "7"
 directories = "6"
 rfd = "0.18.0"
-inker = { git = "https://github.com/merely-made/inker.git", branch = "main" }
+inker = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["genet-donor"] }
 genet-documents = { git = "https://github.com/merely-made/genet.git", branch = "main", features = ["livery"] }
 genet-bole = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 genet-vano = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }

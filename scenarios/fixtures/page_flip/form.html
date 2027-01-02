@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Trip form</title>
+<style>
+  body { font: 16px/1.5 sans-serif; margin: 24px; }
+  label { display: block; margin: 8px 0; }
+  .road { height: 2400px; background: linear-gradient(#dff, #fdc); }
+</style>
+<h1>Trip form</h1>
+<form>
+  <input type="hidden" name="token" value="this-visit">
+  <label>Place <input name="place"></label>
+  <label>First stop <input name="stop"></label>
+  <label>Second stop <input name="stop"></label>
+  <label>Key <input name="key" type="password"></label>
+  <label>Card <input name="card" autocomplete="cc-number"></label>
+  <label id="late">Guide <input name="guide"></label>
+  <label><input name="boat" type="checkbox"> Boat</label>
+  <label>Note <textarea name="note" rows="2"></textarea></label>
+</form>
+<div class="road"></div>
+<p>The end of the road.</p>
+<script>
+  const form = document.forms[0];
+  const heard = new Set();
+  const show = () => {
+    const [first, second] = form.elements.stop;
+    const { place, key, card, guide, boat, note, token } = form.elements;
+    document.title = [
+      `place=${place.value}`, `stops=${first.value}/${second.value}`, `key=${key.value}`,
+      `card=${card.value}`, `guide=${guide ? guide.value : "gone"}`, `boat=${boat.checked}`,
+      `note=${note.value.replace("\n", "+")}`, `token=${token.value}`,
+      `heard=${[...heard].sort()}`, `scroll=${Math.round(scrollY)}`,
+    ].join(" | ");
+  };
+  form.addEventListener("input", (event) => { heard.add(event.target.name); show(); });
+  addEventListener("scroll", show);
+  // A page that builds part of itself after it has loaded.
+  const late = document.getElementById("late");
+  const next = late.nextSibling;
+  late.remove();
+  addEventListener("load", () => setTimeout(() => { form.insertBefore(late, next); show(); }, 1000));
+  show();
+</script>

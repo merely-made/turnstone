@@ -243,6 +243,7 @@ impl Shell {
         node: uuid::Uuid,
         event: inker::WebSurfaceEvent,
     ) {
+        self.advance_page_flip(node, &event);
         match event {
             inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Started { url }) => {
                 if self.stop_listed_page(node, &url) {

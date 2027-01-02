@@ -47,6 +47,7 @@ mod native_frames;
 mod node_gpu;
 mod nomadnet_fetch;
 mod page_capture;
+mod page_flip;
 mod page_source;
 #[cfg(feature = "canvas-gpu")]
 mod physics_gpu;

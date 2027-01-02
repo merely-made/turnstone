@@ -286,7 +286,7 @@ impl App {
             if own && was.viewer != now.viewer {
                 let viewer = now.viewer.unwrap_or_else(|| "auto".to_owned());
                 self.events.push(AppEvent::ViewerChanged { node, viewer });
-                effects.extend(self.respawn_content(node, now.address));
+                effects.extend(self.change_engine(node, now.address));
             } else if was.unfiltered != now.unfiltered {
                 effects.extend(self.load_with_other_lists(node, now.address));
             } else if was.scale != now.scale {

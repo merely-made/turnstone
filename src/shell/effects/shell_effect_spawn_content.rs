@@ -22,6 +22,7 @@ impl Shell {
         project_reader_lineage_facet(&mut self.app, node, facts.lineage.as_ref());
         replay_retained_page_scale(&mut self.app, node, session);
         let subresources = fetch_subresources.then(|| session.subresources());
+        self.content_sessions.carried.take(node);
         self.clear_reader_appearances(node);
         if self.content_sessions.has_surface(&node) {
             self.withdraw_user_agent_requests(node, "surface-replaced");

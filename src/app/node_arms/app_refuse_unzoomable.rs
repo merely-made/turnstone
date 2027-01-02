@@ -135,6 +135,15 @@ impl App {
         ]
     }
 
+    /// Opens the page again in the engine that is now chosen, at the same place.
+    pub(in super::super) fn change_engine(&mut self, node: Uuid, url: String) -> Vec<Effect> {
+        let mut effects = self.respawn_content(node, url);
+        if !effects.is_empty() {
+            effects.insert(0, Effect::CarryPage { node });
+        }
+        effects
+    }
+
     pub(in super::super) fn stop_focused(&mut self) -> Vec<Effect> {
         let Some((node, _)) = self.browser_command_target() else {
             return vec![Effect::Redraw];
