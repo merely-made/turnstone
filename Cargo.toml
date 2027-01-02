@@ -7,7 +7,7 @@ exclude = ["authority-guest", "vendor/cubecl-metal", "vendor/mozjs-icu-collator"
 
 [package]
 default-run = "turnstone"
-rust-version = "1.97.1"
+rust-version = "1.101"
 name = "turnstone"
 version = "0.1.0"
 edition = "2024"
@@ -72,6 +72,8 @@ uuid = { version = "1", features = ["js", "serde", "v4"] }
 graphshell-host = { workspace = true, features = ["link-inspection"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+postcard = { version = "1", features = ["alloc"] }
+zstd = "0.14"
 browsing = { path = "crates/browsing", version = "0.1.0" }
 domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["places"] }
 community-list = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
@@ -93,7 +95,7 @@ incipit-session = { version = "0.1.0", git = "https://github.com/merely-made/gra
 mere = { git = "https://github.com/merely-made/mere.git", branch = "main", features = ["data-integrity", "identity"] }
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 mere-shex = { git = "https://github.com/merely-made/mere.git", branch = "main" }
-oxrdf = "0.3"
+oxrdf.workspace = true
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas", "physics-engine", "image-decode"] }
 fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["filter-lists", "kept-page", "network-choice", "network-watch", "peer-editions"] }
 netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -224,6 +226,7 @@ command-packs = { git = "https://github.com/merely-made/graphshell.git", branch 
 similar = ">=2.7.0"
 
 [build-dependencies]
+blake3.workspace = true
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
@@ -343,16 +346,6 @@ arboard = { git = "https://github.com/mark-ik/arboard", branch = "mark-ik/x11rb-
 bindgen = { git = "https://github.com/mark-ik/rust-bindgen", branch = "mark-ik/itertools-0.15" }
 rust-ipns = { git = "https://github.com/dariusc93/rust-ipfs", branch = "libp2p-next" }
 # house patches --from https://github.com/merely-made/mere.git
-oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxsdatatypes = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-sparesults = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-spareval = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-spargebra = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-sparopt = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 # end house patches
 
 [profile.dev]
@@ -375,13 +368,14 @@ opt-level = 3
 opt-level = 3
 
 [workspace.package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 edition = "2024"
 license = "MPL-2.0"
 repository = "https://github.com/merely-made/turnstone"
 authors = ["Mark AB (markik)"]
 
 [workspace.dependencies]
+oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.6" }
 cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main", default-features = false }

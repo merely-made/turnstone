@@ -1,9 +1,31 @@
 # Inspect linked data in kept sources
 
+**Status (2027-01-01)** Local native report storage and reopening are
+implemented. Joint qualification and publication are open. Follow
+S12, D64 to D73, D81 and D82 in
+`mere/design_docs/mere_docs/implementation_strategy/2026-12-22_standards_scale_plan.md`.
+
 **Status (2026-12-29)** D1–D8 and the kept-data extensions are implemented.
 Native offline reopening and saved queries in Firefox are verified.
 
 ## Phases and done-conditions
+
+### View a completed check without running it again
+
+A completed SHACL or ShEx check is a separate run on one pinned revision.
+Save the original findings, inference support, source references, settings,
+engine identity and clock. Read that run offline after restart without a
+validator. An explicit recheck creates another run. Opening older history
+must distinguish "Saved inputs only" from a saved report.
+
+Done when opening a report cannot change its findings or identity, custody
+and journal checks still protect its evidence, and tests cover a changed
+engine and clock, lost sources, repeated checks and competing proofs.
+Check storage reuse after sparse edits, bounded reads, interrupted writes
+and retry of an unsaved result without another validation. Preserve
+duplicate findings in order, including repeated members, their
+nested explanations and each language of a message. Reopen the
+first page format as well. Verify both languages in the native UI.
 
 ### Kept data, 2026-12-29
 
@@ -39,6 +61,24 @@ Done when the ordinary browser action verifies both W3C Appendix B examples. Alt
 Assemble one Turnstone build that uses the supplier APIs above. Record its resolved dependency set through the existing hooks. Exercise the actions with public inputs, close the application, stop the origin, and reopen the same kept evidence from a fresh process. Confirm the selected inputs, results and original blocks. Capture the visible result and keep run outputs under the workspace testing directory within the 100 MB budget for this task.
 
 ## Findings
+
+- 2027-01-01. A single top-level result can contain the same bad
+  member several times. Save the [details](../src/trail_memory/kept_validation/facts/shacl.rs)
+  in order with their parent positions and language tags, not as a
+  set keyed by value. Anonymous source shapes in those details need
+  the same per-run labels as the outer result. Read a flat sequence
+  so opening a page never has to recurse through stored SHACL data.
+  The earlier SHACL and ShEx records keep their variant and field order.
+
+- 2026-12-31. The [history entry](../src/trail_memory/kept_validation/history.rs)
+  used to identify only the journal and inputs. Compiling them again
+  coalesced distinct runs and could change the original answer.
+  [Opening a selection](../src/trail_memory/kept_validation/original.rs)
+  now reads the original with its clock, settings, rules and engine.
+  Anonymous shapes get fresh labels even on identical input. Keep those
+  labels per run so they do not change the [finding pages](../src/trail_memory/kept_validation/pages.rs).
+  A rule can prove the same statement from two sources. Save the proof
+  actually given, not the alternatives that a later engine might find.
 
 - 2026-12-29. [Saved query permissions](../ports/graphshell/src/web_tree/query_view/service.rs)
   belong to an open editor, a source session and a revision. Saving or
@@ -112,6 +152,32 @@ Mark selected “Kept pages and local RDF files, with the exact revision or file
 Links: area linked data · amends kept_source_interpretation D1 · plans RDFS in kept-source validation · summary pin schema captures by revision and schema files by their bytes
 
 ## Progress
+
+- 2027-01-02. T-PC, published Mere 2ebbced3, Rudof 81cd57ef and
+  Oxigraph 7c342cdc. All 17 enabled kept-validation tests passed.
+  The separately run native readback showed the three repeated
+  findings in English and French, the saved SHACL and ShEx runs,
+  and retry beside the previous revision when history was full.
+  The default library passed 2,163 with 17 ignored. The old count
+  check expected six fewer tests. All earlier names remained.
+  See the Mere S12 receipts, “Turnstone on published suppliers”.
+
+- 2027-01-01: The repeated-member example reopened after closing
+  the store and removing the shapes file. It kept all three details
+  and both languages on the parent and each child. The earlier
+  postcard records passed byte-for-byte round trips. Joint checks
+  continue under Mere S12.
+
+- 2026-12-31: Native tests passed for original SHACL and ShEx results,
+  reopening after restart, old inputs, changed engine, competing proofs,
+  custody, stale revisions, interrupted storage, bounded reads, sparse
+  edits and retry. The native renderer captured both languages and the
+  unsaved state on T-PC. These are device readbacks of the pane with a
+  test window. See the Mere S12 receipts, “Original validation reports”.
+  The default native library and ontology tests passed after correcting
+  how the settings editor names the two limits. Reopening preferences
+  preserves edited values and supplies defaults for older files.
+  Full consumer qualification and the supplier switch remain open.
 
 - 2026-12-02. Mapped the production callers and existing Windows offline-reopen scenario. The feature lanes are at the product-decision checkpoint.
 - 2026-12-02. Assembled the native inputs under `Code/testing/turnstone/mere-feature-adoption`. They include the two signed examples, an unsigned neighbor, separate schema and claim blocks, and mismatched source, signer and identity controls. The combined browser run awaits the three product actions.

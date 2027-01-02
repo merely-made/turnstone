@@ -57,7 +57,8 @@ impl ContextSet {
             return Err("The offline context set exceeds its size limit.".into());
         }
         for (url, document) in &self.0 {
-            oxrdf::NamedNode::new(url).map_err(|_| format!("Invalid context address {url}."))?;
+            oxrdf::NamedNode::new(url.clone())
+                .map_err(|_| format!("Invalid context address {url}."))?;
             if decode::<Value>(document.as_bytes())?
                 .get("@context")
                 .is_none()

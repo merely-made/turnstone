@@ -304,13 +304,10 @@ fn panes_menu_dispatches_real_tools_and_keyboard_uses_the_same_retained_buttons(
         vec![ChromeIntent::MenuChanged]
     );
     assert!(chrome.has_menu());
-    let first = chrome.runner.state().tools[0].0.clone();
-    for _ in 0..3 {
-        chrome.menu_key("right");
-    }
+    compact_menu_cases::focus_panes_row(&mut chrome, "Roster");
     assert_eq!(
         chrome.menu_key("enter").unwrap(),
-        vec![ChromeIntent::Tool(first)]
+        vec![ChromeIntent::Tool(crate::panes::kind::ROSTER.into())]
     );
     assert!(!chrome.has_menu());
     let (x, y) = toolbar_point(&chrome, "Panes", 1024, 600);
@@ -477,7 +474,18 @@ fn folded_actions_reach_the_same_targets_by_pointer_and_keyboard() {
     }
     let (x, y) = toolbar_point(&chrome, "Panes", 320, 500);
     chrome.click(0, x, y, 320, 500);
+    assert_eq!(
+        chrome.menu_key("enter").unwrap(),
+        vec![ChromeIntent::Activity(
+            crate::controls::places::PICKER.into(),
+            crate::panes::ActivityPlacement::Base,
+        )]
+    );
+    assert!(!chrome.has_menu());
+    chrome.click(0, x, y, 320, 500);
+    compact_menu_cases::focus_panes_row(&mut chrome, "Reload");
     assert_eq!(chrome.menu_key("enter").unwrap(), vec![ChromeIntent::Reload]);
+    assert!(!chrome.has_menu());
 }
 
 #[test]

@@ -74,6 +74,8 @@ fn model_free_storage_settings_default_for_old_file_and_round_trip_each_scope() 
         ("storage_recovery_value_bytes", "8192"),
         ("storage_owner_block_decoded_bytes", "16384"),
         ("storage_operation_input_bytes", "24576"),
+        ("storage_validation_page_findings", "512"),
+        ("storage_validation_history_bytes", "2097152"),
     ] {
         apply_value(&mut state, root.path(), field, value).unwrap();
     }
@@ -81,6 +83,26 @@ fn model_free_storage_settings_default_for_old_file_and_round_trip_each_scope() 
     assert_eq!(stored.recovery.max_value_bytes, 8192);
     assert_eq!(stored.owner_read.max_block_decoded_bytes, 16384);
     assert_eq!(stored.operation_read.max_input_bytes, 24576);
+    assert_eq!(stored.validation.page_findings, 512);
+    assert_eq!(stored.validation.history_bytes, 2097152);
+    assert!(
+        apply_value(
+            &mut state,
+            root.path(),
+            "storage_validation_page_findings",
+            "0"
+        )
+        .is_err()
+    );
+    let mut before_validation = serde_json::to_value(&stored).unwrap();
+    before_validation
+        .as_object_mut()
+        .unwrap()
+        .remove("validation");
+    let migrated: crate::research_storage::StorageLimits =
+        serde_json::from_value(before_validation).unwrap();
+    assert_eq!(migrated.validation.page_findings, 1024);
+    assert_eq!(migrated.operation_read, stored.operation_read);
     let bridge = crate::research::Bridge::default();
     let active = crate::research_storage::StorageLimits::default();
     bridge.set_storage_limits(Ok(active.clone()));

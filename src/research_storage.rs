@@ -32,6 +32,23 @@ pub(crate) struct StorageLimits {
     pub operation_read: ReadLimits,
     #[serde(default)]
     pub clip_queue: ClipQueueLimits,
+    #[serde(default)]
+    pub validation: ValidationStorage,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ValidationStorage {
+    pub page_findings: usize,
+    pub history_bytes: u64,
+}
+impl Default for ValidationStorage {
+    fn default() -> Self {
+        Self {
+            page_findings: 1024,
+            history_bytes: ReadLimits::default().max_input_bytes,
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -147,6 +164,11 @@ impl StorageLimits {
             };
         }
         match field {
+            "storage_validation_page_findings" if n == 0 => {
+                return Err("A validation page must hold at least one finding.".into());
+            },
+            "storage_validation_page_findings" => self.validation.page_findings = n_usize()?,
+            "storage_validation_history_bytes" => self.validation.history_bytes = n,
             "storage_clip_queue_jobs" => self.clip_queue.max_jobs = n_usize()?,
             "storage_clip_queue_bytes" => self.clip_queue.max_bytes = n_usize()?,
             "storage_recovery_value_bytes" => recovery!(max_value_bytes, usize),
@@ -193,6 +215,16 @@ impl StorageLimits {
     pub fn fields(&self) -> Vec<(String, String, String)> {
         let r = &self.recovery;
         let mut fields = vec![
+            (
+                "Validation: target findings per page",
+                "storage_validation_page_findings",
+                self.validation.page_findings.to_string(),
+            ),
+            (
+                "Validation: history bytes per source",
+                "storage_validation_history_bytes",
+                self.validation.history_bytes.to_string(),
+            ),
             (
                 "Clip queue: outstanding jobs",
                 "storage_clip_queue_jobs",

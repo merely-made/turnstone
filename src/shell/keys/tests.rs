@@ -5,7 +5,10 @@ fn hest_keyboard_command_reaches_the_reducer_and_reports_model_completion() {
     let mut app = crate::app::App::test_stub();
     let action = canvas_shortcut_action(&WinitKey::Character("i".into()), false).unwrap();
     let invocation = app.command_invocation(&action).unwrap();
-    assert_eq!(invocation.id, "Toggle isometric view");
+    assert_eq!(invocation.id, "turnstone:toggle-isometric");
+    let catalog = app.command_catalog();
+    let command = catalog.set.get(&invocation.id).unwrap();
+    assert_eq!(command.label, "Toggle isometric view");
     let before = app.graph_runtimes.is_isometric();
     let (effects, outcome) = app.invoke_command(&invocation);
     assert_eq!(effects, vec![crate::action::Effect::Redraw]);

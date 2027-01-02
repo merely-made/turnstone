@@ -294,7 +294,7 @@ fn edit(remote: &mut RemoteSession, index: u32) -> f64 {
         scene: SceneDiff::new(EPOCH, base, revision, Vec::new()),
         presentation: vec![PresentationChange::ReplaceOffers {
             key: key(index),
-            offers: vec![offer(label(index, changed))],
+            offers: vec![offer(label(index, changed)).into()],
         }],
         status: None,
     };

@@ -232,7 +232,47 @@ fn rdfs_kept_findings_pin_schema_bytes_and_capture_blocks_offline() {
         Shapes::SelectRevision(selected_id),
     );
     assert_eq!(reopened.projection.revision(), &revision);
-    assert_eq!(reopened.projection.inference().unwrap().1, scope);
+    assert_eq!(
+        reopened.execution.as_ref().unwrap().rules,
+        Some(scope.rule_digest.to_hex())
+    );
+    assert_eq!(reopened.projection.revision().cursor, scope.cursor);
+    assert!(
+        reopened.projection.inference().is_none(),
+        "viewing a run did not materialize rules"
+    );
+    assert_eq!(reopened.findings[0].proofs, selected.findings[0].proofs);
+    let [chosen] = reopened.findings[0].proofs.as_slice() else {
+        panic!("One original explanation")
+    };
+    // Inspect alternatives only in the original materialization, never on reopen.
+    let (dataset, key) = selected.projection.inference().unwrap();
+    let view = dataset.derived_view(&key).unwrap();
+    let conclusion = view
+        .quads()
+        .find(|q| q.to_string() == chosen.inferred)
+        .unwrap();
+    let supports = view.supports(&conclusion);
+    let [recorded] = supports.as_slice() else {
+        panic!("One proof retained")
+    };
+    assert_eq!(chosen.method, recorded.method.to_string());
+    assert_eq!(
+        chosen.premises,
+        recorded
+            .premises
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    );
+    let alternatives = view.routes(&conclusion, 8).unwrap();
+    assert!(
+        alternatives
+            .supports
+            .iter()
+            .any(|other| other.premises != recorded.premises),
+        "the second source also suffices to derive the title"
+    );
     assert_eq!(effect(&reopened), evidence);
 }
 

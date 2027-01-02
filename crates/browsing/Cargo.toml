@@ -3,7 +3,7 @@ name = "browsing"
 version = "0.1.0"
 edition = "2024"
 license = "MPL-2.0"
-rust-version = "1.97.1"
+rust-version = "1.101"
 publish = false
 description = "What a browsing session shares between a person's devices: its graph, its name, and its bin, clips and saved sources as records."
 

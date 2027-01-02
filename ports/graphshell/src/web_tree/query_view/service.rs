@@ -170,7 +170,10 @@ pub(super) fn controls(page: &TreePage, children: &mut Vec<Child>) {
             .map(|v| v.as_str().to_owned())
             .collect();
         match service.endpoint {
-            Endpoint::Named(iri) => servers.entry(iri.into_string()).or_default().extend(vars),
+            Endpoint::Named(iri) => servers
+                .entry(iri.as_str().to_owned())
+                .or_default()
+                .extend(vars),
             Endpoint::Variable(variable) => {
                 children.push(Box::new(button(
                     format!("Allow a URL for {variable}"),

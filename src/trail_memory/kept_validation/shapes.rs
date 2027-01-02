@@ -192,7 +192,8 @@ impl StoredShapes {
                 } else {
                     SchemaFormat::ShExC
                 };
-                let address = |iri: &str| oxrdf::NamedNode::new(iri).map_err(|e| e.to_string());
+                let address =
+                    |iri: &str| oxrdf::NamedNode::new(iri.to_owned()).map_err(|e| e.to_string());
                 let schema =
                     Schema::parse(shex, format, address(base)?).map_err(|e| e.to_string())?;
                 let compiled =

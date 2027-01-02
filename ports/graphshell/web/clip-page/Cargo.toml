@@ -2,7 +2,7 @@
 name = "clip-page"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.101"
 license = "MPL-2.0"
 publish = false
 description = "Checks a signed clip in the browser and turns it into plain page elements."
