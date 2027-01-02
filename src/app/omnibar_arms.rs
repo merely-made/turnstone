@@ -54,6 +54,19 @@ impl App {
         );
         let context_rows = self.omnibar.context.as_ref().map(|_| chrome.omnibar.context_rows);
         let row_limit = context_rows.map_or(row_limit, |rows| row_limit.min(rows));
+        #[cfg(feature = "authoring")]
+        if let OmnibarMode::ClipDestination { prompt, labels } = &self.omnibar.mode {
+            let query = self.omnibar.text().trim().to_lowercase();
+            self.omnibar.suggestions = labels.iter().enumerate()
+                .filter(|(_, label)| label.to_lowercase().contains(&query))
+                .take(row_limit)
+                .map(|(index, label)| Suggestion::Act {
+                    label: label.clone(),
+                    action: Action::ClipDestination { prompt: *prompt, index },
+                }).collect();
+            self.omnibar.selected = self.omnibar.selected.min(self.omnibar.suggestions.len().saturating_sub(1));
+            return;
+        }
         if let OmnibarMode::ReviewListings(review) = self.omnibar.mode.clone() {
             self.listing_choices(review, row_limit);
             return;
@@ -257,6 +270,7 @@ impl App {
         self.shell.begin_omnibar(target);
         self.omnibar = OmnibarState {
             open: true,
+            navigation_origin:Some(self.navigation_origin()),
             input: cambium::TextInput::new(if command { ">" } else { "" }),
             ..OmnibarState::default()
         };

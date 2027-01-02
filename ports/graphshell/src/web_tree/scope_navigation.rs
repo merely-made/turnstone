@@ -6,7 +6,7 @@ type Navigation = ScopeNavigation<tabard::ReadingAnchor>;
 type Visit = ScopeVisit<tabard::ReadingAnchor>;
 #[derive(Default)]
 pub(super) struct State {
-    back: back_menu::Back,
+    history_menu: history_menu::HistoryMenu,
     owner: Option<Uuid>,
     navigation: Navigation,
     hint: Option<ScopeDirection>,
@@ -215,7 +215,7 @@ pub(super) fn label(page: &TreePage, place: &ScopePlace<Uuid, Uuid>) -> String {
     }
 }
 mod history;
-pub(super) mod back_menu;
+pub(super) mod history_menu;
 use history::history_target;
 pub(super) use history::{crossing, reader_step};
 
@@ -231,7 +231,9 @@ pub(super) fn controls(page: &TreePage) -> Child {
             .map(|p| label(page, &p)),
         hint: page.instrument.scope.hint,
     };
-    back_menu::source(cambium::scope_navigation::scope_controls(snapshot, command))
+    personal::toolbar::compass(page, &snapshot).unwrap_or_else(|| {
+        history_menu::source(cambium::scope_navigation::scope_controls(snapshot, command))
+    })
 }
 pub(super) fn trail(page: &TreePage) -> Option<Child> {
     let place = place(page)?;
@@ -259,7 +261,9 @@ pub(super) fn trail(page: &TreePage) -> Option<Child> {
 }
 
 pub(super) fn command(page: &mut TreePage, command: ScopeCommand) {
-    if command == ScopeCommand::Navigate(ScopeDirection::Back) && back_menu::shown(page) {
+    if let ScopeCommand::Navigate(direction) = &command
+        && history_menu::consumes(page, *direction)
+    {
         return;
     }
     if command == ScopeCommand::EditLocation {
@@ -481,7 +485,7 @@ pub(super) fn refresh(page: &TreePage) {
     }
 }
 pub(super) fn needs_poll(page: &TreePage) -> bool {
-    back_menu::due(page)
+    history_menu::due(page).is_some()
         || owner(page).is_some()
         && (page.instrument.scope.owner != owner(page)
             || page.forme.as_ref().is_some_and(|p| p.available())
@@ -490,7 +494,7 @@ pub(super) fn needs_poll(page: &TreePage) -> bool {
                     || !page.instrument.scope.pending_closes.is_empty()))
 }
 pub(super) fn poll(page: &mut TreePage) {
-    if back_menu::due(page) { back_menu::open(page); }
+    if let Some(direction)=history_menu::due(page) { history_menu::open(page, direction); }
     initialize(page);
     if page.forme.as_ref().is_none_or(|p| !p.available()) {
         return;

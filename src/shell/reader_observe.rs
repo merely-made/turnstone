@@ -11,6 +11,7 @@ use super::reading_edge::{tabard_anchor, tabard_preferences};
 pub(super) enum ReaderAppearanceRole {
     Inset,
     Workbench,
+    Duplicate,
     Tile,
     Unknown,
 }
@@ -20,6 +21,7 @@ impl ReaderAppearanceRole {
         match value {
             "inset" => Some(Self::Inset),
             "workbench" => Some(Self::Workbench),
+            "duplicate" => Some(Self::Duplicate),
             "tile" => Some(Self::Tile),
             _ => None,
         }
@@ -29,6 +31,7 @@ impl ReaderAppearanceRole {
         match self {
             Self::Inset => "inset",
             Self::Workbench => "workbench",
+            Self::Duplicate => "duplicate",
             Self::Tile => "tile",
             Self::Unknown => "unknown",
         }
@@ -356,9 +359,13 @@ impl Shell {
                     self.app.pane_content(pane),
                     Some(crate::panes::PaneContent::Workbench)
                 )
-                && self.app.read_target_for_appearance(pane, node, id).is_some()
+                && let Some(target) = self.app.read_target_for_appearance(pane, node, id)
             {
-                return ReaderAppearanceRole::Workbench;
+                return if target.id() == node {
+                    ReaderAppearanceRole::Workbench
+                } else {
+                    ReaderAppearanceRole::Duplicate
+                };
             }
         }
         for (pane, content, _) in self.app.frisket.iter_leaves() {

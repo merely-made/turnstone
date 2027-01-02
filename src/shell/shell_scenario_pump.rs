@@ -1,6 +1,19 @@
 use super::*;
 
 impl Shell {
+    pub(super) fn defer_file_wait_frame(&self) -> bool {
+        self.pending_scenario_wait.as_ref().is_some_and(|wait| {
+            self.shared_scenario.is_some()
+                && self.pending_capture.is_none()
+                && self.pending_capture_readback.is_none()
+                && self.pending_native_diagnostics.is_empty()
+                && self
+                    .main_receipt
+                    .last_presented
+                    .is_some_and(|last| wait.defer_frame(last.elapsed()))
+        })
+    }
+
     pub(super) fn scenario_pump(&mut self, event_loop: &dyn ActiveEventLoop) {
         if !self.main_receipt.errors.is_empty()
             && let Some(shared) = self.shared_scenario.take()

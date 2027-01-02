@@ -330,6 +330,15 @@ impl Shell {
         let _ = self.act_with_command(action, None);
     }
 
+    pub(super) fn invoke_named(&mut self,id:String) {
+        if let Some(action)=self.app.surface_action(&id) {
+            let _=self.act_command(action);
+        } else {
+            self.live_settings.report_status(Some(format!("Missing command provider: {id}")));
+            self.act(Action::InvokeNamed(id));
+        }
+    }
+
     pub(super) fn act_command(&mut self, action: Action) -> Option<cambium::Outcome> {
         let invocation = self.app.command_invocation(&action);
         self.act_with_command(action, invocation)
@@ -514,6 +523,8 @@ impl Shell {
             self.pelt_surface_engines.clone(),
             self.epoch,
         );
+        #[cfg(feature = "scripted-webgl")]
+        self.sync_window_policies();
         self.cue_frames.retain(&self.content_sessions.pool);
         if self
             .content_sessions
@@ -550,6 +561,8 @@ impl Shell {
                 }
             }
             let pending = host.content_sessions.pool.pump();
+            #[cfg(feature = "scripted-webgl")]
+            host.receive_windows();
             let due = host.document_clock.due_work(std::time::Instant::now());
             for work in &due {
                 if host

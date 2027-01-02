@@ -131,6 +131,7 @@ impl ChromeSurfaces {
             layout.set_scale(scale);
             layout.hit_test(&dom, root, &sheet, w, h, x, y)
         };
+        let hit=if slot==0{self.retarget(hit,x,y)}else{hit};
         self.give_connection_keys(hit.filter(|_| slot == 0));
         let had_menu = slot == 0 && self.runner.state().menu.is_some();
         let mut intents = match hit {

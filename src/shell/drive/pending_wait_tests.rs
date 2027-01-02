@@ -1,4 +1,18 @@
 use super::PendingScenarioWait;
+
+#[test]
+fn waiting_for_an_observer_allows_idle_time_without_losing_the_heartbeat() {
+    use std::time::Duration;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("observed");
+    let file = PendingScenarioWait::file(path.clone(), 1);
+    assert!(file.defer_frame(Duration::ZERO));
+    assert!(!file.defer_frame(Duration::from_secs(1)));
+    assert!(!PendingScenarioWait::status("ready".into(), 1).defer_frame(Duration::ZERO));
+    std::fs::write(&path, "ready").unwrap();
+    assert!(!file.defer_frame(Duration::ZERO));
+}
+
 #[test]
 fn pending_file_wait_observes_empty_then_populated_file_on_later_frames() {
     let dir = tempfile::tempdir().unwrap();

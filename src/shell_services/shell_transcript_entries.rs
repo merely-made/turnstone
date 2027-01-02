@@ -61,11 +61,33 @@ impl ShellTranscript {
 
     pub fn replay(&self, id: ShellEntryId) -> Option<ShellReplay> {
         let entry = self.entry(id)?;
+        if !entry.repeatable() {
+            return None;
+        }
         Some(ShellReplay {
             input: entry.input.clone(),
             intent: entry.resolved_intent.clone(),
             target: entry.target,
             privacy: entry.privacy,
         })
+    }
+}
+
+impl ShellEntry {
+    pub(crate) fn repeatable(&self) -> bool {
+        #[cfg(feature = "authoring")]
+        if matches!(
+            &self.resolved_intent,
+            ShellIntent::Command {
+                action: crate::action::Action::ClipAndLink | crate::action::Action::ClipToNotebook { .. }
+                    | crate::action::Action::ClipDestination { .. },
+                ..
+            }
+        ) {
+            // A clip must capture a fresh selection and note. The transcript
+            // is not a live offer, even if it records a successful save.
+            return false;
+        }
+        !matches!(self.outcome, ShellOutcome::Pending)
     }
 }

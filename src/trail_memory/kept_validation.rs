@@ -27,11 +27,19 @@ const SHAPES_KEY: &str = "validation-shapes.json";
 
 mod evidence;
 pub use evidence::EvidenceRequest;
+mod facts;
 mod history;
+pub(crate) mod original;
+mod pages;
+pub use original::Retry;
 mod inference_evidence;
 mod schema;
+mod settings;
+use settings::Settings;
 mod shapes;
+mod view;
 use shapes::StoredShapes;
+use view::report_view;
 
 #[cfg(test)]
 mod tests;
@@ -146,106 +154,184 @@ async fn validate_capture(
         .ok_or("The kept source has no effective address.")?;
     let address = url::Url::parse(origin).map_err(|error| error.to_string())?;
     let dom = StaticDocument::parse(&document.body);
-    let claims = read_statements(&dom, &address, &Default::default());
     let source = schema::source_iri(&request.read.stored.annotation_manifest);
-
-    if matches!(
+    let passive = matches!(
         request.shapes,
-        Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_) | Shapes::Recursion(_)
-    ) && !journal_path.is_dir()
-    {
+        Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_) | Shapes::Retry(_)
+    );
+    let requires_journal =
+        passive || matches!(request.shapes, Shapes::Recursion(_) | Shapes::Recheck(_));
+    if requires_journal && !journal_path.is_dir() {
         return Err("This kept source has no saved validation.".into());
     }
-    let disk = DirectoryBackend::open(journal_path).map_err(|error| error.to_string())?;
+    let disk = DirectoryBackend::open(journal_path).map_err(|e| e.to_string())?;
     let backend = sporran::WalletSealedBackend::with_sealer(disk, custody.sealer.clone());
+    let limits = schema_read.limits.as_ref().map_err(Clone::clone)?;
     let mut history = history::History::load(&backend, history_limit).await?;
-    let mut changed = false;
-    if history.live_shapes.is_none()
-        && let Some(bytes) = backend
-            .get(SHAPES_KEY)
-            .await
-            .map_err(|error| error.to_string())?
+    if history.live.is_none()
+        && history.live_shapes.is_none()
+        && let Some(bytes) = backend.get(SHAPES_KEY).await.map_err(|e| e.to_string())?
     {
-        history.live_shapes =
-            Some(serde_json::from_slice(&bytes).map_err(|error| error.to_string())?);
-        changed = true;
+        if bytes.len() > history_limit {
+            return Err("The legacy validation inputs exceed the value limit.".into());
+        }
+        history.live_shapes = Some(serde_json::from_slice(&bytes).map_err(|e| e.to_string())?);
     }
     if history.selected.is_some() && request.shapes.changes_shapes() {
         return Err("Return to live validation before changing shapes.".into());
     }
-    let selected = match &request.shapes {
-        Shapes::SelectRevision(id) => Some(*id),
-        Shapes::Reopen => history.selected,
-        _ => None,
+    let author = mere::model::author::Author::engine("turnstone-structured-source", "1");
+    let sessions = MereSessions::new(backend.clone());
+    let mut session = match sessions.latest_live().await.map_err(|e| e.to_string())? {
+        Some(manifest) => sessions
+            .open(manifest.session_id)
+            .await
+            .map_err(|e| e.to_string())?,
+        None if requires_journal => {
+            return Err("The saved validation journal is unavailable.".into());
+        },
+        None => sessions.begin(author.clone(), None),
     };
+    let mut cursor = session.journal().live_cursor();
+    let mut selected = match request.shapes {
+        Shapes::SelectRevision(id) => Some(id),
+        Shapes::FollowLive => None,
+        _ => history.selected,
+    };
+    if passive {
+        let retry = if let Shapes::Retry(ticket) = &request.shapes {
+            Some(ticket)
+        } else {
+            None
+        };
+        let mut reader = pages::Reader::new(&backend, limits, retry.map(Retry::parts));
+        let mut changed = history.selected != selected;
+        let entry = if let Some(ticket) = retry {
+            let entry = ticket.entry(request, epoch, &history)?;
+            if selected.is_none()
+                && !entry.matches(
+                    &session
+                        .pin(cursor)
+                        .map_err(|e| e.to_string())?
+                        .revision_identity(),
+                )
+            {
+                return Err("The live journal changed before this result could be saved.".into());
+            }
+            entry.clone()
+        } else if let Some(id) = selected {
+            history.entry(id)?.clone()
+        } else {
+            let pin = session.pin(cursor).map_err(|e| e.to_string())?;
+            let rev = pin.revision_identity();
+            let previous = history
+                .live
+                .map(|id| history.entry(id))
+                .transpose()?
+                .or_else(|| {
+                    history
+                        .entries
+                        .iter()
+                        .rev()
+                        .find(|e| e.matches(&rev) && e.shapes == history.live_shapes)
+                })
+                .cloned();
+            if let Some(entry) = previous.as_ref().filter(|v| v.matches(&rev)) {
+                if history.live.is_none() {
+                    history.live = Some(entry.id);
+                    history.live_shapes = None;
+                    changed = true;
+                }
+                entry.clone()
+            } else if let Some(entry) = previous
+                .as_ref()
+                .filter(|_| matches!(request.shapes, Shapes::Reopen))
+            {
+                selected = Some(entry.id);
+                changed = true;
+                entry.clone()
+            } else {
+                let shapes = history.live_inputs(&mut reader).await?;
+                let entry = history::Entry {
+                    id: Uuid::new_v4(),
+                    session: rev.session.0,
+                    cursor: rev.cursor.0,
+                    digest: rev.digest,
+                    shapes: Some(shapes),
+                    original: None,
+                };
+                history.live = Some(entry.id);
+                history.entries.push(entry.clone());
+                changed = true;
+                entry
+            }
+        };
+        cursor.0 = entry.cursor;
+        let pin = session.pin(cursor).map_err(|e| e.to_string())?;
+        let kept = pin
+            .kept_page_claims(&source)
+            .map_err(|e| e.to_string())?
+            .ok_or("The kept page is absent at this revision.")?;
+        let mut report = original::Opening {
+            id: request.request,
+            pin,
+            kept,
+            origin,
+            capture: &request.read.source.capture_hash,
+            page: &dom,
+            context: schema_read,
+            historical: selected,
+        }
+        .view(&mut reader, &entry, &history)
+        .await?;
+        if !custody.remains_current(epoch) {
+            return Err("Profile custody changed while reading validation.".into());
+        }
+        if let Some(ticket) = retry {
+            ticket
+                .try_save(&backend, &mut history, limits, &mut report)
+                .await;
+        } else if changed {
+            history.selected = selected;
+            history.save(&backend, history_limit).await?;
+        }
+        return Ok(report);
+    }
+    let mut reader = pages::Reader::new(&backend, limits, None);
     let (shapes, checked_shapes) = match &request.shapes {
-        Shapes::ShEx { schema, map } => StoredShapes::read_shex(schema, map)?,
+        Shapes::Recheck(id) => {
+            if selected.or(history.live) != Some(*id) {
+                return Err("The selected validation has changed.".into());
+            }
+            let entry = history.entry(*id)?;
+            cursor.0 = entry.cursor;
+            let shapes = entry.inputs(&mut reader).await?;
+            let checked = shapes.check()?;
+            (shapes, checked)
+        },
         Shapes::Recursion(mode) => {
-            let mut shapes = history
-                .live_shapes
-                .clone()
-                .ok_or("Choose SHACL shapes first.")?;
+            let mut shapes = history.live_inputs(&mut reader).await?;
             shapes.set_recursion(*mode)?;
             let checked = shapes.check()?;
             (shapes, checked)
         },
+        Shapes::ShEx { schema, map } => StoredShapes::read_shex(schema, map)?,
         Shapes::File(path) => StoredShapes::read_turtle(path)?,
         Shapes::Pack(path) => StoredShapes::read_pack(path, Vec::new())?,
         Shapes::PackWithSchema { path, files, kept } => {
             let schema = kept
                 .iter()
                 .cloned()
-                .map(|page| schema::Stored::Kept {
-                    page: Box::new(page),
+                .map(|page| {
+                    Ok(schema::Stored::Kept {
+                        page: Box::new(page),
+                    })
                 })
-                .map(Ok)
                 .chain(files.iter().map(|path| schema::Stored::from_file(path)))
                 .collect::<Result<_, _>>()?;
             StoredShapes::read_pack(path, schema)?
         },
-        Shapes::SelectRevision(_) | Shapes::Reopen if selected.is_some() => {
-            let shapes = history
-                .entry(selected.expect("selected above"))?
-                .shapes
-                .clone();
-            let checked = shapes.check()?;
-            (shapes, checked)
-        },
-        Shapes::Reopen | Shapes::FollowLive => {
-            let shapes = history
-                .live_shapes
-                .clone()
-                .ok_or("This kept source has no saved validation.")?;
-            let checked = shapes.check()?;
-            (shapes, checked)
-        },
-        Shapes::Choose
-        | Shapes::ChooseShEx
-        | Shapes::ChoosePack
-        | Shapes::ChoosePackWithSchema { .. } => {
-            return Err("Choose a shapes file first.".into());
-        },
-        Shapes::SelectRevision(_) => unreachable!("selection is present"),
-    };
-    let sessions = MereSessions::new(backend.clone());
-    let author = mere::model::author::Author::engine("turnstone-structured-source", "1");
-    let mut session = match sessions
-        .latest_live()
-        .await
-        .map_err(|error| error.to_string())?
-    {
-        Some(manifest) => sessions
-            .open(manifest.session_id)
-            .await
-            .map_err(|error| error.to_string())?,
-        None if matches!(
-            request.shapes,
-            Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_) | Shapes::Recursion(_)
-        ) =>
-        {
-            return Err("The saved validation journal is unavailable.".into());
-        },
-        None => sessions.begin(author.clone(), None),
+        _ => return Err("Choose a shapes file first.".into()),
     };
     if !custody.remains_current(epoch) {
         return Err("Profile custody changed before validation.".into());
@@ -263,6 +349,7 @@ async fn validate_capture(
         return Err("Choose distinct schema sources for this validation.".into());
     }
     if request.shapes.changes_shapes() && !matches!(request.shapes, Shapes::Recursion(_)) {
+        let claims = read_statements(&dom, &address, &Default::default());
         session
             .admit_page_claims(author.clone(), &source, &claims, SystemTime::now())
             .await
@@ -279,12 +366,11 @@ async fn validate_capture(
                 .map_err(|error| error.to_string())?;
         }
     }
-    let mut cursor = session.journal().live_cursor();
-    if let Some(id) = selected {
-        cursor.0 = history.entry(id)?.cursor;
+    if request.shapes.changes_shapes() {
+        cursor = session.journal().live_cursor();
     }
     let pin = session.pin(cursor).map_err(|error| error.to_string())?;
-    if let Some(id) = selected
+    if let Shapes::Recheck(id) = request.shapes
         && !history.entry(id)?.matches(&pin.revision_identity())
     {
         return Err("The saved validation revision no longer matches its journal.".into());
@@ -299,18 +385,25 @@ async fn validate_capture(
         }
     }
     let schema_evidence: Vec<_> = schemas.into_iter().map(|schema| schema.evidence).collect();
+    let run = mere_shacl::ValidationRun::default();
+    let settings;
     let projection = if let Some((compiled, map)) = checked_shapes.shex {
         let revision = pin.revision_identity();
         let kept = pin
             .kept_page_claims(&source)
             .map_err(|e| e.to_string())?
             .ok_or("The kept page is absent at this revision.")?;
+        let options = mere_shex::ValidationOptions::default();
+        settings = Settings::ShEx {
+            reasons: options.reasons,
+            query: options.limits.into(),
+        };
         let report = compiled
             .validate(
                 mere::dataset::IndexedRead::asserted(kept.dataset(), mere::dataset::View::Live),
                 mere_shex::GraphSelector::Named(source.clone().into()),
                 &map,
-                &Default::default(),
+                &options,
             )
             .map_err(|error| format!("ShEx validation failed: {error}"))?;
         if report.ended != mere::query::Ended::Complete {
@@ -325,8 +418,11 @@ async fn validate_capture(
     } else {
         let options = mere_shacl::ValidationOptions {
             recursion: shapes.recursion(),
+            run: Some(run.clone()),
             ..Default::default()
         };
+        let eval = mere::rules::EvalOptions::default();
+        settings = Settings::shacl(&options, &run, checked_shapes.rules.as_ref().map(|_| &eval));
         let checked = match &checked_shapes.rules {
             Some(rules) => PinnedValidation::validate_with_rules_options(
                 pin,
@@ -334,7 +430,7 @@ async fn validate_capture(
                 &checked_shapes.graph,
                 rules,
                 &schema_inputs,
-                &mere::rules::EvalOptions::default(),
+                &eval,
                 &options,
             ),
             None => PinnedValidation::validate_with_options(
@@ -345,62 +441,53 @@ async fn validate_capture(
             ),
         }
         .map_err(|error| format!("SHACL validation failed: {error}"))?;
+        if checked.report().ended != mere::query::Ended::Complete {
+            return Err(format!(
+                "SHACL validation incomplete: {:?}",
+                checked.report().ended
+            ));
+        }
         Projection::Shacl(Box::new(checked))
     };
     if !custody.remains_current(epoch) {
         return Err("Profile custody changed during validation.".into());
     }
-    if request.shapes.changes_shapes() && history.live_shapes.as_ref() != Some(&shapes) {
-        history.live_shapes = Some(shapes.clone());
-        changed = true;
+    let execution = original::Execution::capture(&run, &projection, settings);
+    let mut report = report_view(
+        ReportInput {
+            id: request.request,
+            projection,
+            pack_label: checked_shapes.pack_label,
+            origin,
+            capture: &request.read.source.capture_hash,
+            page: &dom,
+            historical: selected,
+            revisions: history.choices(),
+            shapes: &checked_shapes.graph,
+            schemas: &schema_evidence,
+        },
+        execution,
+    );
+    match Retry::capture(
+        &mut report,
+        request,
+        &shapes,
+        &schema_inputs,
+        epoch,
+        history.live,
+        limits,
+    ) {
+        Ok(ticket) => {
+            if !custody.remains_current(epoch) {
+                return Err("Profile custody changed while packing findings.".into());
+            }
+            ticket
+                .try_save(&backend, &mut history, limits, &mut report)
+                .await;
+        },
+        Err(e) => report.save_error = Some(e),
     }
-    if selected.is_none()
-        && !history
-            .entries
-            .iter()
-            .any(|entry| entry.matches(projection.revision()) && entry.shapes == shapes)
-    {
-        let revision = projection.revision();
-        history.entries.push(history::Entry {
-            id: Uuid::new_v4(),
-            session: revision.session.0,
-            cursor: revision.cursor.0,
-            digest: revision.digest.clone(),
-            shapes: shapes.clone(),
-        });
-        changed = true;
-    }
-    if history.selected != selected {
-        history.selected = selected;
-        changed = true;
-    }
-    if changed {
-        history.save(&backend, history_limit).await?;
-    }
-    if !custody.remains_current(epoch) {
-        return Err("Profile custody changed while saving validation selection.".into());
-    }
-    let revisions = history
-        .entries
-        .iter()
-        .map(|entry| crate::swatch_pane::validation::RevisionChoice {
-            id: entry.id,
-            cursor: entry.cursor,
-            shapes: entry.shapes.label(),
-        })
-        .collect();
-    Ok(report_view(ReportInput {
-        id: request.request,
-        projection,
-        pack_label: checked_shapes.pack_label,
-        origin,
-        capture: &request.read.source.capture_hash,
-        page: &dom,
-        historical: selected,
-        revisions,
-        shapes: &checked_shapes.graph,
-        schemas: &schema_evidence,
-    }))
+    Ok(report)
 }
 
 struct ReportInput<'a> {
@@ -434,129 +521,4 @@ fn source_blocks(
 fn name_at(claims: &PageClaims, order: u64) -> String {
     let blocks = claims.blocks.iter().filter(|block| block.order == order);
     place_name(blocks.map(|block| block.syntax), order)
-}
-
-fn report_view(input: ReportInput<'_>) -> Report {
-    let ReportInput {
-        id,
-        projection,
-        pack_label,
-        origin,
-        capture,
-        page,
-        historical,
-        revisions,
-        shapes,
-        schemas,
-    } = input;
-    let (conforms, entries): (_, Vec<_>) = match &projection {
-        Projection::Shacl(validation) => {
-            let report = validation.report();
-            (
-                report.conforms,
-                report
-                    .findings
-                    .iter()
-                    .map(|finding| {
-                        (
-                            &finding.focus_node,
-                            Some((validation.as_ref(), finding)),
-                            ValidationFinding {
-                                focus_node: finding.focus_node.to_string(),
-                                path: finding.path.as_ref().map(ToString::to_string),
-                                severity: finding.severity.clone(),
-                                message: finding.message.clone(),
-                            },
-                        )
-                    })
-                    .collect(),
-            )
-        },
-        Projection::ShEx { report, .. } => (
-            report.conforms,
-            report
-                .findings
-                .iter()
-                .map(|finding| {
-                    let mut reasons: Vec<_> =
-                        finding.reasons.iter().map(ToString::to_string).collect();
-                    if finding.more {
-                        reasons.push("Additional reasons omitted".into());
-                    }
-                    (
-                        &finding.node,
-                        None,
-                        ValidationFinding {
-                            focus_node: finding.node.to_string(),
-                            path: None,
-                            severity: "ShEx".into(),
-                            message: Some(format!("{}: {}", finding.shape, reasons.join("; "))),
-                        },
-                    )
-                })
-                .collect(),
-        ),
-    };
-    let kept = projection.kept();
-    let mut sources = inference_evidence::Sources::new(&kept.claims, schemas);
-    let mut orders = BTreeSet::new();
-    let findings = entries
-        .into_iter()
-        .map(|(focus, shacl, finding)| {
-            let path = shacl.and_then(|(_, item)| item.path.as_ref()?.predicate());
-            let mut evidence: Vec<ValidationEvidence<u64>> = Vec::new();
-            for block in kept.evidence_for(focus, path) {
-                let statements = block
-                    .quads
-                    .iter()
-                    .filter(|quad| {
-                        quad.object == *focus || oxrdf::Term::from(quad.subject.clone()) == *focus
-                    })
-                    .take(8)
-                    .map(|quad| DetailRow::new("Claim", quad.to_string()));
-                if let Some(item) = evidence.iter_mut().find(|item| item.id == block.order) {
-                    let rows = &mut item.detail.rows;
-                    for row in statements.collect::<Vec<_>>() {
-                        if !rows.contains(&row) {
-                            rows.push(row);
-                        }
-                    }
-                    continue;
-                }
-                let mut rows = vec![
-                    DetailRow::new("Source", origin),
-                    DetailRow::new("Capture", capture),
-                ];
-                rows.extend(statements);
-                evidence.push(ValidationEvidence {
-                    id: block.order,
-                    detail: DetailSection::new(name_at(&kept.claims, block.order), rows),
-                });
-            }
-            if let Some((validation, item)) = shacl {
-                inference_evidence::attach(&mut evidence, validation, item, shapes, &mut sources);
-            }
-            orders.extend(evidence.iter().map(|item| item.id));
-            FindingView { finding, evidence }
-        })
-        .collect();
-    let claims = claim_preview(&kept.claims);
-    let diagnostics = kept.claims.diagnostics.iter().map(diagnostic).collect();
-    let blocks = source_blocks(page, &kept.claims, &sources.on_the_page(orders));
-    let (schema_blocks, schema_files) = sources.finish();
-    Report {
-        id,
-        origin: origin.into(),
-        blocks,
-        conforms,
-        projection,
-        historical,
-        revisions,
-        pack_label,
-        claims,
-        diagnostics,
-        findings,
-        schema_blocks,
-        schema_files,
-    }
 }

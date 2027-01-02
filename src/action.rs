@@ -97,7 +97,7 @@ pub use palette_actions::palette_actions;
 mod action_canvas_verb;
 #[path = "action/shared_command_id.rs"]
 mod shared_command_id;
-pub use shared_command_id::shared_command_id;
+pub use shared_command_id::{placement_id, shared_command_id};
 #[path = "action/shared_label.rs"]
 mod shared_label;
 use shared_label::shared_label;

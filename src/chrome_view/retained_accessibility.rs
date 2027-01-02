@@ -1,8 +1,9 @@
 use super::*;
 
 enum RetainedAction {
-    BackMenu,
-    ActivityMenu(&'static str),
+    HistoryMenu(HistoryDirection),
+    ActivityMenu(crate::controls::places::Role),
+    Member(ChromeIntent),
     Focus,
     Click,
 }
@@ -29,7 +30,7 @@ impl ChromeSurfaces {
         let menu_open = matches!(
             self.runner.state().menu,
             Some(
-                ChromeMenu::Panes | ChromeMenu::Back
+                ChromeMenu::Panes | ChromeMenu::History(_)
                     | ChromeMenu::Connections
                     | ChromeMenu::ConnectionReport
                     | ChromeMenu::Activity(..)
@@ -135,10 +136,11 @@ impl ChromeSurfaces {
     ) -> Option<RetainedAction> {
         use accesskit::Action;
         match action {
-            Action::ShowContextMenu if self.back_control() == Some(node) => Some(RetainedAction::BackMenu),
             Action::ShowContextMenu => self
-                .activity_control(node)
-                .map(RetainedAction::ActivityMenu),
+                .history_direction(node)
+                .map(RetainedAction::HistoryMenu)
+                .or_else(||self.member_context(node).map(RetainedAction::Member))
+                .or_else(|| self.activity_control(node).map(RetainedAction::ActivityMenu)),
             Action::Focus => Some(RetainedAction::Focus),
             Action::Click | Action::Expand | Action::Collapse => Some(RetainedAction::Click),
             _ => None,
@@ -167,11 +169,12 @@ impl ChromeSurfaces {
         }
         let projection = *self.projections.first()?;
         match self.retained_action(node, action)? {
-            RetainedAction::BackMenu => {
+            RetainedAction::HistoryMenu(direction) => {
                 self.focus_for_reader(node);
-                self.open_back_menu();
-                Some(vec![ChromeIntent::MenuChanged])
+                let intent=self.history_secondary(direction).map(ChromeIntent::Named).unwrap_or(ChromeIntent::MenuChanged);
+                Some(vec![intent])
             },
+            RetainedAction::Member(intent)=>{self.focus_for_reader(node);Some(vec![intent])},
             RetainedAction::ActivityMenu(role) => {
                 self.focus_for_reader(node);
                 self.activity_menu(role, None);

@@ -1,0 +1,32 @@
+settle 12
+key escape
+resize 1360 980
+settle 6
+act id:pane-open:turnstone.personal
+settle 8
+click surface:settings .personal-action @data-action=pin-view
+settle 6
+capture picker
+click surface:settings .personal-action @data-action=pane-open:turnstone.workflows
+settle 8
+click surface:settings .personal-action True
+settle 4
+click surface:settings .personal-action Not
+settle 4
+click surface:settings .personal-action Wiring
+settle 4
+capture circuit
+reveal-setting .personal-action @data-action=workflow-save
+settle 5
+click surface:settings .personal-action @data-action=workflow-save
+settle 8
+reveal-setting .personal-action Run saved
+settle 4
+click surface:settings .personal-action Run saved
+settle 6
+reveal-setting .personal-action @data-action=inspect-run
+settle 4
+click surface:settings .personal-action @data-action=inspect-run
+settle 5
+capture receipts
+assert snap capture-errors == 0

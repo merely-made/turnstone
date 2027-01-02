@@ -63,6 +63,46 @@ fn apply_toggle(pane: &mut SettingsPane) {
 }
 
 #[test]
+fn a_new_workshop_choice_is_admitted_without_discarding_an_unrelated_draft() {
+    use tabard::theme::registry::{ThemeRegistry, THEME_ID_DEFAULT};
+
+    let root = tempfile::tempdir().unwrap();
+    let library = root.path().join("themes.json");
+    let provider = ApplicationSettingsProvider::load(root.path()).unwrap().with_theme_library(&library);
+    let live = LiveSettingsHandle::from_provider(provider);
+    let mut pane = SettingsPane::with_live_settings(root.path().into(), Some(live));
+    draft_toggle_off(&mut pane);
+    let mut workshop = tabard_workshop::WorkshopState::load(&library).unwrap();
+    workshop.edit_definition(
+        ThemeRegistry::default().theme_def(THEME_ID_DEFAULT).unwrap(),
+        None,
+    ).unwrap();
+    workshop.save();
+    let saved = workshop.saved_choice().unwrap();
+    pane.reload_themes();
+    pane.runner.update(|state| {
+        apply_value(state, "theme.id", SettingValue::Text(saved.theme_id.clone()));
+        assert_eq!(state.status, "Saved.");
+        assert_eq!(state.provider.settings().theme.as_ref().unwrap().theme_id, saved.theme_id);
+    });
+    assert_eq!(visible_draft(&pane).as_deref(), Some("false"));
+}
+
+#[test]
+fn reveal_setting_scopes_a_single_control_and_preserves_pointer_hit_testing() {
+    let (_root, _, mut pane, _) = panes();
+    let apply = taproot::Selector::class("setting-apply").with_attr("data-setting", "theme.id");
+    pane.scene(900, 600, 1.5);
+    assert!(!pane.reveal_control(&taproot::Selector::class("setting-apply")));
+    assert!(!pane.reveal_control(&taproot::Selector::class("missing-setting")));
+    assert!(pane.selector_point(&apply).unwrap().is_none());
+    assert!(pane.reveal_control(&apply));
+    pane.scene(900, 600, 1.5);
+    let (x, y) = pane.selector_point(&apply).unwrap().unwrap();
+    assert!((0.0..900.0).contains(&x) && (0.0..600.0).contains(&y));
+}
+
+#[test]
 fn unrelated_behaviors_revision_preserves_dirty_toggle_draft_and_apply_succeeds() {
     let (_root, live, mut first, mut second) = panes();
     draft_toggle_off(&mut first);

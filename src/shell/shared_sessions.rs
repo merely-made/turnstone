@@ -4,7 +4,7 @@ use crate::shared_sessions::{
     BinChange, Command, Exchange, LOOK_EVERY, Report, Sender, SharedCopies, bin_changed,
 };
 use browsing::{Browsing, DOMAIN, VOCABULARY};
-use domain_store::{Attached, DomainUse};
+use domain_store::{Attached, DomainUse, SessionDomain};
 use kernel::graph::Graph;
 use pandect::SessionId;
 use std::path::Path;
@@ -21,18 +21,99 @@ fn used() -> DomainUse<Browsing> {
     }
 }
 
-pub(super) fn start(data_root: &Path, wake: armillary::Wake) -> Option<Sender> {
+pub(super) fn start(data_root: &Path, active: SessionId, wake: armillary::Wake) -> Option<Sender> {
     let own = std::env::var_os("TURNSTONE_ROOT").is_none();
     own.then(|| {
-        let open = Box::new(|| {
+        let open = Box::new(|copies: &SharedCopies, local: SessionId| {
             let endpoint = ostiary::app_admission::configured_app_endpoint();
-            Attached::open(&used(), endpoint, None, None).map(|open| Box::new(open) as _)
+            let selected = copies.location(local)?;
+            let workspace = SharedCopies::workspace(local);
+            // Check the private working copy against its pointer before a
+            // queued clip, source or graph can be sent through a new door.
+            let copy = copies.load(local)?;
+            let held = if selected.is_none() {
+                copy.and_then(|copy| copy.held.map(|(id, _)| id))
+            } else {
+                None
+            };
+            let door = if let Some(id) = held {
+                // Existing sessions predate choices and belong to the original
+                // personal partition, never to a subsequently chosen default.
+                let original = Attached::open(&used(), endpoint, None, None)?;
+                if !original.sessions()?.iter().any(|s| s.id == id) {
+                    return Err("Reopen the original persona to resume this session".into());
+                }
+                original
+            } else {
+                Attached::open_workspace(
+                    &used(),
+                    endpoint,
+                    selected.map(|l| l.persona),
+                    None,
+                    &workspace,
+                    selected,
+                )?
+            };
+            let here = door.location()?;
+            copies.bind(local, here)?;
+            door.remember_workspace(&workspace)?;
+            Ok((
+                here,
+                Box::new(door) as Box<dyn crate::shared_sessions::Domain>,
+            ))
         });
-        Sender::start(data_root, open, LOOK_EVERY, wake)
+        Sender::start(data_root, active, open, LOOK_EVERY, wake)
     })
 }
 
 impl Shell {
+    pub(super) fn list_browsing_sessions(
+        &mut self,
+        origin: SessionId,
+        request: crate::shared_sessions::Browse,
+    ) {
+        if origin == self.app.session_id
+            && let Some(sender) = &self.shared_sessions
+            && sender
+                .commands
+                .command(Command::Browse(request.clone(), |here| {
+                    let endpoint = ostiary::app_admission::configured_app_endpoint();
+                    let store =
+                        Attached::open_in(&used(), endpoint, here.persona, here.home, None)?;
+                    if store.location()? != here {
+                        return Err("Browsing owner changed".into());
+                    }
+                    Ok(Box::new(store))
+                }))
+        {
+            return;
+        }
+        request.answer(Vec::new(), "Browsing owner unavailable.".into());
+        self.request_redraw();
+    }
+
+    fn sessions_listed(
+        &mut self,
+        answer: crate::shared_sessions::Available,
+    ) -> Vec<crate::action::Effect> {
+        let effects = self.app.add_found_sessions(answer.found);
+        let mut labels = answer
+            .local
+            .into_iter()
+            .filter_map(|id| {
+                let manifest = self.app.sessions.get(id)?;
+                let label = manifest
+                    .display_name
+                    .clone()
+                    .unwrap_or_else(|| format!("Session {}", id.as_uuid()));
+                Some((id, label))
+            })
+            .collect::<Vec<_>>();
+        labels.sort_by(|a, b| a.1.cmp(&b.1));
+        answer.browse.answer(labels, answer.message);
+        effects
+    }
+
     pub(super) fn send_saved_session(&mut self, local: SessionId, graph: Arc<Graph>) {
         if let Some(sender) = &self.shared_sessions
             && let Some(out) = self.app.outgoing_session(local, graph)
@@ -50,7 +131,7 @@ impl Shell {
 
     pub(super) fn look_at_shared_sessions(&self) {
         if let Some(sender) = &self.shared_sessions {
-            sender.commands.command(Command::Look);
+            sender.commands.command(Command::Look(self.app.session_id));
         }
     }
 
@@ -68,6 +149,7 @@ impl Shell {
         let reports = sender.reports.try_iter().collect::<Vec<_>>();
         for report in reports {
             let effects = match report {
+                Report::Available(answer) => self.sessions_listed(answer),
                 Report::Found(found) => self.app.add_found_sessions(found),
                 Report::Exchanged(local, Exchange::Arrived { sent, now }) => {
                     self.app.shared_difference = None;

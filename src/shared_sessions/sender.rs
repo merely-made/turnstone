@@ -6,6 +6,7 @@ use browsing::Side;
 use browsing::beside::clips;
 use browsing::records::Kept;
 use domain_store::Seen;
+use domain_store::choices::Location;
 use eidetic::ManifestId;
 use pandect::SessionId;
 use std::collections::{BTreeMap, HashSet};
@@ -16,6 +17,7 @@ use std::time::{Duration, Instant};
 pub(crate) const LOOK_EVERY: Duration = Duration::from_secs(3);
 
 pub(crate) enum Command {
+    Browse(super::Browse, super::available::Connect),
     Send(Outgoing),
     Choose(SessionId, Side),
     KeepClip {
@@ -33,10 +35,11 @@ pub(crate) enum Command {
     },
     FetchSource(SessionId, String),
     SettleSource(SessionId, String),
-    Look,
+    Look(SessionId),
 }
 
 pub(crate) enum Report {
+    Available(super::Available),
     Exchanged(SessionId, Exchange),
     Found(Vec<Found>),
     ClipsWanted(SessionId, Vec<ManifestId>),
@@ -46,7 +49,9 @@ pub(crate) enum Report {
     Waiting(String),
 }
 
-pub(crate) type Open = Box<dyn FnMut() -> Result<Box<dyn Domain>, String> + Send>;
+type Door = (SessionId, Location, Box<dyn Domain>);
+pub(crate) type Open =
+    Box<dyn FnMut(&SharedCopies, SessionId) -> Result<(Location, Box<dyn Domain>), String> + Send>;
 
 pub(crate) struct Sender {
     pub(crate) commands: ActorHandle<Command>,
@@ -55,7 +60,8 @@ pub(crate) struct Sender {
 
 struct Work {
     open: Open,
-    domain: Option<Box<dyn Domain>>,
+    domain: Option<Door>,
+    active: SessionId,
     copies: SharedCopies,
     folders: Folders,
     latest: Option<Outgoing>,
@@ -71,9 +77,16 @@ struct Work {
 }
 
 impl Sender {
-    pub(crate) fn start(data_root: &Path, open: Open, every: Duration, wake: Wake) -> Self {
+    pub(crate) fn start(
+        data_root: &Path,
+        active: SessionId,
+        open: Open,
+        every: Duration,
+        wake: Wake,
+    ) -> Self {
         let work = Work {
             open,
+            active,
             domain: None,
             copies: SharedCopies::under(data_root),
             folders: Folders {
@@ -102,8 +115,20 @@ impl Work {
         loop {
             match asks.recv_timeout(every) {
                 Ok(ask) => {
-                    self.take(ask);
-                    asks.try_iter().for_each(|ask| self.take(ask));
+                    for ask in std::iter::once(ask).chain(asks.try_iter()) {
+                        // A switch flushes the old graph to disk and queues
+                        // Look for the new one. Do not coalesce that last
+                        // outgoing graph away with the new session's save.
+                        let switch = match &ask {
+                            Command::Send(out) => out.local != self.active,
+                            Command::Look(local) => *local != self.active,
+                            _ => false,
+                        };
+                        if switch && self.fresh && self.latest.is_some() {
+                            self.try_turn(&out);
+                        }
+                        self.take(ask, &out);
+                    }
                 },
                 Err(RecvTimeoutError::Timeout) => {},
                 Err(RecvTimeoutError::Disconnected) => return,
@@ -111,23 +136,36 @@ impl Work {
             self.fetch(&out);
             let began = Instant::now();
             while self.fetch_source(&out) && began.elapsed() < every {}
-            match self.turn(&out) {
-                Ok(()) => self.problem = None,
-                Err(reason) => {
-                    self.fresh = true;
-                    if self.problem.as_ref() != Some(&reason) {
-                        out.emit(Report::Waiting(reason.clone()));
-                        self.problem = Some(reason);
-                    }
-                },
-            }
+            self.try_turn(&out);
         }
     }
 
-    fn take(&mut self, ask: Command) {
-        self.fresh = true;
+    fn try_turn(&mut self, out: &Emitter<Report>) {
+        match self.turn(out) {
+            Ok(()) => self.problem = None,
+            Err(reason) => {
+                self.fresh = true;
+                self.domain = None;
+                if self.problem.as_ref() != Some(&reason) {
+                    out.emit(Report::Waiting(reason.clone()));
+                    self.problem = Some(reason);
+                }
+            },
+        }
+    }
+
+    fn take(&mut self, ask: Command, out: &Emitter<Report>) {
+        self.fresh |= !matches!(&ask, Command::Browse(..));
         match ask {
+            Command::Browse(browse, connect) => {
+                out.emit(Report::Available(browse.load(
+                    connect,
+                    &self.copies,
+                    &self.folders,
+                )));
+            },
             Command::Send(out) => {
+                self.active = out.local;
                 if self
                     .latest
                     .as_ref()
@@ -160,23 +198,34 @@ impl Work {
                 .push((local, annotation, packed, now_ms)),
             Command::FetchSource(local, annotation) => self.sources.fetch(local, annotation),
             Command::SettleSource(local, annotation) => self.sources.settle(local, annotation),
-            Command::Look => {},
+            Command::Look(local) => {
+                if self.active != local {
+                    self.active = local;
+                    self.latest = None;
+                    self.choice = None;
+                }
+            },
         }
     }
 
-    fn open(&mut self) -> Result<&dyn Domain, String> {
-        if self.domain.is_none() {
-            self.domain = Some((self.open)()?);
+    fn open(&mut self, local: SessionId) -> Result<&dyn Domain, String> {
+        if !self.domain.as_ref().is_some_and(|(id, _, _)| *id == local) {
+            let (here, domain) = (self.open)(&self.copies, local)?;
+            self.domain = Some((local, here, domain));
+            self.seen = None;
         }
-        let domain = self.domain.as_deref();
-        domain.ok_or_else(|| "the shared store is not open".into())
+        let (_, here, domain) = self.domain.as_ref().ok_or("the shared store is not open")?;
+        if self.copies.location(local)? != Some(*here) {
+            return Err("The session's Mere address changed".into());
+        }
+        Ok(domain.as_ref())
     }
 
     fn fetch(&mut self, out: &Emitter<Report>) {
         for (local, id) in std::mem::take(&mut self.fetches) {
             let copies = self.copies.clone();
             let fetched = self
-                .open()
+                .open(local)
                 .and_then(|domain| fetch_clip(domain, &copies, local, id));
             out.emit(Report::ClipFetched(id, fetched));
         }
@@ -188,7 +237,7 @@ impl Work {
         };
         let copies = self.copies.clone();
         let fetched = self
-            .open()
+            .open(local)
             .and_then(|domain| super::sources::fetch(domain, &copies, local, &annotation));
         match fetched {
             Ok(packed) => {
@@ -206,7 +255,7 @@ impl Work {
     fn store_packed(&mut self, out: &Emitter<Report>) {
         for (local, id, packed, now_ms) in std::mem::take(&mut self.packed) {
             let stored = self
-                .open()
+                .open(local)
                 .and_then(|domain| store_kept(domain, packed, now_ms));
             match stored {
                 Ok(kept) => {
@@ -222,7 +271,7 @@ impl Work {
         }
         for (local, annotation, packed, now_ms) in std::mem::take(&mut self.sources.packed) {
             let stored = self
-                .open()
+                .open(local)
                 .and_then(|domain| store_kept(domain, packed, now_ms));
             match stored {
                 Ok(kept) => {
@@ -255,18 +304,16 @@ impl Work {
     }
 
     fn turn(&mut self, out: &Emitter<Report>) -> Result<(), String> {
-        self.open()?;
         self.store_packed(out);
-        let domain = self
-            .domain
-            .as_deref()
-            .ok_or("the shared store is not open")?;
+        self.open(self.active)?;
+        let (_, here, domain) = self.domain.as_ref().ok_or("the shared store is not open")?;
+        let domain = domain.as_ref();
         let now = domain.reached()?;
         let again = self.sources.due() && self.latest.is_some();
         if !self.fresh && !again && self.seen == Some(now) {
             return Ok(());
         }
-        let found = reconcile(domain, &self.copies, &self.folders)?;
+        let found = reconcile(domain, &self.copies, &self.folders, *here)?;
         if !found.is_empty() {
             out.emit(Report::Found(found));
         }
@@ -296,15 +343,53 @@ mod tests {
     use std::sync::Arc;
 
     #[test]
+    fn switching_sessions_does_not_redirect_a_queued_save_or_body() {
+        let root = tempfile::tempdir().unwrap();
+        let first = SessionId::new();
+        let second = SessionId::new();
+        let (tried, tries) = std::sync::mpsc::channel();
+        let open: Open = Box::new(move |_, id| {
+            tried.send(id).unwrap();
+            Err("No access to this Mere".into())
+        });
+        let wait = Duration::from_secs(20);
+        let sender = Sender::start(root.path(), first, open, wait, Arc::new(|| {}));
+        sender.commands.command(Command::Send(Outgoing {
+            local: first,
+            graph: Arc::new(kernel::graph::Graph::new()),
+            session: browsing::records::Session {
+                name: None,
+                parent: None,
+                created_at_ms: 1,
+                changed_at_ms: 1,
+            },
+            bin: None,
+            clips: BTreeMap::new(),
+            sources: BTreeMap::new(),
+        }));
+        sender.commands.command(Command::Look(second));
+        assert_eq!(tries.recv_timeout(wait).unwrap(), first);
+        assert_eq!(tries.recv_timeout(wait).unwrap(), second);
+        sender.commands.command(Command::KeepSource {
+            local: first,
+            annotation: "held page".into(),
+            packed: vec![1],
+            now_ms: 2,
+        });
+        assert_eq!(tries.recv_timeout(wait).unwrap(), first);
+        assert_eq!(tries.recv_timeout(wait).unwrap(), second);
+    }
+
+    #[test]
     fn a_closed_store_is_tried_again_and_reported_once() {
         let root = tempfile::tempdir().unwrap();
         let (tried, tries) = std::sync::mpsc::channel();
-        let open: Open = Box::new(move || {
+        let open: Open = Box::new(move |_, _| {
             tried.send(()).unwrap();
             Err("Djinn is not running".into())
         });
         let every = Duration::from_millis(5);
-        let sender = Sender::start(root.path(), open, every, Arc::new(|| {}));
+        let sender = Sender::start(root.path(), SessionId::new(), open, every, Arc::new(|| {}));
         for _ in 0..3 {
             tries.recv_timeout(Duration::from_secs(20)).unwrap();
         }

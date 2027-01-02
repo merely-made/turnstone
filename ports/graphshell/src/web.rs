@@ -25,6 +25,9 @@ mod web_speed;
 mod web_suggestions;
 mod web_timing;
 mod web_tree;
+#[cfg(feature = "product")]
+#[path = "web_controls.rs"]
+mod controls;
 
 #[cfg(feature = "product")]
 use graphshell::browser_storage::{StoragePersistence, decide};

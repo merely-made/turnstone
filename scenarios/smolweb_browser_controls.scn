@@ -1,5 +1,7 @@
 settle 30
 key escape
+resize 512 480
+settle 6
 open gemini://127.0.0.1:19656/controls.gmi
 act Toggle live content
 settle 60
@@ -20,7 +22,8 @@ settle 60
 assert content-live
 assert fetch settled
 
-move-at 500 194
+assert node role:link Prospective node
+move-at 510 678
 settle 5
 assert link-preview /inside
 capture 03_reloaded_link_preview

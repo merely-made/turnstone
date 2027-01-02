@@ -9,6 +9,7 @@ use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDom, LayoutDomMut};
 
 use crate::app::App;
+use crate::panes::named::history::menu::Direction as HistoryDirection;
 use crate::panes::{ChromeEdge, ChromePlacement};
 use crate::ui::{CARD_TOP, CARD_W, OmnibarState, Suggestion};
 
@@ -41,13 +42,15 @@ impl crate::app::App {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChromeIntent {
+    Named(String),
+    Customize(String),
     WindowCaption(cambium_rootstock::WindowCommand),
     OpenMere(usize),
     CommitRow(usize),
     ToggleKeep(usize),
     Scope(crate::scope_navigation::ScopeCommand),
     TabHistory(bool),
-    BackTo(crate::panes::named::history::menu::Stop),
+    HistoryTo(crate::panes::named::history::menu::Stop),
     FocusCard(crate::focus_card::Command),
     Connection(crate::connection_answer::Command),
     Reload,
@@ -55,7 +58,10 @@ pub enum ChromeIntent {
     KeepNode(uuid::Uuid),
     PageMedia(uuid::Uuid, crate::action::PageMediaCommand),
     Address,
-    Activity(&'static str, crate::panes::ActivityPlacement),
+    Activity(
+        crate::controls::places::Role,
+        crate::panes::ActivityPlacement,
+    ),
     WorkspaceMap(bool),
     Tool(String),
     ResourceNeighborhood,
@@ -139,7 +145,10 @@ struct ChromeState {
     )>,
     menu: Option<ChromeMenu>,
     menu_selected: usize,
-    back_rows: Vec<crate::panes::named::history::menu::Stop>,
+    personal:std::sync::Arc<crate::controls::Library>,
+    available:std::collections::BTreeSet<String>,
+    hot_member:Option<(String,usize)>,
+    history_rows: Vec<crate::panes::named::history::menu::Stop>,
     documents_start: usize,
     relationships_start: usize,
     relationship_source: Option<crate::relationship_navigation::RelationshipSource>,
@@ -183,13 +192,7 @@ struct ChromeState {
     link_preview: Option<String>,
     find: cambium::ReadFind,
     decision: Option<DecisionCard>,
-    history_overlay: Option<(
-        crate::history_page::HistoryPageModel,
-        crate::history_page::EffectiveHistoryConfig,
-        Option<usize>,
-        bool,
-        crate::surface::Rect,
-    )>,
+    history_overlay: Option<HistoryOverlay>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -201,8 +204,8 @@ struct FormeFieldControl {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ChromeMenu {
-    Back,
-    Activity(&'static str, u32),
+    History(HistoryDirection),
+    Activity(crate::controls::places::Role, u32),
     Panes,
     Connections,
     ConnectionReport,
@@ -221,7 +224,9 @@ pub struct ChromeSurfaces {
     appearance: crate::shell_services::AppearanceConfig,
     card_leaves: sprigging::LeafRegistry<u64>,
     card_paint: sprigging::RenderedLeaves,
-    back_press: Option<back_button::Press>,
+    held_command:Option<String>,
+    menu_origin:Option<crate::controls::personal::Origin>,
+    history_press: Option<history_button::Press>,
     menu_opener: Option<genet_scripted_dom::NodeId>,
     page_list: page_list::PageList,
     /// The open connection answer takes the keys until a press lands elsewhere.
@@ -296,7 +301,12 @@ mod menu_button;
 use menu_button::menu_button;
 #[path = "chrome_view/activity_button.rs"]
 mod activity_button;
-mod back_button;
+mod history_button;
+mod history_overlay;
+use history_overlay::{HistoryOverlay, history_overlay};
+mod personal;
+#[cfg(test)]
+mod personal_tests;
 use activity_button::activity_button;
 #[path = "chrome_view/navigation_height.rs"]
 mod navigation_height;

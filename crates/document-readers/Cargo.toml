@@ -2,7 +2,7 @@
 name = "document-readers"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.101"
 license = "MPL-2.0"
 description = "Inert readers for supplied documents and native reader observations"
 

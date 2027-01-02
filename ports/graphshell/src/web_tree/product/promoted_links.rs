@@ -104,7 +104,7 @@ impl SavedProduct {
             .as_ref()
             .and_then(|operation| match operation {
                 PendingOperation::Promoted(pending) => Some(pending),
-                PendingOperation::Query(_) => None,
+                PendingOperation::Query(_) | PendingOperation::Citation(..) => None,
             })
             .is_none_or(|current| current.correlation != pending.correlation)
         {

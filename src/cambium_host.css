@@ -11,6 +11,7 @@
 .pane-empty { font-size: var(--turnstone-pane-empty-font-size); padding: var(--turnstone-pane-empty-padding); }
 .list-section-title { font-size: var(--turnstone-list-section-title-font-size); padding: var(--turnstone-list-section-title-padding); white-space: nowrap; }
 .list-row { font-size: var(--turnstone-list-row-font-size); padding: var(--turnstone-list-row-padding); white-space: nowrap; overflow: hidden; }
+.command-transcript .list-row.muted { white-space: normal; overflow-wrap: anywhere; }
 .detail-section-title { font-size: var(--turnstone-detail-section-title-font-size); padding: var(--turnstone-detail-section-title-padding); white-space: nowrap; }
 .detail-row { display: flex; padding: var(--turnstone-detail-row-padding); }
 .detail-key { font-size: var(--turnstone-detail-key-font-size); width: 130px; flex-shrink: 0; white-space: nowrap; overflow: hidden; }

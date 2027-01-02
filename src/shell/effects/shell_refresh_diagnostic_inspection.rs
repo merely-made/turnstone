@@ -376,6 +376,10 @@ impl Shell {
                 continue;
             }
             match effect {
+                #[cfg(feature = "authoring")]
+                Effect::ClipToNotebook(_) | Effect::ClipDestination { .. } => {
+                    self.effect_open_theme_workshop(effect)
+                },
                 Effect::OpenThemeWorkshop
                 | Effect::OpenAlembicWorkshop
                 | Effect::ReplaceGeminiTrust { .. }

@@ -1,21 +1,27 @@
 use super::*;
-use crate::panes::named::history::menu::{self, Jump, Stop};
+use crate::panes::named::history::menu::{self, Direction, Jump, Stop};
 
 impl App {
-    pub(crate) fn back_stops(&self) -> Vec<Stop> {
-        let next = self.scope_controls().back;
+    pub(crate) fn history_stops(&self, direction: Direction) -> Vec<Stop> {
+        let forward = direction.forward();
+        let controls = self.scope_controls();
+        let next = if forward {
+            controls.forward
+        } else {
+            controls.back
+        };
         if next.is_none() {
             return Vec::new();
         }
         let scope = &self.reading.scope;
         let mut pages = Vec::new();
-        let local = self.compass_step(&self.scope_place(), false, true);
+        let local = self.compass_step(&self.scope_place(), forward, true);
         match local
             .or_else(|| matches!(next, Some(HistoryTarget::Page)).then_some(CompassStep::Page))
         {
             Some(CompassStep::Reader(target)) => {
                 if let Some(mut trail) = self.reading.trails.get(&target).cloned() {
-                    while let Some(v) = trail.step(false) {
+                    while let Some(v) = trail.step(forward) {
                         let title = self
                             .graph_runtimes
                             .canvas(v.graph)
@@ -26,6 +32,7 @@ impl App {
                             })
                             .unwrap_or_else(|| "Document".into());
                         pages.push(Stop {
+                            direction,
                             title,
                             jump: Jump::Reader {
                                 from: target.id(),
@@ -46,16 +53,20 @@ impl App {
                             .map(|(member, _)| self.focused_page_session(member))
                     })
                 {
-                    pages.extend(self.prior_addresses(from).into_iter().enumerate().map(
-                        |(i, address)| Stop {
-                            title: address.clone(),
-                            jump: Jump::Surface {
-                                from,
-                                address,
-                                distance: i + 1,
-                            },
-                        },
-                    ));
+                    pages.extend(
+                        self.history_addresses(from, direction)
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, address)| Stop {
+                                direction,
+                                title: address.clone(),
+                                jump: Jump::Surface {
+                                    from,
+                                    address,
+                                    distance: i + 1,
+                                },
+                            }),
+                    );
                 }
             },
             _ => {},
@@ -63,6 +74,7 @@ impl App {
         menu::rows(
             &scope.navigation,
             &scope.crossings,
+            direction,
             next,
             pages,
             |v, jump| {
@@ -83,20 +95,22 @@ impl App {
         )
     }
 
-    pub(crate) fn back_to(&mut self, stop: Stop) -> Vec<Effect> {
+    pub(crate) fn history_to(&mut self, stop: Stop) -> Vec<Effect> {
         // Menu callbacks can outlive the view or a pending load.
-        if !self.back_stops().contains(&stop) {
+        if !self.history_stops(stop.direction).contains(&stop) {
             return vec![Effect::Redraw];
         }
         self.reading.scope.hint = None;
         match stop.jump {
             Jump::Reader { distance, .. } => match self.compass_reader() {
-                Some(target) => self.step_reader_by(target, false, distance),
+                Some(target) => self.step_reader_by(target, stop.direction.forward(), distance),
                 None => vec![Effect::Redraw],
             },
-            Jump::Surface { from, distance, .. } => self.jump_page(from, distance),
-            Jump::Layout { distance, .. } => self.prior_arrangement(distance),
-            Jump::Scope => self.scope_command(ScopeCommand::Navigate(ScopeDirection::Back)),
+            Jump::Surface { from, distance, .. } => self.jump_page(from, stop.direction, distance),
+            Jump::Layout { distance, .. } => {
+                self.traverse_arrangement(stop.direction.forward(), distance)
+            },
+            Jump::Scope => self.scope_command(ScopeCommand::Navigate(stop.direction.scope())),
         }
     }
 
@@ -110,12 +124,12 @@ impl App {
             return vec![Effect::Redraw];
         };
         let Some(path) = (0..distance)
-            .map(|_| trail.step(forward))
+            .map(|_| Some((trail.step(forward)?, trail.current_anchor().cloned())))
             .collect::<Option<Vec<_>>>()
         else {
             return vec![Effect::Redraw];
         };
-        let Some(visit) = path.last() else {
+        let Some((visit, anchor)) = path.last() else {
             return vec![Effect::Redraw];
         };
         if self.graph_for_pane(target.pane) != Some(visit.graph)
@@ -126,7 +140,6 @@ impl App {
         {
             return vec![Effect::Redraw];
         }
-        let anchor = trail.current_anchor().cloned();
         let destination = ReadTarget {
             pane: target.pane,
             member: visit.member,
@@ -137,26 +150,32 @@ impl App {
             return vec![Effect::Redraw];
         };
         self.reading.trails.insert(destination, trail);
-        for visit in path {
-            let scope = &mut self.reading.scope;
-            if scope.crossing(forward).is_some()
-                || !scope.navigation.destination(forward).is_some_and(|next| {
-                    next.place.level == ScopeLevel::Document
-                        && next.place.graph == visit.graph
-                        && next.place.focus == Some(visit.member)
-                        && next
-                            .anchor
-                            .as_ref()
-                            .and_then(|a| a.view)
-                            .unwrap_or(visit.member)
-                            == visit.view.unwrap_or(visit.member)
-                })
-            {
-                break;
-            }
-            scope.navigation.step(forward);
-        }
-        if let Some(anchor) = anchor {
+        let scope = &mut self.reading.scope;
+        menu::align_reader(
+            &mut scope.navigation,
+            &scope.crossings,
+            forward,
+            &path,
+            |next, (visit, _)| {
+                next.place.level == ScopeLevel::Document
+                    && next.place.graph == visit.graph
+                    && next.place.focus == Some(visit.member)
+                    && next
+                        .anchor
+                        .as_ref()
+                        .and_then(|a| a.view)
+                        .unwrap_or(visit.member)
+                        == visit.view.unwrap_or(visit.member)
+            },
+            |here, (visit, anchor)| {
+                here.place = here.place.reading(visit.graph, visit.member);
+                let bookmark = here.anchor.get_or_insert_default();
+                bookmark.reader = Some(target.pane);
+                bookmark.view = Some(visit.view.unwrap_or(visit.member));
+                bookmark.reading = anchor.clone();
+            },
+        );
+        if let Some(anchor) = anchor.clone() {
             self.reading.anchors.insert(destination, anchor.clone());
             effects.push(Effect::RestoreReadingAnchor {
                 target: destination,

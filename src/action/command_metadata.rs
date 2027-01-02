@@ -8,6 +8,8 @@ use cambium::EffectClass;
 
 pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
     let effect = match action {
+        #[cfg(feature = "authoring")]
+        Action::ClipAndLink | Action::ClipToNotebook { .. } | Action::ClipDestination { .. } => EffectClass::DomainTruth,
         Action::ContentNavigationCommitted { .. }
         | Action::ContentTitleChanged { .. }
         | Action::KeepNode { .. }
@@ -50,7 +52,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::NavBack
         | Action::NavForward
         | Action::TabHistory(_)
-        | Action::BackTo(_)
+        | Action::HistoryTo(_)
         | Action::Reload
         | Action::Stop
         | Action::SubscribeFocusedFeed { .. }
@@ -209,6 +211,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::ShowPlaceStatus
         | Action::ShowPackStatus
         | Action::ModProject(..)
+        | Action::HistoryMenu(_) | Action::CustomizeControls(_) | Action::InvokeNamed(_)
         | Action::RunPackCommand { .. }
         | Action::InstallCommandPack { .. }
         | Action::ReloadCommandPack { .. }

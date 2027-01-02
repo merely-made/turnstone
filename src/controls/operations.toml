@@ -1,0 +1,163 @@
+# Native and packaged-web owner mappings for saved controls. Names in
+# quotes are the historical placement keys, not localized display text.
+schema = 1
+owner = "turnstone"
+version = { major = 1, minor = 0 }
+context = "command-context/v1"
+input = "turnstone.no-arguments/v1"
+output = "turnstone.status/v1"
+
+# A placement key used in older local settings is not a portable operation.
+[placements]
+"knot:open" = { native = "knot:choose-file", browser = "knot:show-notebook" }
+
+[readings]
+"reading:pane" = { label = "Pane name", meaning = "Name of the bound pane.", value = "text/v1", frame = "source showing", updates = "sample-on-use/v1" }
+"reading:subject" = { label = "Subject", meaning = "Stable subject of this showing.", value = "text/v1", frame = "source showing", updates = "sample-on-use/v1" }
+"reading:selection" = { label = "Selection count", meaning = "Number of selected items.", value = "count/v1", unit = "items", frame = "source showing", updates = "sample-on-use/v1" }
+"reading:zoom" = { label = "Page zoom", meaning = "Applied page scale of this showing.", value = "count/v1", unit = "percent", frame = "source showing", updates = "sample-on-use/v1" }
+
+[commands]
+"arrangement:dismiss_retained" = { meaning = "Dismiss retained layout adjustments.", label = "Dismiss retained", effect = "Curation" }
+"arrangement:reset_to_seed" = { meaning = "Return to the arrangement seed.", label = "Reset to seed", effect = "Curation" }
+"arrangement:restore_recipe_seed" = { meaning = "Restore the recipe's own seed.", label = "Restore recipe seed", effect = "Curation" }
+"arrangement:set_seed" = { meaning = "Choose the arrangement seed.", label = "Set seed", effect = "Curation" }
+"clip:export" = { meaning = "Choose where to export the clip.", label = "Export", effect = "ExternalEffect" }
+"collection:add" = { meaning = "Ask to add the selection to a collection.", label = "Add", effect = "Curation" }
+"collection:new" = { meaning = "Create a collection.", label = "New", effect = "Curation" }
+"collection:remove" = { meaning = "Ask to remove a selection from its collection.", label = "Remove", effect = "Curation" }
+"collection:rename" = { meaning = "Rename a collection.", label = "Rename", effect = "Curation" }
+"connection:show-selected" = { meaning = "Show the connection for the selected items.", label = "Show selected", effect = "Curation" }
+"feed:day" = { meaning = "Set the feed interval to one day.", label = "Day", effect = "ExternalEffect" }
+"feed:hour" = { meaning = "Set the feed interval to one hour.", label = "Hour", effect = "ExternalEffect" }
+"feed:minute" = { meaning = "Set the feed interval to one minute.", label = "Minute", effect = "ExternalEffect" }
+"filter-lists:check" = { meaning = "Check the configured filter lists now.", label = "Check", effect = "ExternalEffect" }
+"filter-lists:settings" = { meaning = "Open filter list settings.", label = "Settings", effect = "Curation" }
+"fold:expand" = { meaning = "Expand the selected fold.", label = "Expand", effect = "Curation" }
+"fold:selection" = { meaning = "Fold the selection.", label = "Selection", effect = "Curation" }
+"forme:enter" = { meaning = "Enter the focused card's layout.", label = "Enter", effect = "Curation" }
+"forme:peek" = { meaning = "Peek at the focused card.", label = "Peek", effect = "Curation" }
+"knot:choose-file" = { meaning = "Ask for a local Knot file to open for editing.", label = "Open Knot file…", effect = "ExternalEffect" }
+"knot:show-notebook" = { meaning = "Show the current browser notebook.", label = "Open Knot notebook", effect = "Curation" }
+"knot:read" = { meaning = "Read the selected Knot content.", label = "Read", effect = "ExternalEffect" }
+"layout:force-directed" = { meaning = "Select force-directed layout.", label = "Force directed", effect = "Curation" }
+"media:cancel" = { meaning = "Cancel the current page media clip.", label = "Cancel", effect = "ExternalEffect" }
+"media:mark-in" = { meaning = "Set the page media start point.", label = "Mark in", effect = "ExternalEffect" }
+"media:mark-out" = { meaning = "Set the page media end point.", label = "Mark out", effect = "ExternalEffect" }
+"media:send" = { meaning = "Send the bounded page media selection.", label = "Send", effect = "ExternalEffect" }
+"nav:back" = { meaning = "Navigate to the previous visit.", label = "Back", effect = "ExternalEffect" }
+"nav:back-history" = { meaning = "List previous visits without navigating.", label = "Back history", effect = "Curation" }
+"nav:forward" = { meaning = "Navigate to the next visit.", label = "Forward", effect = "ExternalEffect" }
+"nav:forward-history" = { meaning = "List later visits without navigating.", label = "Forward history", effect = "Curation" }
+"nav:reload" = { meaning = "Reload the current page.", label = "Reload", effect = "ExternalEffect" }
+"nav:stop" = { meaning = "Stop the current page load.", label = "Stop", effect = "ExternalEffect" }
+"network:offline" = { meaning = "Switch to offline operation.", label = "Offline", effect = "ExternalEffect" }
+"network:online" = { meaning = "Allow online operation.", label = "Online", effect = "ExternalEffect" }
+"network:settings" = { meaning = "Open network settings.", label = "Settings", effect = "Curation" }
+"node:delete" = { meaning = "Delete the focused node.", label = "Delete selected node", effect = "DomainTruth", destructive = true }
+"node:foreground_pin" = { meaning = "Change the foreground pin for the node.", label = "Foreground pin", effect = "Curation" }
+"page:capture" = { meaning = "Capture the source document for this page.", label = "Capture", effect = "ExternalEffect" }
+"page:find" = { meaning = "Find text in the open document.", label = "Find", effect = "Curation" }
+"page:keep" = { meaning = "Keep this page in the graph.", label = "Keep", effect = "DomainTruth" }
+"page:micron-form" = { meaning = "Compose a Micron form for this page.", label = "Micron form", effect = "Curation" }
+"page:saved-source" = { meaning = "Open the saved source of this page.", label = "Saved source", effect = "ExternalEffect" }
+"page:search-captures" = { meaning = "Search captured pages.", label = "Search captures", effect = "Curation" }
+"page:smolweb-submit" = { meaning = "Compose a Smolweb submission for this page.", label = "Smolweb submit", effect = "Curation" }
+"page:zoom-in" = { subject = "document-showing/v1", meaning = "Increase this showing's page scale by one stop.", label = "Increase page zoom", effect = "Curation" }
+"page:zoom-out" = { subject = "document-showing/v1", meaning = "Decrease this showing's page scale by one stop.", label = "Decrease page zoom", effect = "Curation" }
+"page:zoom-reset" = { subject = "document-showing/v1", meaning = "Restore this showing's page scale to 100 percent.", label = "Reset page zoom", effect = "Curation" }
+"pane:personal-meres" = { meaning = "Show personal Meres and their connection status.", label = "Meres", effect = "Curation" }
+"pane:settings" = { meaning = "Show Settings.", label = "Settings", effect = "Curation" }
+"pane:trail" = { meaning = "Show the navigation trail.", label = "Trail", effect = "Curation" }
+"pane:workbench" = { meaning = "Show the Workbench.", label = "Workbench", effect = "Curation" }
+"pane:zoom-dial" = { subject = "document-showing/v1", meaning = "Open a scale control for this page showing.", label = "Open zoom dial", effect = "Curation" }
+"people:add-card" = { meaning = "Add a person's card.", label = "Add card", effect = "ExternalEffect" }
+"people:join-graph" = { meaning = "Join a shared graph.", label = "Join graph", effect = "ExternalEffect" }
+"people:save-my-card" = { meaning = "Save my contact card.", label = "Save my card", effect = "ExternalEffect" }
+"people:share-clip" = { meaning = "Share a clip with people.", label = "Share clip", effect = "ExternalEffect" }
+"people:share-folder" = { meaning = "Share a folder with people.", label = "Share folder", effect = "ExternalEffect" }
+"people:share-invitation" = { meaning = "Share an invitation.", label = "Share invitation", effect = "ExternalEffect" }
+"physics:toggle" = { meaning = "Switch graph physics on or off.", label = "Toggle", effect = "Curation" }
+"session:save" = { meaning = "Save the current session.", label = "Save", effect = "ExternalEffect" }
+"tab:back" = { meaning = "Go back in this tab's history.", label = "Back", effect = "ExternalEffect" }
+"tab:forward" = { meaning = "Go forward in this tab's history.", label = "Forward", effect = "ExternalEffect" }
+"tile:grow" = { meaning = "Increase the current tile's size.", label = "Grow", effect = "Curation" }
+"tile:shrink" = { meaning = "Decrease the current tile's size.", label = "Shrink", effect = "Curation" }
+"turnstone:begin-rename-session" = { meaning = "Begin renaming this session.", label = "Begin rename session", effect = "Curation" }
+"turnstone:choose-clip-package-file" = { meaning = "Select a clip package to open.", label = "Choose clip package file", effect = "ExternalEffect" }
+"turnstone:clear-site-data" = { meaning = "Remove stored site data.", label = "Clear site data", effect = "ExternalEffect", destructive = true }
+"turnstone:close-active-pane" = { meaning = "Close the active pane.", label = "Close active pane", effect = "Curation" }
+"turnstone:close-session" = { meaning = "Close the current session.", label = "Close session", effect = "DomainTruth", destructive = true }
+"turnstone:close-workbench-tile" = { meaning = "Close the current Workbench tile.", label = "Close workbench tile", effect = "Curation" }
+"turnstone:dock-active-pane" = { meaning = "Dock the active pane.", label = "Dock active pane", effect = "Curation" }
+"turnstone:duplicate-view" = { meaning = "Create another view of the same subject.", label = "Duplicate view", effect = "Curation" }
+"turnstone:empty-recycle-bin" = { meaning = "Remove all items from the recycle bin.", label = "Empty recycle bin", effect = "DomainTruth", destructive = true }
+"turnstone:expand-all-folds" = { meaning = "Expand every fold.", label = "Expand all folds", effect = "Curation" }
+"turnstone:float-active-pane" = { meaning = "Float the active pane.", label = "Float active pane", effect = "Curation" }
+"turnstone:focus-map" = { meaning = "Move focus to the Map.", label = "Focus map", effect = "Curation" }
+"turnstone:fork-focused-node" = { meaning = "Fork the focused node.", label = "Fork focused node", effect = "DomainTruth" }
+"turnstone:leave-place" = { meaning = "Leave the current place.", label = "Leave place", effect = "ExternalEffect" }
+"turnstone:mark-focused-feed-entry-read" = { meaning = "Mark the focused feed entry as read.", label = "Mark focused feed entry read", effect = "Curation" }
+"turnstone:new-research-note" = { meaning = "Create a research note.", label = "New research note", effect = "ExternalEffect" }
+"turnstone:new-session" = { meaning = "Create a browsing session.", label = "New session", effect = "DomainTruth" }
+"turnstone:new-tile" = { meaning = "Create a Workbench tile.", label = "New tile", effect = "Curation" }
+"turnstone:new-window" = { meaning = "Open another window.", label = "New window", effect = "Curation" }
+"turnstone:next-tile" = { meaning = "Move to the next tile.", label = "Next tile", effect = "Curation" }
+"turnstone:open-alembic-workshop" = { meaning = "Open the Alembic workshop.", label = "Open alembic workshop", effect = "Curation" }
+"turnstone:open-answers" = { meaning = "Open Answers.", label = "Open answers", effect = "ExternalEffect" }
+"turnstone:open-in-workbench" = { meaning = "Open the current subject in the Workbench.", label = "Open in workbench", effect = "Curation" }
+"turnstone:open-research-note" = { meaning = "Open a research note.", label = "Open research note", effect = "ExternalEffect" }
+"turnstone:open-resident-graph-prompt" = { meaning = "Ask which resident graph to open.", label = "Open resident graph prompt", effect = "Curation" }
+"turnstone:open-theme-workshop" = { meaning = "Open the theme workshop.", label = "Open theme workshop", effect = "Curation" }
+"turnstone:previous-tile" = { meaning = "Move to the previous tile.", label = "Previous tile", effect = "Curation" }
+"turnstone:reconnect-place" = { meaning = "Reconnect to this place.", label = "Reconnect place", effect = "ExternalEffect" }
+"turnstone:redo-fold" = { meaning = "Redo the last undone fold change.", label = "Redo fold", effect = "Curation" }
+"turnstone:refresh-feeds" = { meaning = "Refresh feeds.", label = "Refresh feeds", effect = "ExternalEffect" }
+"turnstone:rejoin-place" = { meaning = "Rejoin the place.", label = "Rejoin place", effect = "ExternalEffect" }
+"turnstone:reopen-closed-reading" = { meaning = "Restore a closed reading.", label = "Reopen closed reading", effect = "Curation" }
+"turnstone:reseed-layout" = { meaning = "Choose a new layout seed.", label = "Reseed layout", effect = "Curation" }
+"turnstone:return-active-pane-to-primary" = { meaning = "Return the active pane to the primary window.", label = "Return active pane to primary", effect = "Curation" }
+"turnstone:search-saved-sources" = { meaning = "Search saved document sources.", label = "Search saved sources", effect = "Curation" }
+"turnstone:share-signed-clip" = { meaning = "Share a signed clip.", label = "Share signed clip", effect = "ExternalEffect" }
+"turnstone:share-signed-folder" = { meaning = "Share a signed folder.", label = "Share signed folder", effect = "ExternalEffect" }
+"turnstone:show-place-status" = { meaning = "Show the status of the current place.", label = "Show place status", effect = "Curation" }
+"turnstone:tear-out-active-pane" = { meaning = "Move the active pane into its own window.", label = "Tear out active pane", effect = "Curation" }
+"turnstone:toggle-height-by-degree" = { meaning = "Toggle mapping graph degree to height.", label = "Toggle height by degree", effect = "Curation" }
+"turnstone:toggle-isometric" = { meaning = "Switch the isometric view on or off.", label = "Toggle isometric", effect = "Curation" }
+"turnstone:toggle-maximize-pane" = { meaning = "Toggle maximization of the active pane.", label = "Toggle maximize pane", effect = "Curation" }
+"turnstone:toggle-node-content" = { meaning = "Toggle display of node contents.", label = "Toggle node content", effect = "ExternalEffect" }
+"turnstone:toggle-size-by-recency" = { meaning = "Toggle mapping recency to node size.", label = "Toggle size by recency", effect = "Curation" }
+"turnstone:undo-fold" = { meaning = "Undo the most recent fold change.", label = "Undo fold", effect = "Curation" }
+"turnstone:unsubscribe-focused-feed" = { meaning = "Unsubscribe from the focused feed.", label = "Unsubscribe focused feed", effect = "Curation" }
+"turnstone:use-single-law" = { meaning = "Use a single physics law.", label = "Use single law", effect = "Curation" }
+"turnstone:view-source" = { meaning = "View the current page's source.", label = "View source", effect = "Curation" }
+"ui:customize" = { meaning = "Open the control editor.", label = "Customize buttons", effect = "Curation" }
+"view:fit" = { meaning = "Fit the Map in the view.", label = "Fit to view", effect = "Curation" }
+"view:orbit-left" = { meaning = "Rotate the view left.", label = "Orbit left", effect = "Curation" }
+"view:orbit-right" = { meaning = "Rotate the view right.", label = "Orbit right", effect = "Curation" }
+"view:territory" = { meaning = "Show the territory view.", label = "Territory", effect = "Curation" }
+"workspace:read" = { meaning = "Show the Read workspace.", label = "Read", effect = "Curation" }
+"workspace:show-in-map" = { meaning = "Reveal the current subject in the Map.", label = "Show in map", effect = "Curation" }
+
+# The native owner insertion has no proposal-tool WIT equivalent.
+[notebook."knot:clip-to-notebook"]
+label = "Clip to notebook"
+meaning = "Insert the selected passage into the current research note."
+role = "knot.clip.insert"
+input = "knot.clip.insert/v2"
+output = "knot.clip.receipt"
+
+[notebook."knot:choose-clip-destination"]
+short_label = "Choose clip destination"
+label = "Clip to notebook: choose note…"
+meaning = "Ask for a destination before inserting the selected passage."
+role = "knot.clip.insert"
+input = "knot.clip.insert/v2"
+output = "knot.clip.receipt"
+
+[notebook."knot:clip-and-link"]
+label = "Clip and link"
+meaning = "Insert a passage and separately record its link in the graph."
+role = "knot.clip-and-link"
+input = "knot.clip-and-link/1"
+output = "knot.clip-and-link.results"

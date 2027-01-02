@@ -42,6 +42,21 @@ impl ChromeSurfaces {
         layout.set_scale(scale);
         let (over, changed) = layout.point_at(&dom, root, &sheet, (w, h), at);
         let covers = over.is_some_and(|node| node != root && dom.parent(node) != Some(root));
+        drop(dom);
+        let mut changed=changed;
+        if slot==0{
+            let hot=at.and_then(|(x,y)|{
+                let member=self.retarget(over,x,y)?;
+                if !self.dom.borrow().attribute(member,&layout_dom_api::Namespace::default(),
+                    &layout_dom_api::LocalName::from("data-member")).is_some(){return None;}
+                let t=self.personal_at(x,y)?;
+                Some((t.id,t.member))
+            });
+            if self.runner.state().hot_member!=hot{
+                self.runner.update(|s|s.hot_member=hot);
+                changed=true;
+            }
+        }
         Pointed { covers, changed }
     }
 }

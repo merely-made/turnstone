@@ -11,7 +11,7 @@ impl Shell {
                 .contributed
                 .drop_kind(&crate::panes::PaneKindId::new(crate::panes::kind::HOCKET));
         }
-        match effect {
+        let (id, reason) = match effect {
             Effect::TrashSession { closing, next } => {
                 self.withdraw_all_user_agent_requests("session-closed");
                 self.release_place_worker();
@@ -36,77 +36,56 @@ impl Shell {
                     );
                 }
                 self.finish_session_saves();
-                self.app.apply_trash(closing);
-                self.content_sessions.clear();
-                self.clear_surface_content();
-                self.pending_surface_spawns.clear();
-                self.refuse_lens_captures_before_clear("session trashed");
-                self.cancel_native_frames("session window set retired");
-                self.lens_windows.clear();
-                self.lens_divider_drag = None;
-                self.pending_windows.clear();
-                let fx = self.app.adopt_session(next);
-                self.rebind_smolweb_session();
-                if !self.app.session_load_refused() {
-                    self.bin_handle.command(crate::recycle::BinCommand::Reopen(
-                        crate::recycle::bin_dir(&self.app.session_dir()),
-                    ));
-                    self.trail_handle
-                        .command(crate::trail_memory::TrailCommand::Reopen {
-                            directory: crate::trail_memory::memory_dir(&self.app.session_dir()),
-                            capture_generation: self.app.source_capture_generation,
-                        });
-                } else {
-                    let (bin_ack, _) = std::sync::mpsc::sync_channel(1);
-                    let (trail_ack, _) = std::sync::mpsc::sync_channel(1);
-                    self.bin_handle
-                        .command(crate::recycle::BinCommand::Release(bin_ack));
-                    self.trail_handle
-                        .command(crate::trail_memory::TrailCommand::Release(trail_ack));
+                if !self.app.apply_trash(closing) {
+                    self.bind_session_workers();
+                    self.request_redraw();
+                    return;
                 }
-                self.look_at_shared_sessions();
-                self.save_shared_session();
-                self.run_effects(fx);
-                self.request_redraw();
+                (next, "session trashed")
             },
             Effect::SwitchSession { id } => {
                 self.withdraw_all_user_agent_requests("session-switched");
                 self.session_saves.want(crate::shell::session_saves::Save::Session);
                 self.finish_session_saves();
                 self.release_place_worker();
-                self.content_sessions.clear();
-                self.clear_surface_content();
-                self.pending_surface_spawns.clear();
-                self.refuse_lens_captures_before_clear("session switched");
-                self.cancel_native_frames("session window set retired");
-                self.lens_windows.clear();
-                self.lens_divider_drag = None;
-                self.pending_windows.clear();
-                let fx = self.app.adopt_session(id);
-                self.rebind_smolweb_session();
-                if !self.app.session_load_refused() {
-                    self.bin_handle.command(crate::recycle::BinCommand::Reopen(
-                        crate::recycle::bin_dir(&self.app.session_dir()),
-                    ));
-                    self.trail_handle
-                        .command(crate::trail_memory::TrailCommand::Reopen {
-                            directory: crate::trail_memory::memory_dir(&self.app.session_dir()),
-                            capture_generation: self.app.source_capture_generation,
-                        });
-                } else {
-                    let (bin_ack, _) = std::sync::mpsc::sync_channel(1);
-                    let (trail_ack, _) = std::sync::mpsc::sync_channel(1);
-                    self.bin_handle
-                        .command(crate::recycle::BinCommand::Release(bin_ack));
-                    self.trail_handle
-                        .command(crate::trail_memory::TrailCommand::Release(trail_ack));
-                }
-                self.look_at_shared_sessions();
-                self.save_shared_session();
-                self.run_effects(fx);
-                self.request_redraw();
+                (id, "session switched")
             },
             _ => unreachable!("dispatch group disagrees with exhaustive routing"),
+        };
+        self.content_sessions.clear();
+        self.clear_surface_content();
+        self.pending_surface_spawns.clear();
+        self.refuse_lens_captures_before_clear(reason);
+        self.cancel_native_frames("session window set retired");
+        self.lens_windows.clear();
+        self.lens_divider_drag = None;
+        self.pending_windows.clear();
+        let fx = self.app.adopt_session(id);
+        self.rebind_smolweb_session();
+        self.bind_session_workers();
+        self.look_at_shared_sessions();
+        self.save_shared_session();
+        self.run_effects(fx);
+        self.request_redraw();
+    }
+
+    fn bind_session_workers(&mut self) {
+        if !self.app.session_load_refused() {
+            self.bin_handle.command(crate::recycle::BinCommand::Reopen(
+                crate::recycle::bin_dir(&self.app.session_dir()),
+            ));
+            self.trail_handle
+                .command(crate::trail_memory::TrailCommand::Reopen {
+                    directory: crate::trail_memory::memory_dir(&self.app.session_dir()),
+                    capture_generation: self.app.source_capture_generation,
+                });
+        } else {
+            let (bin_ack, _) = std::sync::mpsc::sync_channel(1);
+            let (trail_ack, _) = std::sync::mpsc::sync_channel(1);
+            self.bin_handle
+                .command(crate::recycle::BinCommand::Release(bin_ack));
+            self.trail_handle
+                .command(crate::trail_memory::TrailCommand::Release(trail_ack));
         }
     }
 }

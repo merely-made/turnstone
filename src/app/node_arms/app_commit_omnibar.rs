@@ -2,6 +2,10 @@ use super::*;
 
 impl App {
     pub(in super::super) fn commit_omnibar(&mut self) -> Vec<Effect> {
+        #[cfg(feature = "authoring")]
+        if matches!(self.omnibar.mode, crate::ui::OmnibarMode::ClipDestination { .. }) {
+            return self.commit_clip_destination();
+        }
         if matches!(
             self.omnibar.mode,
             crate::ui::OmnibarMode::Collections { .. }
@@ -154,7 +158,17 @@ impl App {
                 )))
             },
             Some(Suggestion::Act { label, action }) => {
+                if matches!(action,Action::HistoryMenu(_))
+                    && self.omnibar.navigation_origin.is_some_and(|held|held!=self.navigation_origin()){
+                    return self.close_omnibar();
+                }
                 self.record_command_use(&label);
+                #[cfg(feature = "authoring")]
+                if matches!(action, Action::ClipAndLink | Action::ClipToNotebook { .. }) {
+                    // The owner, not this palette dispatch, completes the entry.
+                    self.omnibar = OmnibarState::default();
+                    return self.update(action);
+                }
                 let target = self.fallback_shell_context();
                 let (intent, summary) = match &action {
                     Action::OpenAddress(url) => (

@@ -91,7 +91,6 @@ impl Citation {
             self.text
         )
     }
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn into_document_clip(self) -> Result<inker::DocumentClip, String> {
         let canonical_uri = self.knot_uri()?;
         let t = self.target;
@@ -277,4 +276,22 @@ fn edited_prose_does_not_rewrite_a_citation_or_accept_a_stale_editor() {
         );
     }
     assert!(after.body().contains("after"));
+}
+
+// The browser owner receives exactly the same conversion of a fixed
+// selection as the desktop endpoint. Keep the artifact separate from prose.
+#[cfg(target_arch = "wasm32")]
+#[path = "../knot_authoring/clip_knot_body.rs"]
+mod markdown;
+
+#[cfg(target_arch = "wasm32")]
+impl Citation {
+    pub fn notebook_append(&self) -> Result<(String, String), String> {
+        let clip = self.clone().into_document_clip()?;
+        let fragment = gather::clip::fragment_from_text(
+            clip.source_url, clip.title, clip.text, clip.selector, clip.links,
+        );
+        let evidence = clip.artifacts.first().ok_or("Missing quotation evidence")?;
+        Ok((markdown::clip_knot_body(&fragment), evidence.canonical_uri.clone()))
+    }
 }

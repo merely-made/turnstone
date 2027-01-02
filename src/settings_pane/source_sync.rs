@@ -76,7 +76,8 @@ pub(super) fn refresh_settings(state: &mut SettingsState) {
 }
 
 pub(super) fn reconcile_rows(state: &mut SettingsState, unavailable: &BTreeMap<String, String>) {
-    let descriptors = state.arrangement.accepted().components.clone();
+    let mut descriptors = state.arrangement.accepted().components.clone();
+    descriptors.extend(super::blocks::extra(state));
     state.rows.retain(|key, row| {
         let keep = descriptors.iter().any(|descriptor| {
             &descriptor.key == key
@@ -153,7 +154,8 @@ pub(super) fn reconcile_rows(state: &mut SettingsState, unavailable: &BTreeMap<S
                     .specs
                     .iter()
                     .find(|entry| entry.spec.id == setting_id)
-                    .is_none_or(|entry| binding.guard() != &entry.guard)
+                    // A catalog can add a choice without changing the selected value's revision.
+                    .is_none_or(|entry| binding.guard() != &entry.guard || !binding.matches_baseline(&entry.spec))
             });
             if needs_adoption {
                 let result = if let Some(binding) = &mut row.binding {

@@ -127,6 +127,40 @@ fn load_from_disk_records_malformed_manifests_without_panicking() {
 }
 
 #[test]
+fn trash_failure_retains_the_manifest_and_unsaved_changes() {
+    let root = tempfile::tempdir().unwrap();
+    let mut store = ManifestStore::with_root(root.path());
+    let (sid, gid) = fixture_session(42);
+    store.insert(GraphSessionManifest::new(sid, gid));
+    store.flush_dirty().unwrap();
+    store.mark_dirty(sid);
+    fs::write(root.path().join(TRASH_DIR), b"blocked").unwrap();
+    assert!(store.move_to_trash(sid).is_err());
+    assert!(store.is_dirty(sid));
+    assert_eq!(store.get(sid).unwrap().root_graph_id, gid);
+    assert!(root.path().join(sid.as_uuid().to_string()).is_dir());
+}
+
+#[test]
+fn session_writer_stays_exclusive_through_the_trash_move() {
+    use crate::session_persistence::SessionWriteLease;
+    let root = tempfile::tempdir().unwrap();
+    let sessions = crate::session::sessions_root(root.path());
+    let mut store = ManifestStore::with_root(&sessions);
+    let (sid, gid) = fixture_session(43);
+    store.insert(GraphSessionManifest::new(sid, gid));
+    store.flush_dirty().unwrap();
+    let dir = crate::session::session_dir(root.path(), sid);
+    let lease = SessionWriteLease::acquire(&dir).unwrap();
+    assert!(store.move_to_trash(sid).unwrap());
+    assert!(SessionWriteLease::acquire(&dir).is_err());
+    assert!(!dir.exists());
+    drop(lease);
+    assert!(store.restore_from_trash(sid).unwrap());
+    assert!(SessionWriteLease::acquire(&dir).is_ok());
+}
+
+#[test]
 fn move_to_trash_relocates_directory_and_drops_memory_entry() {
     let root = temp_root("trash");
     let mut store = ManifestStore::with_root(&root);

@@ -1,10 +1,10 @@
 use mere::{
     ContextCache,
-    dataset::View,
+    dataset::{IndexedDataset, View},
     formats::{RdfFormat, parse::parse},
 };
 use mere_ontology::{Profile, RecordIndex, TermKind};
-use oxrdf::{Graph, NamedNodeRef, NamedOrBlankNodeRef, TermRef};
+use oxrdf::{Graph, NamedNode, NamedOrBlankNode, Term};
 use std::collections::{BTreeMap, BTreeSet};
 use std::{fs::File, io::Read, path::Path};
 use url::Url;
@@ -73,21 +73,17 @@ fn enabled(profile: &Profile) -> bool {
     })
 }
 
-fn only<'g>(
-    graph: &'g Graph,
-    subject: NamedOrBlankNodeRef<'_>,
-    predicate: &'static str,
-) -> Option<TermRef<'g>> {
+fn only(graph: &Graph, subject: &NamedOrBlankNode, predicate: &'static str) -> Option<Term> {
     let mut objects =
-        graph.objects_for_subject_predicate(subject, NamedNodeRef::new_unchecked(predicate));
+        graph.objects_for_subject_predicate(subject, &NamedNode::new_unchecked(predicate));
     let object = objects.next()?;
     objects.next().is_none().then_some(object)
 }
 
-fn node(term: TermRef<'_>) -> Option<NamedOrBlankNodeRef<'_>> {
+fn node(term: Term) -> Option<NamedOrBlankNode> {
     match term {
-        TermRef::NamedNode(id) => Some(id.into()),
-        TermRef::BlankNode(id) => Some(id.into()),
+        Term::NamedNode(id) => Some(id.into()),
+        Term::BlankNode(id) => Some(id.into()),
         _ => None,
     }
 }
@@ -128,22 +124,23 @@ fn temporal(fragment: &str) -> Option<(u64, Option<u64>)> {
     Some((start, end))
 }
 
-fn passage(profile: &Profile, graph: &Graph, note: NamedNodeRef<'_>) -> Option<Passage> {
-    let target = node(only(graph, note.into(), TARGET)?)?;
-    let selector = node(only(graph, target, HAS_SELECTOR)?)?;
+fn passage(profile: &Profile, graph: &Graph, note: NamedNode) -> Option<Passage> {
+    let target = node(only(graph, &note.clone().into(), TARGET)?)?;
+    let selector = node(only(graph, &target, HAS_SELECTOR)?)?;
     if !graph
-        .objects_for_subject_predicate(selector, NamedNodeRef::new_unchecked(TYPE))
-        .any(|ty| ty == NamedNodeRef::new_unchecked(SELECTOR).into())
-        || only(graph, selector, CONFORMS)? != NamedNodeRef::new_unchecked(MEDIA_FRAGMENTS).into()
+        .objects_for_subject_predicate(&selector, &NamedNode::new_unchecked(TYPE))
+        .any(|ty| ty == Term::from(NamedNode::new_unchecked(SELECTOR)))
+        || only(graph, &selector, CONFORMS)?
+            != Term::from(NamedNode::new_unchecked(MEDIA_FRAGMENTS))
     {
         return None;
     }
-    let TermRef::Literal(value) = only(graph, selector, VALUE)? else {
+    let Term::Literal(value) = only(graph, &selector, VALUE)? else {
         return None;
     };
     let fragment = value.value();
     temporal(fragment)?;
-    let TermRef::NamedNode(source) = only(graph, target, SOURCE)? else {
+    let Term::NamedNode(source) = only(graph, &target, SOURCE)? else {
         return None;
     };
     let mut address = Url::parse(source.as_str()).ok()?;
@@ -163,14 +160,14 @@ fn passage(profile: &Profile, graph: &Graph, note: NamedNodeRef<'_>) -> Option<P
         .filter(|entry| entry.kind == TermKind::Predicate)
         .and_then(|_| profile.terms.entry(TEXT_BODY))
         .filter(|entry| entry.kind == TermKind::Class)
-        .and_then(|_| node(only(graph, note.into(), HAS_BODY)?))
+        .and_then(|_| node(only(graph, &note.clone().into(), HAS_BODY)?))
         .filter(|body| {
             graph
-                .objects_for_subject_predicate(*body, NamedNodeRef::new_unchecked(TYPE))
-                .any(|ty| ty == NamedNodeRef::new_unchecked(TEXT_BODY).into())
+                .objects_for_subject_predicate(body, &NamedNode::new_unchecked(TYPE))
+                .any(|ty| ty == Term::from(NamedNode::new_unchecked(TEXT_BODY)))
         })
-        .and_then(|body| match only(graph, body, VALUE)? {
-            TermRef::Literal(text) if !text.value().trim().is_empty() => {
+        .and_then(|body| match only(graph, &body, VALUE)? {
+            Term::Literal(text) if !text.value().trim().is_empty() => {
                 Some(text.value().chars().take(160).collect())
             },
             _ => None,
@@ -205,20 +202,27 @@ fn json_ld() -> RdfFormat {
     }
 }
 
-fn default_graph(bytes: &[u8], format: RdfFormat, base: Option<&str>) -> Result<Graph, String> {
+fn read_dataset(
+    bytes: &[u8],
+    format: RdfFormat,
+    base: Option<&str>,
+) -> Result<IndexedDataset, String> {
     if bytes.len() > MAX_DOCUMENT_BYTES {
         return Err("Annotation document exceeds 2 MiB".into());
     }
     let cache = ContextCache::new()
         .with("http://www.w3.org/ns/anno.jsonld", CONTEXT)
         .with("https://www.w3.org/ns/anno.jsonld", CONTEXT);
-    let dataset = parse(format, bytes, base, cache)
-        .map_err(|error| format!("Could not read linked document: {error}"))?;
-    Ok(dataset
+    parse(format, bytes, base, cache)
+        .map_err(|error| format!("Could not read linked document: {error}"))
+}
+
+fn default_graph(dataset: &IndexedDataset) -> Graph {
+    dataset
         .quads(View::Live)
         .filter(|q| q.graph_name.is_default_graph())
         .map(|q| oxrdf::Triple::new(q.subject, q.predicate, q.object))
-        .collect())
+        .collect()
 }
 
 pub fn read(profile: &Profile, bytes: &[u8]) -> Result<Reading, String> {
@@ -231,25 +235,17 @@ pub(super) fn read_format(
     format: RdfFormat,
     base: Option<&str>,
 ) -> Result<Reading, String> {
-    let graph = default_graph(bytes, format, base)?;
-    let links = RecordIndex::new(
-        profile,
-        graph.iter().filter_map(|triple| {
-            let NamedOrBlankNodeRef::NamedNode(subject) = triple.subject else {
-                return None;
-            };
-            let TermRef::NamedNode(object) = triple.object else {
-                return None;
-            };
-            Some((subject.as_str(), triple.predicate.as_str(), object.as_str()))
-        }),
-    );
+    let dataset = read_dataset(bytes, format, base)?;
+    let links = RecordIndex::from_dataset(profile, &dataset);
+    let graph = default_graph(&dataset);
     let mut names = BTreeMap::new();
     const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
     for iri in links.records() {
-        if let Some(TermRef::Literal(value)) =
-            only(&graph, NamedNodeRef::new_unchecked(iri).into(), LABEL)
-            && !value.value().trim().is_empty()
+        if let Some(Term::Literal(value)) = only(
+            &graph,
+            &NamedNode::new_unchecked(iri.to_owned()).into(),
+            LABEL,
+        ) && !value.value().trim().is_empty()
         {
             names.insert(iri.to_owned(), value.value().chars().take(160).collect());
         } else if let Some(class) = links
@@ -314,7 +310,7 @@ pub fn passages(profile: &Profile, bytes: &[u8]) -> Result<Vec<Passage>, String>
     }
     Ok(timed_notes(
         profile,
-        &default_graph(bytes, json_ld(), None)?,
+        &default_graph(&read_dataset(bytes, json_ld(), None)?),
     ))
 }
 
@@ -324,11 +320,11 @@ fn timed_notes(profile: &Profile, graph: &Graph) -> Vec<Passage> {
     }
     let mut found: Vec<_> = graph
         .subjects_for_predicate_object(
-            NamedNodeRef::new_unchecked(TYPE),
-            NamedNodeRef::new_unchecked(ANNOTATION),
+            &NamedNode::new_unchecked(TYPE),
+            &NamedNode::new_unchecked(ANNOTATION).into(),
         )
         .filter_map(|subject| match subject {
-            NamedOrBlankNodeRef::NamedNode(note) => passage(profile, graph, note),
+            NamedOrBlankNode::NamedNode(note) => passage(profile, graph, note),
             _ => None,
         })
         .collect();
@@ -352,7 +348,10 @@ pub fn passages_from_file(profile: &Profile, path: &Path) -> Result<Vec<Passage>
         .and_then(|s| s.to_str())
         .and_then(RdfFormat::from_extension)
         .unwrap_or_else(json_ld);
-    Ok(timed_notes(profile, &default_graph(&bytes, format, None)?))
+    Ok(timed_notes(
+        profile,
+        &default_graph(&read_dataset(&bytes, format, None)?),
+    ))
 }
 
 pub fn open_annotation(profile: &Profile, path: &Path, note: &str) -> Result<Url, String> {

@@ -175,44 +175,44 @@ try {
         }
     }
     $before = Read-ReaderAppearances (Join-Path $captureRoot "01_before_scroll.txt")
-    $afterInset = Read-ReaderAppearances (Join-Path $captureRoot "02_inset_only.txt")
+    $afterPrimary = Read-ReaderAppearances (Join-Path $captureRoot "02_inset_only.txt")
     $afterBoth = Read-ReaderAppearances (Join-Path $captureRoot "03_both_scrolled.txt")
     $survivor = Read-ReaderAppearances (Join-Path $captureRoot "04_inset_survives.txt")
     if ($before.Count -ne 2) { throw "initial observation expected two Reader appearances" }
-    $beforeInset = Reader-Role $before "inset" "initial observation"
-    $beforeWorkbench = Reader-Role $before "workbench" "initial observation"
-    if ($beforeInset.Id -eq $beforeWorkbench.Id) { throw "Reader appearances share a surface id" }
-    if ($beforeInset.Source -ne $beforeWorkbench.Source) { throw "Reader appearances do not share one source group" }
-    if ($beforeInset.Width -eq $beforeWorkbench.Width) { throw "Reader appearances did not receive different viewport widths" }
+    $beforePrimary = Reader-Role $before "workbench" "initial observation"
+    $beforeDuplicate = Reader-Role $before "duplicate" "initial observation"
+    if ($beforePrimary.Id -eq $beforeDuplicate.Id) { throw "Reader appearances share a surface id" }
+    if ($beforePrimary.Source -ne $beforeDuplicate.Source) { throw "Reader appearances do not share one source group" }
+    if ($beforePrimary.Width -eq $beforeDuplicate.Width) { throw "Reader appearances did not receive different viewport widths" }
 
-    $insetOnlyInset = Reader-Role $afterInset "inset" "inset-only observation"
-    $insetOnlyWorkbench = Reader-Role $afterInset "workbench" "inset-only observation"
-    if ($afterInset.Count -ne 2) { throw "inset-only observation expected two Reader appearances" }
-    if ($insetOnlyInset.Source -ne $insetOnlyWorkbench.Source) {
-        throw "Reader appearances stopped sharing one source after inset input"
+    $primaryOnlyPrimary = Reader-Role $afterPrimary "workbench" "primary-only observation"
+    $primaryOnlyDuplicate = Reader-Role $afterPrimary "duplicate" "primary-only observation"
+    if ($afterPrimary.Count -ne 2) { throw "primary-only observation expected two Reader appearances" }
+    if ($primaryOnlyPrimary.Source -ne $primaryOnlyDuplicate.Source) {
+        throw "Reader appearances stopped sharing one source after primary input"
     }
-    if ($insetOnlyInset.Id -ne $beforeInset.Id -or $insetOnlyWorkbench.Id -ne $beforeWorkbench.Id) {
+    if ($primaryOnlyPrimary.Id -ne $beforePrimary.Id -or $primaryOnlyDuplicate.Id -ne $beforeDuplicate.Id) {
         throw "Reader appearance id changed while both presentations remained live"
     }
-    if ($insetOnlyInset.Scroll -le $beforeInset.Scroll) { throw "inset scroll did not advance" }
-    Assert-ExactNumber $insetOnlyWorkbench.Scroll $beforeWorkbench.Scroll "workbench scroll after inset input"
+    if ($primaryOnlyPrimary.Scroll -le $beforePrimary.Scroll) { throw "primary scroll did not advance" }
+    Assert-ExactNumber $primaryOnlyDuplicate.Scroll $beforeDuplicate.Scroll "duplicate scroll after primary input"
 
-    $bothInset = Reader-Role $afterBoth "inset" "both-scrolled observation"
-    $bothWorkbench = Reader-Role $afterBoth "workbench" "both-scrolled observation"
+    $bothPrimary = Reader-Role $afterBoth "workbench" "both-scrolled observation"
+    $bothDuplicate = Reader-Role $afterBoth "duplicate" "both-scrolled observation"
     if ($afterBoth.Count -ne 2) { throw "both-scrolled observation expected two Reader appearances" }
-    if ($bothInset.Source -ne $bothWorkbench.Source) {
-        throw "Reader appearances stopped sharing one source after Workbench input"
+    if ($bothPrimary.Source -ne $bothDuplicate.Source) {
+        throw "Reader appearances stopped sharing one source after Duplicate input"
     }
-    if ($bothInset.Id -ne $beforeInset.Id -or $bothWorkbench.Id -ne $beforeWorkbench.Id) {
+    if ($bothPrimary.Id -ne $beforePrimary.Id -or $bothDuplicate.Id -ne $beforeDuplicate.Id) {
         throw "Reader appearance id changed during independent scrolling"
     }
-    Assert-ExactNumber $bothInset.Scroll $insetOnlyInset.Scroll "inset scroll after Workbench input"
-    if ($bothWorkbench.Scroll -le $insetOnlyWorkbench.Scroll) { throw "Workbench scroll did not advance" }
+    Assert-ExactNumber $bothPrimary.Scroll $primaryOnlyPrimary.Scroll "primary scroll after Duplicate input"
+    if ($bothDuplicate.Scroll -le $primaryOnlyDuplicate.Scroll) { throw "Duplicate scroll did not advance" }
 
     if ($survivor.Count -ne 1) { throw "close observation expected one Reader appearance" }
-    $survivorInset = Reader-Role $survivor "inset" "close observation"
-    if ($survivorInset.Id -ne $beforeInset.Id) { throw "inset surface id changed after Workbench close" }
-    Assert-ExactNumber $survivorInset.Scroll $bothInset.Scroll "inset scroll after Workbench close"
+    $survivorPrimary = Reader-Role $survivor "workbench" "close observation"
+    if ($survivorPrimary.Id -ne $beforePrimary.Id) { throw "primary surface id changed after Duplicate close" }
+    Assert-ExactNumber $survivorPrimary.Scroll $bothPrimary.Scroll "primary scroll after Duplicate close"
 
     $acceptance = Join-Path $OutputRoot "acceptance.done"
     [System.IO.File]::WriteAllLines($acceptance, @(

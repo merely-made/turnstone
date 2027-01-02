@@ -1,0 +1,36 @@
+settle 10
+key escape
+resize 1400 1000
+act New research note
+settle 120
+open ${CLIP_SITE}/source.html
+settle 60
+act Toggle live content
+settle 60
+assert content-live
+act Read page
+settle 32
+drag 17 325 206 325
+act id:knot:clip-and-link
+settle 15
+assert a11y Clip and link · Append “Mind the bins” to research-
+assert a11y Add link: this note cites ${CLIP_SITE}/source.html
+capture review
+key escape
+settle 24
+assert snap notebook-cites == 0
+act id:knot:clip-and-link
+settle 15
+key enter
+settle 150
+assert snap notebook-cites == 1
+drag 226 325 483 325
+act id:knot:clip-to-notebook
+settle 150
+act Open Transcript pane
+settle 45
+capture linked
+assert a11y Link: linked
+assert a11y cancelled
+assert snap notebook-cites == 1
+assert snap capture-errors == 0

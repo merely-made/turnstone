@@ -334,6 +334,30 @@ fn a_second_view_in_a_web_view_loads_again_by_itself() {
 }
 
 #[test]
+fn a_blocked_policy_report_is_identified_as_a_report() {
+    let mut app = filtered();
+    let page = open(&mut app, PAGE);
+    live(&mut app, page, ENGINE_GENET_LIVERY, ContentLane::Document);
+    let url = Url::parse("https://ads.test/collector").unwrap();
+    let visited = Url::parse(PAGE).unwrap();
+    let asked = Asked {
+        url: &url,
+        method: "POST",
+        destination: Destination::Report,
+        origin: None,
+        visited_page: Some(&visited),
+    };
+    assert!(app.filter.judge(&asked) != Verdict::Pass);
+    assert_eq!(
+        app.blocked_requests(page, PAGE),
+        [(
+            "Report".to_owned(),
+            "https://ads.test/collector, by Made up ads: ||ads.test^".to_owned()
+        )]
+    );
+}
+
+#[test]
 fn the_reports_say_what_was_blocked_on_a_page() {
     let mut app = filtered();
     let page = open(&mut app, PAGE);

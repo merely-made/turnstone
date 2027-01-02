@@ -47,7 +47,7 @@ pub fn ring_of(action: &Action) -> Ring {
         return Ring::HostOnly;
     }
     match action {
-        OpenAddress(_) | FollowContentLink { .. } | OpenFormAnswer { .. } | OpenSavedSource(_) | Catalogue(SiteAction::OpenDiscoveredSite {..}) | NavBack | NavForward | TabHistory(_) | BackTo(_) | Reload | Stop => Ring::Navigate,
+        OpenAddress(_) | FollowContentLink { .. } | OpenFormAnswer { .. } | OpenSavedSource(_) | Catalogue(SiteAction::OpenDiscoveredSite {..}) | NavBack | NavForward | TabHistory(_) | HistoryTo(_) | Reload | Stop => Ring::Navigate,
 
         NewWindow
         | TearOutActivePane
@@ -273,6 +273,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | ShowPlaceStatus
         | ShowPackStatus
         | ModProject(..)
+        | HistoryMenu(_) | CustomizeControls(_) | InvokeNamed(_)
         | RunPackCommand { .. }
         | InstallCommandPack { .. }
         | ReloadCommandPack { .. }
@@ -293,6 +294,8 @@ pub fn ring_of(action: &Action) -> Ring {
         | InspectKeptIdentity { .. }
         | HistoryPage(..)
         | ResearchNoteCreated { .. } => Ring::HostOnly,
+        #[cfg(feature = "authoring")]
+        ClipAndLink | ClipToNotebook { .. } | ClipDestination { .. } => Ring::HostOnly,
     }
 }
 

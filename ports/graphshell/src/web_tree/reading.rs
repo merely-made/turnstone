@@ -7,6 +7,7 @@ use uuid::Uuid;
 use workbench::{ContentSource, TileTree};
 pub(super) mod picked;
 mod parts;
+pub(super) mod zoom;
 pub(super) use parts::{matching_parts, observed_parts, queue_reveal, from_read};
 
 struct Binding {
@@ -1127,6 +1128,7 @@ pub(super) struct ToolbarSnapshot {
     ui: cambium::ReadFind,
     text_controls: bool,
     find_enabled: bool,
+    zoom: Option<zoom::Showing>,
 }
 pub(super) fn toolbar_snapshot(page: &TreePage, member: Uuid) -> ToolbarSnapshot {
     let pane = page.forme.as_ref().expect("reading workspace");
@@ -1140,6 +1142,7 @@ pub(super) fn toolbar_snapshot(page: &TreePage, member: Uuid) -> ToolbarSnapshot
             .map(|(_, node)| node.title.clone())
             .filter(|title| !title.is_empty())
             .unwrap_or_else(|| "document".into()),
+        zoom: zoom::Showing::get(page, member),
         find_enabled: page
             .shared
             .reading
@@ -1268,10 +1271,18 @@ pub(super) fn toolbar(member: Uuid, snapshot: ToolbarSnapshot, tabs_visible: boo
         snapshot.preferences.column_em,
         snapshot.text_controls,
         field,
-        if tabs_visible {
-            Vec::new()
-        } else {
-            vec![close]
+        {
+            let mut items = Vec::new();
+            if let Some(showing) = snapshot.zoom {
+                items.push(cambium::shell_control("Zoom", "Open page zoom", Default::default(), move |page: &mut TreePage, _| {
+                    let _ = zoom::run(page, "pane:zoom-dial", Some(showing));
+                }));
+                items.push(cambium::shell_control("Knot", "Knot notebook", Default::default(), move |page: &mut TreePage, _| {
+                    page.invoke_control("knot:open");
+                }));
+            }
+            if !tabs_visible { items.push(close); }
+            items
         },
         move |page: &mut TreePage, event| match event {
             cambium::ReadEvent::Command(command) => read_command(page, member, command),

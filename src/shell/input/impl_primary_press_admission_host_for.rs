@@ -19,7 +19,8 @@ impl PrimaryPressAdmissionHost for Shell {
     }
 
     fn pointer_press_action(&mut self, action: Action) {
-        self.act(action);
+        if let Action::InvokeNamed(id)=action {self.invoke_named(id);}
+        else {self.act(action);}
     }
     fn pointer_context_link(
         &mut self,

@@ -19,7 +19,7 @@ pub(super) fn issuer(document: &Value, contexts: &ContextCache) -> Option<String
         .quads(View::Live)
         .filter_map(|quad| match quad.object {
             oxrdf::Term::NamedNode(issuer) if quad.predicate.as_str() == ISSUER => {
-                Some(issuer.into_string())
+                Some(issuer.into_string().into())
             },
             _ => None,
         })

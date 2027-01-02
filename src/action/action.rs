@@ -108,9 +108,12 @@ pub enum Action {
     ShowConnection(crate::connection_answer::Command),
     SelectScopeMere(crate::panes::SessionId),
     NavBack,
+    HistoryMenu(bool),
+    CustomizeControls(String),
+    InvokeNamed(String),
     NavForward,
     TabHistory(bool),
-    BackTo(crate::panes::named::history::menu::Stop),
+    HistoryTo(crate::panes::named::history::menu::Stop),
     Reload,
     Stop,
     KeepNode {
@@ -293,6 +296,12 @@ pub enum Action {
     ShowDownloads,
     OpenAnswers,
     NewResearchNote,
+    #[cfg(feature = "authoring")]
+    ClipAndLink,
+    #[cfg(feature = "authoring")]
+    ClipToNotebook { choose: bool },
+    #[cfg(feature = "authoring")]
+    ClipDestination { prompt: uuid::Uuid, index: usize },
     OpenResearchNote,
     ChooseResearchNote {
         choice: crate::app::research_note_arms::NoteChoice,
@@ -354,7 +363,10 @@ pub enum Action {
     },
     OpenInWorkbench,
     FocusMap,
-    Activity(&'static str, crate::panes::ActivityPlacement),
+    Activity(
+        crate::controls::places::Role,
+        crate::panes::ActivityPlacement,
+    ),
     SetWorkspaceMap(bool),
     ReadGraphMember(uuid::Uuid),
     NavigateRelationship(crate::relationship_navigation::RelationshipTarget),

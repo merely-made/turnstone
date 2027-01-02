@@ -1,4 +1,4 @@
-mod back_menu;
+mod history_menu;
 use crate::action::{ContentControl, Effect};
 use crate::app::App;
 use crate::observe::AppEvent;
@@ -101,12 +101,16 @@ impl Page {
     }
 
     fn step(&self, view: Uuid, back: bool) -> Option<(String, String)> {
+        self.step_by(view, back, 1)
+    }
+
+    fn step_by(&self, view: Uuid, back: bool, distance: usize) -> Option<(String, String)> {
         let trail = self.projection(view);
         let i = trail.current_index;
         let next = if back {
-            i.checked_sub(1)?
+            i.checked_sub(distance)?
         } else {
-            i.checked_add(1)?
+            i.checked_add(distance)?
         };
         Some((
             trail.entries.get(i)?.clone(),
@@ -122,36 +126,26 @@ impl Page {
         step: Option<super::SurfaceTraversal>,
     ) {
         let now = crate::denizen::now_ms();
-        if let Some(step) = step
-            .as_ref()
-            .filter(|s| s.distance > 1 && s.back && s.target == url)
-        {
-            let trail = self.projection(view);
-            if trail.entries.get(trail.current_index) == Some(&step.from)
-                && trail
-                    .current_index
-                    .checked_sub(step.distance)
-                    .is_some_and(|i| trail.entries[i] == url)
-            {
-                for _ in 0..step.distance {
-                    self.history.back(view, now);
-                }
-                // The engine received one Navigate, not N native Backs.
-                self.native_back = 0;
-                self.native_forward = 0;
-                self.current = current;
-                self.projection.take();
-                return;
-            }
-        }
         let step = step.filter(|s| {
             s.target == url
                 && self
-                    .step(view, s.back)
+                    .step_by(view, s.back, s.distance)
                     .is_some_and(|(from, target)| from == s.from && target == url)
         });
         if let Some(step) = step {
-            if step.back {
+            if step.distance > 1 {
+                // One engine Navigate, not N native Back or Forward commands.
+                // Keep the showing's reverse path; subsequent steps load by URL.
+                for _ in 0..step.distance {
+                    if step.back {
+                        self.history.back(view, now);
+                    } else {
+                        self.history.forward(view, now);
+                    }
+                }
+                self.native_back = 0;
+                self.native_forward = 0;
+            } else if step.back {
                 self.history.back(view, now);
                 if self.native_back > 0 {
                     self.native_back -= 1;

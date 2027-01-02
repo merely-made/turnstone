@@ -1,4 +1,4 @@
-use super::{Child, TreePage};
+use super::{Child, TreePage, personal};
 use cambium::{
     ShellControl, ShellDensity, WorkspacePaneStatus, el, shell_control, shell_popup, shell_toolbar,
     title_bar, workspace_pane_header,
@@ -83,6 +83,7 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
     let mut overflow = Vec::new();
     if navigation_active && !editing {
         leading.push(super::scope_navigation::controls(page));
+        personal::toolbar::append(page, compact, &mut trailing, &mut overflow);
         let actions = if compact {
             &mut overflow
         } else {
@@ -146,6 +147,24 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
                     if let Some(view) = super::scope_navigation::reader_step(page, forward) {
                         super::forme::step_reading(page, view, forward);
                     }
+                }));
+            }
+        }
+        personal::toolbar::options(page, &mut overflow);
+        if page.bench.personal.commands().contains_key("knot:open") && !page.shared.remote_is_shown() {
+            overflow.push(control("Open Knot notebook", ShellControl::default(), |page| {
+                page.instrument.panes_open = false;
+                page.invoke_control("knot:open");
+            }));
+        }
+        if page.bench.personal.commands().contains_key("ui:customize") {
+            use crate::controls::places::*;
+            for (role, name) in std::iter::once((Role::Builtin(PICKER), "Personal panes…".into()))
+                .chain(page.bench.personal.library().views())
+            {
+                overflow.push(control(&name, ShellControl::default(), move |page| {
+                    page.instrument.panes_open = false;
+                    super::stage::place_view(page, role, turnstone::panes::ActivityPlacement::Base)
                 }));
             }
         }

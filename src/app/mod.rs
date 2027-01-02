@@ -16,6 +16,7 @@ use crate::{browse, session};
 
 pub(crate) mod collections;
 mod activity;
+mod control_request;
 mod files;
 mod filtering;
 pub(crate) mod not_shown;
@@ -40,6 +41,8 @@ mod research_clip_arms;
 mod research_compare_arms;
 mod research_compare_rows;
 pub(crate) mod research_note_arms;
+#[cfg(feature = "authoring")]
+pub(crate) mod notebook;
 mod research_record_commit;
 mod research_record_completion;
 mod research_record_index;
@@ -114,6 +117,7 @@ pub struct App {
     pub diagnostic_inspection: Option<Result<apparatus_core::Inspection, String>>,
     shell: ShellServices,
     pub data_root: PathBuf,
+    pub(crate) personal: crate::controls::personal::Personal,
     pub sessions: crate::session::manifest_store::ManifestStore,
     pub session_id: crate::panes::SessionId,
     pub content: ContentStates,

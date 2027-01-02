@@ -1,0 +1,8 @@
+id = "pack:linked-record-fixture"
+version = "0.1.0"
+kind = ["lens"]
+licence = "MPL-2.0"
+[prefixes]
+pack = "https://mere.computer/packs/"
+[lens]
+select = [{ pack = "pack:cards", version = "0.1.0" }]

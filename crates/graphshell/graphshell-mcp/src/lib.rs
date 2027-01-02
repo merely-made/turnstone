@@ -8,8 +8,8 @@ use std::io::{self, BufRead, Write};
 
 use chirograph::{
     CapabilityProfile, Carrier, CarrierError, CarrierRequestBody, CarrierResponseBody, ContentHash,
-    EndpointDescriptor, PresentationCapability, PresentationOffer, ProjectionOffer,
-    ProjectionSession, ProtocolVersion, ResourceAssembly, ResourceChunkRequest, SessionOpen,
+    EndpointDescriptor, PresentationCapability, ProjectionOffer, ProjectionSession,
+    ProtocolVersion, ResourceAssembly, ResourceChunkRequest, SessionOpen, SharedOffer,
 };
 use rpc::{Era, RpcError};
 use serde_json::{Value, json};
@@ -225,7 +225,7 @@ impl<C: Carrier> Server<C> {
     pub(crate) fn read_projection(&mut self, offer: &ProjectionOffer) -> Result<Value, RpcError> {
         let snapshot = self.snapshot(offer)?;
         let (session, limit) = (snapshot.session.clone(), self.config.max_content_bytes);
-        Ok(view::digest(&snapshot, &mut |offer: &PresentationOffer| {
+        Ok(view::digest(&snapshot, &mut |offer: &SharedOffer| {
             (offer.byte_size <= limit)
                 .then(|| self.fetch(&session, offer.resource))
                 .flatten()

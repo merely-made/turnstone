@@ -172,7 +172,13 @@ impl Device {
     }
 
     fn look(&mut self, domain: &Attached) -> usize {
-        let found = reconcile(domain, &self.copies, &self.folders).unwrap();
+        let found = reconcile(
+            domain,
+            &self.copies,
+            &self.folders,
+            domain.location().unwrap(),
+        )
+        .unwrap();
         for Found { id, .. } in &found {
             self.id = *id;
             self.listed(*id);
@@ -305,11 +311,29 @@ fn saved_sources(domain: &Attached, here: &mut Device, there: &mut Device) {
     assert!(!theirs.due());
 }
 
-fn in_its_own_process(child: &str) {
+#[cfg(feature = "authoring")]
+pub(crate) fn selection_resident() -> Embedded {
+    let root = PathBuf::from(std::env::var_os(ROOT).expect("the parent's directory"));
+    let resident = resident(&root);
+    assert_eq!(
+        ostiary::app_admission::configured_app_endpoint(),
+        resident.endpoint
+    );
+    let persona =
+        test_custody::start_wallet(&resident.shared_root, SEED, "Synthetic reader").unwrap();
+    embed(&resident, "browsing", persona)
+}
+
+pub(crate) fn in_its_own_process(child: &str) {
     let root = tempfile::tempdir().unwrap();
     let output = Process::new(std::env::current_exe().unwrap())
         .args(["--ignored", "--exact", "--nocapture", child])
         .env(ROOT, root.path())
+        .env(
+            ostiary::app_admission::APP_ENDPOINT_ENV,
+            resident(root.path()).endpoint,
+        )
+        .env("MERE_ROOT", root.path().join("settings"))
         .env("LOCALAPPDATA", root.path().join("settings"))
         .env("XDG_DATA_HOME", root.path().join("settings"))
         .output()

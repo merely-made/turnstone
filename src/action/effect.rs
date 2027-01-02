@@ -108,6 +108,10 @@ pub enum Effect {
     CreateResearchNote {
         generation: uuid::Uuid,
     },
+    #[cfg(feature = "authoring")]
+    ClipToNotebook(Box<crate::app::notebook::Request>),
+    #[cfg(feature = "authoring")]
+    ClipDestination { prompt: uuid::Uuid, index: usize },
     ChooseResearchNote {
         choice: crate::app::research_note_arms::NoteChoice,
     },

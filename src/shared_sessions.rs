@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
+mod available;
 mod bin;
 mod clips;
 mod copies;
@@ -16,7 +17,10 @@ mod sender;
 mod sources;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, feature = "authoring"))]
+pub(crate) use tests::{in_its_own_process, selection_resident};
 
+pub(crate) use available::{Available, Browse, Listing};
 pub(crate) use bin::{BinChange, changed as bin_changed, held as held_bin};
 pub(crate) use clips::Domain;
 pub(crate) use copies::SharedCopies;
@@ -150,10 +154,27 @@ pub(crate) fn reconcile(
     domain: &dyn SessionDomain,
     copies: &SharedCopies,
     folders: &Folders,
+    here: domain_store::choices::Location,
+) -> Result<Vec<Found>, String> {
+    discover(domain, copies, folders, here, true)
+}
+
+fn discover(
+    domain: &dyn SessionDomain,
+    copies: &SharedCopies,
+    folders: &Folders,
+    here: domain_store::choices::Location,
+    send_trash: bool,
 ) -> Result<Vec<Found>, String> {
     let listed = domain.sessions()?;
     let mut kept = std::collections::HashSet::new();
     for local in copies.all()? {
+        let location = copies.location(local)?;
+        if location.is_some_and(|owner| owner != here)
+            || (location.is_none() && !here.is_personal())
+        {
+            continue;
+        }
         let Some(mut copy) = copies.load(local)? else {
             continue;
         };
@@ -164,8 +185,16 @@ pub(crate) fn reconcile(
         if !trashed && !folders.holds(local) {
             continue;
         }
+        if location.is_none() {
+            // An unmarked pre-picker shared copy could only have lived in
+            // the personal partition. Do not claim it for an unknown persona.
+            if !listed.iter().any(|known| known.id == *shared) {
+                continue;
+            }
+            copies.bind(local, here)?;
+        }
         kept.insert(*shared);
-        if trashed == copy.trashed {
+        if !send_trash || trashed == copy.trashed {
             continue;
         }
         if let Some(known) = listed.iter().find(|known| known.id == *shared)
@@ -184,6 +213,15 @@ pub(crate) fn reconcile(
         if known.trashed || kept.contains(&known.id) {
             continue;
         }
+        // A remote record id is not authority to replace a local folder.
+        if folders.holds(known.id)
+            || folders.trashed(known.id)
+            || copies
+                .location(known.id)?
+                .is_some_and(|owner| owner != here)
+        {
+            continue;
+        }
         let Some(versions) = domain.session(known.id)? else {
             continue;
         };
@@ -194,6 +232,7 @@ pub(crate) fn reconcile(
         let Some(session) = browsing::about(&graph)? else {
             continue;
         };
+        copies.bind(known.id, here)?;
         copies.adopt(&folders.sessions, known.id, graph)?;
         found.push(Found {
             id: known.id,

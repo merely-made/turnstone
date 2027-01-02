@@ -10,12 +10,14 @@ assert pane inspector
 assert maximized
 assert row URL: mere://browser-engine-inventory
 assert row Viewer: auto
-assert text Genet
-assert text Reader
-assert text System webview
-assert text Servo
-assert text Chromium
-assert text unavailable
+click surface:inspector role:button Change viewer
+settle 5
+assert node role:radio Genet
+assert node role:radio Reader
+assert no-node role:radio System webview
+assert no-node role:radio Servo
+assert no-node role:radio Chromium
+assert no-node role:radio unavailable
 capture 01_engine_inventory
 
 click-row genet.reader
@@ -30,13 +32,7 @@ click surface:inspector role:radio Reader
 settle 5
 assert row Viewer: genet.reader
 
-click surface:inspector role:radio System webview
-settle 5
-assert row Viewer: genet.reader
 assert no-row Viewer: scrying.web
-click surface:inspector role:radio Servo
-settle 5
-assert row Viewer: genet.reader
 assert no-row Viewer: graft.servo
 capture 03_unavailable_rows_refused
 

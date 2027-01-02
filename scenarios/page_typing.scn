@@ -16,10 +16,12 @@ type Skagen, 10 km northh
 key backspace
 settle 6
 assert node role:textbox Place = Skagen, 10 km north
-click surface:content role:textbox Key
+assert node role:passwordinput Key
+click surface:content role:passwordinput Key
 settle 4
 type hush
 settle 6
+assert node role:textbox Place = Skagen, 10 km north
 capture page_typing_filled
 
 select-text Copy these plain words.

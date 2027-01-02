@@ -10,7 +10,7 @@ use workbench::{FloatEvent, RelativeRect, TileEvent, TileId, TilePath, Workspace
 
 pub(super) enum OuterCapture {
     Activity {
-        role: &'static str,
+        role: crate::controls::places::Role,
         start: (f32, f32),
         dragged: bool,
         size: (u32, u32),

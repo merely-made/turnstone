@@ -2,8 +2,25 @@ use super::*;
 
 pub fn palette_actions() -> Vec<(String, Action)> {
     let mut actions = vec![
+        (
+            "Open workflows",
+            Action::Activity(
+                crate::controls::places::WORKFLOWS.into(),
+                crate::panes::ActivityPlacement::Base,
+            ),
+        ),
+        (
+            "Personal panes",
+            Action::Activity(
+                crate::controls::places::PICKER.into(),
+                crate::panes::ActivityPlacement::Base,
+            ),
+        ),
         shared(Action::NavBack),
         shared(Action::NavForward),
+        ("Back history",Action::HistoryMenu(false)),
+        ("Forward history",Action::HistoryMenu(true)),
+        ("Customize buttons and panes",Action::CustomizeControls(String::new())),
         ("Previous page in this tab", Action::TabHistory(false)),
         ("Next page in this tab", Action::TabHistory(true)),
         shared(Action::Reload),
@@ -73,6 +90,12 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Search saved sources", Action::SearchSavedSources),
         ("Ask saved sources", Action::OpenAnswers),
         ("New research note", Action::NewResearchNote),
+        #[cfg(feature = "authoring")]
+        shared(Action::ClipToNotebook { choose: false }),
+        #[cfg(feature = "authoring")]
+        shared(Action::ClipToNotebook { choose: true }),
+        #[cfg(feature = "authoring")]
+        shared(Action::ClipAndLink),
         ("Open research note", Action::OpenResearchNote),
         #[cfg(feature = "audio")]
         (
@@ -94,6 +117,13 @@ pub fn palette_actions() -> Vec<(String, Action)> {
             Action::SummonContributedPane {
                 kind: PaneKindId::new(crate::zoom_dial::PANE_KIND),
                 source: crate::zoom_dial::source(),
+            },
+        ),
+        (
+            "Open Meres and joint tools",
+            Action::SummonContributedPane {
+                kind: PaneKindId::new(crate::personal_meres::PANE_KIND),
+                source: crate::personal_meres::source(),
             },
         ),
         (

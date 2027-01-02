@@ -52,9 +52,15 @@ impl App {
         role: &str,
         placement: ActivityPlacement,
     ) -> Result<Vec<Effect>, String> {
-        if !activity_entries(&self.project)
-            .iter()
-            .any(|entry| matches!(entry.command,RailCommand::Pane(id) if role==id))
+        let custom = crate::controls::places::Role::parse(role);
+        let valid = custom.is_some_and(|r| {
+            crate::controls::places::admitted(&self.project)
+                && self.personal.library().title(r).is_some()
+        });
+        if !valid
+            && !activity_entries(&self.project)
+                .iter()
+                .any(|entry| matches!(entry.command,RailCommand::Pane(id) if role==id))
         {
             return Err(format!("Activity unavailable: {role}"));
         }
@@ -103,6 +109,19 @@ impl App {
             self.frisket
                 .place_activity(role, graph, &mut self.next_pane_id, placement)?
         };
+        if let Some(title) = custom.and_then(|r| self.personal.library().title(r)) {
+            let layout = if window {
+                self.lenses.last_mut().and_then(Option::as_mut)
+            } else {
+                Some(&mut self.frisket)
+            };
+            if let Some(tile) = layout
+                .and_then(|l| l.workspace_mut())
+                .and_then(|f| f.workspace.tile_mut(workbench::TileId(pane.0)))
+            {
+                tile.title = title;
+            }
+        }
         self.index_pane_spaces();
         if window && self.has_pane_binding(pane) {
             // A fresh window has no focus history of its own. Follow the
@@ -153,7 +172,7 @@ mod tests {
     use super::*;
     use ActivityPlacement::*;
     fn activate(app: &mut App, role: &'static str, place: ActivityPlacement) -> PaneId {
-        let effects = app.update(Action::Activity(role, place));
+        let effects = app.update(Action::Activity(role.into(), place));
         assert!(
             effects.contains(&Effect::SaveSession),
             "{role}: {effects:?}"
@@ -215,7 +234,7 @@ mod tests {
             .into_iter()
             .enumerate()
         {
-            let effects = app.update(Action::Activity(role, Window));
+            let effects = app.update(Action::Activity(role.into(), Window));
             assert!(effects.contains(&Effect::OpenWindow { ordinal }));
             let lens = app.lenses[ordinal].as_ref().unwrap();
             assert_eq!(lens.iter_leaves().count(), 1);
@@ -336,7 +355,7 @@ mod tests {
         )
         .unwrap();
         for placement in [Base, Beside, Window] {
-            let effects = app.update(Action::Activity(kind::INSPECTOR, placement));
+            let effects = app.update(Action::Activity(kind::INSPECTOR.into(), placement));
             assert!(!effects.contains(&Effect::SaveSession));
             assert_eq!(app.frisket, before);
             assert!(app.lenses.is_empty());

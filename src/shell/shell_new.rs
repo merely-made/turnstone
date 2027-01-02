@@ -41,6 +41,7 @@ impl Shell {
         }
         let live_settings = LiveSettingsHandle::from_provider(initial_provider);
         app.apply_chrome_settings_snapshot(&live_settings.snapshot());
+        live_settings.attach_controls(&app);
         let policy_path = crate::web_policy::default_policy_path(&app.data_root);
         let policy_registry = crate::web_policy::PermissionRegistry::load(
             "default",
@@ -298,7 +299,7 @@ impl Shell {
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
         let zoom_dial =
-            builtin_surfaces::register(&mut surface_providers, &structured_source, &app.document_versions);
+            builtin_surfaces::register(&mut surface_providers, &structured_source, &app, &proxy, &actor_wake);
         let mod_viewer = crate::mod_viewer::Handles::default();
         app.sync_research_context();
         let answers_proxy = proxy.clone();
@@ -349,7 +350,7 @@ impl Shell {
         });
         let seen_clips = app.data_root.join("seen-clips");
         let shared_sessions =
-            super::shared_sessions::start(&app.data_root, Arc::clone(&actor_wake));
+            super::shared_sessions::start(&app.data_root, app.session_id, Arc::clone(&actor_wake));
         let communities = super::communities::start(&app.data_root, Arc::clone(&actor_wake));
         let mut shell = Self {
             app,
@@ -523,6 +524,8 @@ impl Shell {
             knot_notes_root,
             knot_evidence_root,
             clip_offers: HashMap::new(),
+            #[cfg(feature = "authoring")]
+            notebook: Default::default(),
             reader_quotes: Default::default(),
             #[cfg(feature = "authoring")]
             pending_reader_note_jump: None,

@@ -8,6 +8,8 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         return false;
     };
     let action = match intent {
+        crate::chrome_view::ChromeIntent::Named(id)=>Action::InvokeNamed(id),
+        crate::chrome_view::ChromeIntent::Customize(id)=>Action::CustomizeControls(id),
         crate::chrome_view::ChromeIntent::MapDetail(target, choice) => {
             host.pointer_map_detail(target, choice);
             host.pointer_redraw();
@@ -25,7 +27,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::CommitRow(index) => Action::OmnibarCommitRow(index),
         crate::chrome_view::ChromeIntent::ToggleKeep(index) => Action::OmnibarToggleKeepRow(index),
         crate::chrome_view::ChromeIntent::Scope(command) => Action::Scope(command),
-        crate::chrome_view::ChromeIntent::BackTo(stop) => Action::BackTo(stop),
+        crate::chrome_view::ChromeIntent::HistoryTo(stop) => Action::HistoryTo(stop),
         crate::chrome_view::ChromeIntent::TabHistory(forward) => Action::TabHistory(forward),
         crate::chrome_view::ChromeIntent::FocusCard(command) => Action::FocusCard(command),
         crate::chrome_view::ChromeIntent::Connection(command) => Action::ShowConnection(command),

@@ -54,32 +54,47 @@ fn checked_report(report: &Report, score_value: &oxrdf::Literal) -> serde_json::
             .collect::<Vec<_>>(),
         [order(PAGE, "score")]
     );
-    let finding = if score_value.datatype() == oxrdf::vocab::xsd::INTEGER {
+    let finding = if score_value.datatype() == &oxrdf::vocab::xsd::INTEGER {
         assert!(report.conforms && report.findings.is_empty());
         None
     } else {
         assert!(!report.conforms);
-        let Projection::Shacl(validation) = &report.projection else {
-            panic!("expected the pinned SHACL report");
-        };
-        let [finding] = validation.report().findings.as_slice() else {
-            panic!("expected one SHACL finding");
-        };
         let [visible] = report.findings.as_slice() else {
             panic!("expected one visible finding");
         };
         let component =
             NamedNode::new_unchecked("http://www.w3.org/ns/shacl#DatatypeConstraintComponent");
-        assert_eq!(
-            finding.constraint_component,
-            oxrdf::Term::from(component.clone())
-        );
-        assert_eq!(finding.focus_node, focus);
-        assert_eq!(finding.value, Some(oxrdf::Term::from(score_value.clone())));
-        assert_eq!(
-            finding.path.as_ref().and_then(|path| path.predicate()),
-            Some(&score)
-        );
+        if let Projection::Shacl(validation) = &report.projection {
+            let [finding] = validation.report().findings.as_slice() else {
+                panic!("expected one SHACL finding")
+            };
+            assert_eq!(
+                finding.constraint_component,
+                oxrdf::Term::from(component.clone())
+            );
+            assert_eq!(finding.focus_node, focus);
+            assert_eq!(finding.value, Some(oxrdf::Term::from(score_value.clone())));
+            assert_eq!(
+                finding.path.as_ref().and_then(|path| path.predicate()),
+                Some(&score)
+            );
+            assert_eq!(visible.finding.message, finding.message);
+            assert_eq!(visible.finding.severity, finding.severity);
+        } else {
+            assert!(matches!(report.projection, Projection::Saved { .. }));
+            let field = |key: &str| {
+                visible
+                    .fields
+                    .iter()
+                    .find(|r| r.key == key)
+                    .unwrap()
+                    .value
+                    .clone()
+            };
+            assert_eq!(field("Constraint"), component.to_string());
+            assert_eq!(field("Value"), score_value.to_string());
+            assert_eq!(field("Path kind"), "Predicate");
+        }
         assert_eq!(visible.finding.focus_node, focus.to_string());
         assert_eq!(visible.finding.path.as_deref(), Some(score.as_str()));
         let [evidence] = visible.evidence.as_slice() else {
@@ -88,8 +103,8 @@ fn checked_report(report: &Report, score_value: &oxrdf::Literal) -> serde_json::
         assert_eq!(evidence.id, order(PAGE, "score"));
         Some(serde_json::json!({
             "component": component.as_str(),
-            "message": finding.message,
-            "severity": finding.severity,
+            "message": visible.finding.message,
+            "severity": visible.finding.severity,
             "focus": focus.to_string(),
             "path": score.as_str(),
             "value": score_value.to_string(),
@@ -149,7 +164,7 @@ fn check_offline_reopen(score_value: &oxrdf::Literal) {
     std::fs::write(&shapes, REQUIRED_SCORE).unwrap();
     let sealed_dir = crate::trail_memory::sealed_memory_dir(&directory);
     let mut store = FjallStore::open(&sealed_dir).unwrap();
-    let html = if score_value.datatype() == oxrdf::vocab::xsd::INTEGER {
+    let html = if score_value.datatype() == &oxrdf::vocab::xsd::INTEGER {
         let other_text = PAGE.replace(
             r#""_:river","urn:survey:score""#,
             r#""_:other","urn:survey:score""#,

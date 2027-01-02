@@ -325,6 +325,7 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
                 },
             )
             .attr("class", "knot-reload"),
+            super::live::offer_button(state),
             state.checkpoint_enabled.then(|| {
                 button(
                     "Keep version",
@@ -368,7 +369,7 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
             "div",
             (
                 heading,
-                toolbar,
+                (toolbar, super::live::controls(state)),
                 state
                     .checkpoint_status
                     .as_ref()

@@ -1,22 +1,22 @@
 settle 30
 key escape
 
-open https://example.com/
+open ${TRAIL_FIXTURE_BASE}/a.html
 settle 30
 
 act Open Roster pane
 settle 5
 assert pane roster
 assert surface pane
-assert row Example Domain
+assert row Trail A
 assert row node
 capture 01_roster_rows
 
-open https://example.org/
+open ${TRAIL_FIXTURE_BASE}/b.html
 settle 30
-click-row Example Domain
+click-row Trail A
 settle 20
-assert focused example.com
+assert focused /a.html
 capture 02_roster_row_followed
 
 assert tab Nodes
@@ -27,6 +27,6 @@ capture 03_roster_tab_links
 click-tab Nodes
 settle 5
 assert tab Nodes
-assert row Example Domain
+assert row Trail A
 capture 04_roster_tab_nodes
 log rung 5 slice D (Roster) self-drive complete

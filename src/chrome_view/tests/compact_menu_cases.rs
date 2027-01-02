@@ -40,6 +40,19 @@ fn highlighted(chrome: &ChromeSurfaces) -> NodeId {
     control
 }
 
+pub(super) fn focus_panes_row(chrome: &mut ChromeSurfaces, label: &str) {
+    chrome.menu_key("home").unwrap();
+    let selected = |chrome: &ChromeSurfaces| attribute(chrome, highlighted(chrome), "aria-label");
+    assert_eq!(selected(chrome).as_deref(), Some("Personal panes…"));
+    for _ in 0..enabled(chrome).len() {
+        if selected(chrome).as_deref() == Some(label) {
+            return;
+        }
+        assert!(chrome.menu_key("right").unwrap().is_empty());
+    }
+    panic!("missing Panes row: {label}");
+}
+
 fn assert_shown(chrome: &ChromeSurfaces, control: NodeId) {
     let dom = chrome.dom.borrow();
     let root = chrome.runner.window_root(chrome.projections[0]).unwrap();

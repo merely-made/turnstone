@@ -391,7 +391,7 @@ impl Shell {
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind))
-                if kind.as_str() == crate::panes::kind::SETTINGS =>
+                if crate::controls::places::editor(kind.as_str()) =>
             {
                 let live_settings = self.live_settings.clone();
                 let pane = self.renderers.settings.entry(pane_id).or_insert_with(|| {

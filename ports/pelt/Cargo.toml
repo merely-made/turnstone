@@ -6,7 +6,7 @@ license.workspace = true
 edition.workspace = true
 publish = false
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 repository.workspace = true
 description = "Pelt: the reference browser port over Genet's engine and Cambium's retained shell."
 build = "build.rs"

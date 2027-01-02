@@ -22,7 +22,7 @@ Later source tests do not extend the original native qualification.
 
 Capture core (2026-11-06): sealed and unsealed source capture, verification, recall minting and sealed structured results run in Eidetic (`eidetic::capture`, `eidetic_search::recall_mint`); Turnstone keeps the Fleece annotator and the receipt, saved-source and recovery files. Detail in [the page capture plan](2026-08-28_page_capture_plan.md).
 
-Rust policy (2026-10-13): working toolchain 1.99.1 and shared MSRV 1.97.1, qualified separately. Canonical policy: `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section "Shared Rust toolchain and minimum version".
+Rust policy (2026-12-31): the working toolchain follows stable. Qualify the shared Rust 1.101 minimum separately. Canonical policy: `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section "Shared Rust toolchain and minimum version".
 
 Murm source adoption (2026-10-13) is tracked in
 `murm/design_docs/archive_docs/2026-11-02/2026-10-13_murm_family_move_plan.md`. Active consumer roots
@@ -102,8 +102,11 @@ set.
 
 ## Current implementation plans and product direction
 
-- [History page](2026-12-30_history_page_plan.md): address bar, last trail, unfinished pages and recurring pages on Ctrl+T (synthesis D129).
-- [Back menu](2026-12-30_back_menu_plan.md): tab pages and layout crossings on Back (synthesis D128).
+- [History page](2026-12-30_history_page_plan.md): address bar, last trail, unfinished pages and recurring pages on Ctrl+T (synthesis D133).
+- [Back and Forward menus](2026-12-30_back_menu_plan.md): tab pages and layout crossings on the compass (synthesis D128–D129).
+- [Commands, personal panes and workflows](2026-12-31_command_workspaces_plan.md): command coverage, pane placement, targets and workflow authoring across hosts.
+- [Personal controls and block panes](2026-12-30_personal_controls_plan.md): Turnstone adoption of command surfaces C6c and C6d.
+- [Authoring commands](2026-12-30_authoring_commands_plan.md): bind an exact source and note to a clip command and report owner completion.
 - [Arrangement history](2026-12-30_arrangement_history_plan.md): one compass step for a named Open, with each tab’s own history intact (synthesis D127).
 - [Reading tab size](2026-12-29_reading_tabs_plan.md): compact document handles in Read (synthesis D126).
 
@@ -157,7 +160,7 @@ set.
 
 - [Turnstone architecture: open work](2026-11-02_architecture_plan.md): draft, cut from the architecture plan. Alembic workshop residuals, interactive performance, standing follow-ons with triggers, and the open points of the archived rung 5, place port, q-pc, genet_probe and meerkat harvest documents.
 - [Unusual-protocols browser: open work](2026-11-02_unusual_protocols_browser_plan.md): draft. Stages S1 to S11, SC5 to SC7, the three-lane tail, accessibility on three systems, and the Errand, native receiving and Hest residuals (Hest H1 to H3 qualified 2026-10-20).
-- [User-agent taxonomy: open work](2026-11-02_user_agent_taxonomy_plan.md): draft. U2 view source, U4 bookmark taxonomy, B3 Servo/Graft, B4 browser operations, Windows hosted consumer checks (D8 to D17), and origin, profile, device and app scopes (O10 to O23; product forks O8 and F1 to F8 ruled in D5 to D7 and D18 to D25, reconciled against Genet, Inker, Graphshell and Dramatis). D26 covers the compass’s page and Trail cues.
+- [User-agent taxonomy: open work](2026-11-02_user_agent_taxonomy_plan.md): draft. U2 view source, U4 bookmark taxonomy, B3 Servo/Graft, B4 browser operations, Windows hosted consumer checks (D8 to D17), and origin, profile, device and app scopes (O10 to O23; product forks O8 and F1 to F8 ruled in D5 to D7 and D18 to D25, reconciled against Genet, Inker, Graphshell and Dramatis). D26 covers the compass’s page and Trail cues. D28 covers live Genet child tiles and the three site settings. D29 reopens browser extensions, with test results for Weld and Scry in O25.
 - [Release hardening](2026-12-10_release_hardening_plan.md): plan. Certificate, transport and local badware-list security (R1, D1), package/signed-manifest updater and optional Servo/Weld engine-pack security cadences over a Genet+Scry base release (R2, D2, D3). Gates browsing the open web.
 - [Retained clip receiver: open work](2026-11-02_retained_clip_receiver_plan.md): draft. Personal vault migration, editor input, audio, formats, P6 policy and the quality limits.
 - [Pane registry, graph views and shell composition: open work](2026-11-02_pane_registry_and_graph_panes_plan.md): Turnstone adoption and acceptance under synthesis D44. A2 (partly built), A3, A4/A5 acceptance, A7, A8, deferred decisions and the reader CPU/FPS item.

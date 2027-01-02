@@ -21,6 +21,7 @@ fn editable_projection_fixture(
         source: "# Field\n".to_owned(),
         base_token,
         public_revision,
+        clip_receipt: None,
         derived: None,
     }
 }
@@ -243,6 +244,10 @@ mod clip_signing_cases;
 mod clip_sharing_cases;
 #[path = "tests/paired_citation.rs"]
 mod paired_citation;
+#[path = "tests/notebook.rs"]
+mod notebook;
+#[path = "tests/live_selection.rs"]
+mod live_selection;
 #[path = "tests/people_cases.rs"]
 mod people_cases;
 #[path = "tests/research_note_revision_grant_and_citation_control_refuse_cases.rs"]

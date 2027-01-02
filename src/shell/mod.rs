@@ -60,6 +60,8 @@ mod reading_edge;
 mod render;
 mod renderers;
 mod research_notes;
+#[cfg(feature = "authoring")]
+mod notebook;
 mod retained_clips;
 mod saved_reader_quotes;
 mod saved_sources;
@@ -179,6 +181,8 @@ use content_engines_with_client_limits::content_engines_with_client_limits;
 mod content_engines_with_remote;
 #[cfg(feature = "scripted-webgl")]
 mod scripted_webgl;
+#[cfg(feature = "scripted-webgl")]
+mod opened_windows;
 use content_engines_with_remote::content_engines_with_remote;
 #[path = "project_engine_inventory.rs"]
 mod project_engine_inventory;
@@ -334,6 +338,11 @@ pub enum ShellEvent {
     NativeFrameReady,
     ResidentAddressAccepted(String),
     SaveResidentRevision(crate::panes::PaneSource),
+    NewSessionIn(pandect::SessionId, domain_store::choices::Location),
+    ListSessions(pandect::SessionId, crate::shared_sessions::Browse),
+    OpenBoundSession(pandect::SessionId, domain_store::choices::Location, pandect::SessionId),
+    #[cfg(feature = "authoring")]
+    OpenNotebookNote(pandect::SessionId, String),
 }
 
 #[cfg(all(test, feature = "peers", windows))]

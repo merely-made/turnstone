@@ -1,7 +1,11 @@
 use super::*;
 
 impl Shell {
-    pub(in super::super) fn start_activity_drag(&mut self, role: &'static str, start: (f32, f32)) {
+    pub(in super::super) fn start_activity_drag(
+        &mut self,
+        role: crate::controls::places::Role,
+        start: (f32, f32),
+    ) {
         if self.outer_capture.is_none() && self.pointer_capture.is_none() {
             self.outer_capture = Some(OuterCapture::Activity {
                 role,

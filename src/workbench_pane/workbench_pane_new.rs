@@ -346,20 +346,9 @@ impl WorkbenchPane {
                 .into_iter()
                 .any(within)
         {
-            return self
-                .runner
-                .state()
-                .cells
-                .iter()
-                .find(|cell| {
-                    cell.members.len() == 1
-                        && cell.tabs.w <= 0.0
-                        && x >= cell.rect.x
-                        && x < cell.rect.x + cell.rect.w
-                        && y >= cell.rect.y
-                        && y < cell.rect.y + cell.rect.h
-                })
-                .map(|cell| cell.members[0]);
+            return self.tiling.cell_at(x, y)
+                .filter(|cell| cell.members.len() == 1 && cell.tab_rect().w <= 0.0)
+                .and_then(|cell| cell.active_member());
         }
         None
     }
@@ -443,6 +432,23 @@ impl WorkbenchPane {
             .filter_map(|c| c.members.get(c.strip.selected).copied())
             .map(WbActivate)
             .collect()
+    }
+
+    pub(crate) fn drag_handle(&self, title: &str, rect: [f32; 4]) -> Option<(f32, f32)> {
+        if let Some(point) = self.resolve(&taproot::Selector::class("tab-main").containing(title), rect) {
+            return Some(point);
+        }
+        let mut handles = self.runner.state().cells.iter().zip(&self.tiling.cells).filter_map(|(cell, placement)| {
+            if cell.members.len() != 1 || cell.tabs.w > 0.0 || !cell.labels.first()?.contains(title) {
+                return None;
+            }
+            let bar = placement.toolbar_rect();
+            let x = bar.x + bar.w * 0.5;
+            let y = bar.y + bar.h * 0.5;
+            (self.tab_at(x, y, 0, 0)? == cell.members[0]).then_some((rect[0] + x, rect[1] + y))
+        });
+        let handle = handles.next()?;
+        handles.next().is_none().then_some(handle)
     }
 
     pub fn resolve(&self, sel: &taproot::Selector, rect: [f32; 4]) -> Option<(f32, f32)> {

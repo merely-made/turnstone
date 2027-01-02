@@ -9,6 +9,8 @@ pub enum Intent {
     ValidateWithPack(KeptSource),
     ValidateWithSchema(KeptSource, Vec<KeptSource>, bool),
     Reopen(KeptSource),
+    Recheck(KeptSource, Uuid),
+    Retry(KeptSource, crate::trail_memory::kept_validation::Retry),
     SelectRevision(KeptSource, Uuid),
     FollowLive(KeptSource),
     OpenEvidence(EvidenceTarget),
@@ -44,6 +46,16 @@ impl Intent {
                 pane,
                 source,
                 shapes: Shapes::ChoosePackWithSchema { kept, files },
+            },
+            Self::Recheck(source, id) => Action::ValidateKeptSource {
+                pane,
+                source,
+                shapes: Shapes::Recheck(id),
+            },
+            Self::Retry(source, retry) => Action::ValidateKeptSource {
+                pane,
+                source,
+                shapes: Shapes::Retry(retry),
             },
             Self::Reopen(source) => Action::ValidateKeptSource {
                 pane,
@@ -93,6 +105,8 @@ pub enum Shapes {
     },
     Reopen,
     SelectRevision(Uuid),
+    Recheck(Uuid),
+    Retry(crate::trail_memory::kept_validation::Retry),
     FollowLive,
 }
 

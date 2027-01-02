@@ -21,7 +21,17 @@ pub(super) fn binding_from_presentation(
         .semantics
         .actions
         .iter()
-        .find(|action| action.intent.0 == KNOT_CLIP_INSERT_INTENT)?
+        .find(|action| {
+            action.intent.0 == chirograph::KNOT_CLIP_RECEIPT_INTENT
+                && action.payload_schema == chirograph::KNOT_CLIP_INSERT_SCHEMA_V3
+        })
+        .or_else(|| {
+            presentation
+                .semantics
+                .actions
+                .iter()
+                .find(|a| a.intent.0 == KNOT_CLIP_INSERT_INTENT)
+        })?
         .clone();
     let resolve_action = presentation
         .semantics

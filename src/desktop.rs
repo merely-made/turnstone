@@ -158,6 +158,7 @@ pub mod research_storage;
 pub mod resident_admission;
 pub mod resident_changes;
 mod resident_graph;
+mod personal_meres;
 mod resident_route;
 pub mod resident_runs;
 #[cfg(test)]

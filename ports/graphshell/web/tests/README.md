@@ -1,5 +1,43 @@
 # Headed scenario receipts
 
+## Personal controls and block panes
+
+Build the default product from `ports/graphshell/web` with the checkout's
+usual target. Point `--pkg` at the output of `wasm-bindgen --target web`
+(default: `web/pkg`). Use Pillow and websockets 15 or later.
+
+```text
+python tests/run-personal-controls.py --chrome <chrome-executable> --out <local-evidence> --pkg <bindings>
+```
+
+The runner serves the packaged Turnstone entry on loopback and starts
+Chrome with a disposable profile. It drives the Cambium accessibility
+mirror's measured coordinates and keyboard input. It also advances the
+profile revision in that disposable database to exercise a stale save
+and reloads as a follower to check refusal. Keep captures outside git.
+
+### Read and Knot
+
+Use `--joint` with the full [notebook tools package](../../README.md)
+under `<bindings>/authoring`. This drives the actual browser editor,
+checks the two granted selections and the reviewed edit, tests Undo/Redo,
+and verifies IndexedDB changes only on explicit Save. A competing revision
+must leave the working text alone. Set `AUTHORING_JOINT_COMPONENT` to the
+absolute joint Wasm path to import it in the disconnected editor on that run.
+Run `node tests/run-joint-tool.mjs`
+separately with `playwright-core`, `CHROME` and `AUTHORING_JOINT_COMPONENT`
+set for raw import, offline use and lost-confirmation controls at the
+worker/owner callback boundary.
+
+Use the same command with `--reading` for the zoom dial, keyboard and
+notebook happy path, and `--reading-failures` for stale source, note
+transaction abort, Map-only retry and follower checks. Keep the output
+directories distinct. The driver supplies a Markdown file through the
+file input, compares the painted page before preview and after release,
+and inspects the browser-local note, citation bytes and receipt. The
+faults affect only the disposable profile. These runs do not use the
+paired desktop editor.
+
 ## Shared view device scales
 
 `run-shared-scales.py` is a separate offscreen and headless check. Use a

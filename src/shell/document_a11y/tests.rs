@@ -381,7 +381,7 @@ fn real_protocol_projections_keep_link_names_in_document_order() {
             .expect("laid-out source");
         let id = uxtree::graft::tree_id_for_path(address);
         let mut observations = crate::a11y::Observations::default();
-        let update = document_guest(&projection, id, Some(&mut observations))
+        let update = document_guest(&projection, id, (800.0, 600.0), Some(&mut observations))
             .expect("host publishes source projection");
         assert_eq!(update.tree_id, id);
         for (local, _) in &update.nodes {

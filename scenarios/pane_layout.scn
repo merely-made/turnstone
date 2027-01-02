@@ -196,6 +196,8 @@ settle 3
 move-at 2200 900
 settle 3
 # == Inspect | select another page | 5
+act Switch to Map
+settle 5
 assert visible
 select-graph-member only https://tree.example/31
 settle 3
@@ -206,6 +208,7 @@ settle 3
 select-graph-member only https://tree.example/34
 settle 3
 select-graph-member only https://tree.example/35
+act Open Inspector pane
 settle 3
 # == Inspect | scroll | 5
 assert visible

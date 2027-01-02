@@ -178,6 +178,10 @@ impl Shell {
                 self.main_receipt.captures.len().to_string(),
             )
             .with_field("capture-errors", self.main_receipt.errors.len().to_string());
+        #[cfg(feature = "authoring")]
+        if let Some(count) = self.pinned_citation_count() {
+            out = out.with_field("notebook-cites", count.to_string());
+        }
         let appearance_sheet = match self
             .app
             .shell_chrome_config()

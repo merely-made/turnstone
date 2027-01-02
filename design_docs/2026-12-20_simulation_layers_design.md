@@ -1,8 +1,9 @@
 # Simulation layers for browsing
 
-**Status, 2026-12-20: design agreed, implementation pending.**
-[Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md) D61 and
-D65–D68 record the four choices. The record shapes, UI details and solver
+**Status, 2026-12-31.** P5c adds automatic temporary layers, retention,
+camera behavior and inspection. Implementation is pending.
+[Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md) D61,
+D65–D68 and D131–D132 record the choices. The record shapes, UI details and solver
 integration below describe how to implement them; they are not shipped.
 
 A layer groups appearances of data and gives them common rules for motion.
@@ -40,7 +41,8 @@ Turnstone supplies browsing actions. One host device serves the scene.
 
 ## A layer is a resource in the Mere
 
-Proposed durable records, expressed as types. A reference is stable across
+These records describe kept layers. Temporary layers have no durable
+record until the owner accepts Keep or Freeze. A reference is stable across
 renaming, reordering and reopening. IDs in the data model are not GPU slots.
 
 ```text
@@ -132,6 +134,143 @@ copied pages. Expanding it restores the cells and updates the boundary in
 the same tick. A pinned nonmember inside the boundary is a visible
 constraint conflict, not permission to silently unpin it.
 
+## Seeing and connecting layers
+
+**Refinement under D65–D68 and Graphshell dynamics-grammar D4–D5.**
+A saved layer is a queryable resource in a Mere. A body in a layer is one
+showing of a subject. Two arrangements can therefore preserve different
+positions for the same page. A layer is independent of a storage
+partition, an access grant and a pane's drawing order.
+
+In **Arrange → Layers**, **All** shows every admitted layer in the
+current set. Select several rows to isolate those layers in this pane
+or choose a single layer. Another pane may keep a different selection.
+When marks coincide, inspection lists their layer, mapping and source.
+Selecting the page can reveal related showings. Moving one still
+addresses its own body. Allow an overlaid view and adjacent views with
+independent scales. The label and unit for each axis belong to the
+mapping that supplies it.
+
+Keep four controls independent.
+
+| Control | Example | Scope |
+| --- | --- | --- |
+| Visibility and picking | Show Date and Source together, pick only Date | Pane and view |
+| Data | Feed the cited pages from Date into a Sources reading | Directed identity projection between admitted inputs |
+| Filter | Restrict Source to matches from Date, or use a local filter on Source only | Named predicate or matched keys, with a declared target |
+| Physics | Sample Date's density from Source while leaving contact and springs off | D67 per pair and effect |
+
+**Illustrative binding model.** Keep the list of visible layers in
+view state. Use the existing program wires for data and filter crossings.
+A directed binding identifies sender and receiver layer revisions,
+published port, payload kind, join key, scope, any frame conversion
+and mode of delivery. A local filter needs no outbound binding.
+A shared predicate applies separately to each layer's own candidates.
+A shared result restricts the receiving candidates by matched identities.
+A data projection can instead create new local occurrences. In each
+case show the direction and give the result a path back to its owner.
+
+For example, Date and Source both contain Tides. Date also contains
+Harbor. Source also contains Pilot. A filter for unread pages on Date
+matches Tides. Pilot is also unread. A local filter leaves Source alone.
+Sharing the predicate keeps Tides and Pilot in Source. Sharing the
+matched page IDs keeps only Tides. Forwarding the Harbor page as data
+can introduce a new Source row. Filtering alone cannot. None of those
+connections also enables contact.
+
+Visibility changes leave active inputs and outputs intact. A reading
+that explicitly follows the visible set must identify that dependency
+and participate in cycle checks. Two marks coinciding on screen do not
+share local field samples across isolated layers. Crossing a field
+requires a named effect with a compatible spatial frame. Crossing a
+filter by page identity does not require physical alignment. Preserve
+the full occurrence identity when requested. Never match two local
+body indices from different layers merely because their numbers agree.
+
+Preview and validate crossings under the existing layer and program
+owners. Scope every input before evaluating a joint product. After
+revocation, withdraw derived matches, live forces, histories and
+stale worker results even if the sending layer was hidden. A missing
+or incomplete input cannot establish a negative filter match.
+
+## Temporary layers on Map
+
+**D131 and D132.** Apply Graphshell dynamics-grammar D8 at each accepted
+sample. The [Map walkthrough](2026-12-01_graphshell_synthesis_plan.md#p5c-navigate-and-inspect-layers)
+describes the commands. A generated layer has a local runtime identity
+until kept. Do not mint a resource, share a layer definition or create
+a workspace visit for a passing conflict.
+
+### View and selection
+
+Proposed pane state, illustrative only.
+
+```text
+MapView = (visible layer refs, picking scope, active layer, camera,
+           selected subject, preferred occurrence, comparison peer?)
+Return  = (pane, prior MapView, initiating control, binding generation)
+Trace   = (direction, layer ref, occurrence?, binding ID, sample, path)
+```
+
+1. Resolve the selected showing against the presented frame. Record its
+   reference point in the pane. First match the original occurrence
+   lineage in the destination, then a unique permitted showing of the
+   same page. For multiple matches prefer an explicitly selected
+   counterpart. Otherwise retain the camera and offer the candidates.
+   Never use title, URL, drawing order or nearest body as a substitute.
+2. Preserve zoom and orientation. Translate the target camera by the
+   difference between the old screen point and the newly projected
+   target point. For example, Pilot at pixel 320 would appear at 470.
+   Offset the projection by −150 pixels. Neither world position changes.
+   Test the result in both directions. In side-by-side panes use the
+   corresponding fractional content position for initial alignment.
+   Respect camera limits and report clamping. Skip travel animation
+   under reduced motion.
+3. If the page is absent, preserve the camera and remember the source
+   selection for return. An empty target stays empty. Revoke inaccessible
+   subjects immediately. Keep the camera still during subsequent motion
+   unless a separate tracking mode is enabled. Preview captures one
+   return point and restores it on cancel. Reject stale camera replies
+   after a more recent user gesture.
+4. If the active temporary layer retires, return through its originating
+   occurrence or the surviving visible parent. Reconcile an in-progress
+   edit before releasing its target. Cancel stale picks. Prune invalid
+   inspector stops and restore focus to the nearest surviving control.
+   Ephemeral IDs must never become durable history stops.
+
+### Keep and Freeze
+
+| Command | Owner writes | After the cause ends |
+| --- | --- | --- |
+| Keep | A stable layer and mapping with the live source rules and chosen bindings | Source changes continue to update the layer, even when temporarily empty |
+| Freeze | A new static layer with the permitted occurrence references and positions from one accepted sample and frame | Later rule or position changes leave the captured layout intact |
+
+Keep targets the selected branch. Preview its scope, member change,
+links to other layers and save destination. Resolve live inputs to
+stable references. Replace the automatic conflict gate with the chosen
+mapping's own selection rules. A source with a wider membership than
+the overlap must disclose the additional rows before saving. A binding
+to a temporary sibling needs a durable source, an explicitly accepted
+dependency or removal. Never keep the sibling by surprise. Retain the
+draft and identify unresolved inputs on failure.
+
+Freeze is independent of Keep. Carry exact repeated appearances with
+their source references, frame and fixed positions. It captures layout,
+not document bytes, an active script, new access rights or the source's
+future contents. Content retention needs its own permitted operation.
+Do not restore a missing source from cached text. A stored layer is
+still subject to live access checks.
+
+Use the existing layer-set revision check and owner transaction. A
+personal Keep takes effect on acknowledgment. A named or shared binding
+stays in the reviewed arrangement draft until Apply. Discard publishes
+nothing. If the conflict ends during a save, reconcile the request by
+its revision and idempotency key. A missing transient handle must never
+resolve to a newly arrived layer with the same name. On success retarget
+the pane by identity. Undo withdraws only the kept binding and reevaluates
+the current demand. The same conflict can still justify a temporary
+layer. Neither outcome removes an underlying page.
+
 ## From browsing to bodies
 
 Arrange shows a list of layers with source, count, rule, visibility and
@@ -189,7 +328,11 @@ its own cells from exclusion and let selected layers repel nonmembers.
 Cartography `forme_region.rs` currently validates one region with unique
 member IDs. It needs per-occurrence binding before the same member can
 be held differently in two layers. The collapsed stack would publish its
-own smaller bounds. Moving a boundary cannot add or remove members.
+own smaller bounds. Moving a boundary cannot add or remove Forme members. It can change
+the result of a separate field sampling that slot. Attribute that change
+to the layout. Keep draft results separate from committed membership.
+See the [citation desk](2026-12-01_graphshell_synthesis_plan.md#p5b-compose-fields-on-map)
+for keyed overlap, a remote receiving field and a moving probe.
 
 Compile the enabled pairs into adjacency lists. Partition disconnected
 components into independent solves. Connected layers share one coordinate
@@ -259,6 +402,22 @@ work per tick, reset and replay before retiring an existing effect.
 
 ## Acceptance checks
 
+- Trigger conflicting maps for three pages in one frame. Check two
+  temporary branches, six showings and no writes. Reverse map order,
+  add an unrelated page and repeat the tick. Verify stable identities.
+  Lose the overlap one page at a time. Keep one branch and check that
+  the membership still updates after exit. Separately freeze the sample
+  and verify its positions through reorder and reopen.
+- Switch from an occurrence at 320 to its match projected at 470.
+  Check the corrected screen point, unchanged zoom and unchanged world
+  coordinates. Try an absent match and an ambiguous one. Follow a trace
+  and cancel. Check focus, camera and the existing Forward choices.
+- Repeat the Date and Source example above with local, predicate,
+  matched-ID and projected-data bindings. Hide the sender and compare
+  with a revoked sender. Restore with a stale payload. Show one layer,
+  both and a separate pane. Verify unchanged physics until an explicit
+  cross-layer effect is enabled. One page can satisfy two exact maps
+  with separate bodies and one underlying resource.
 - Load an unlayered scene and sets of 1, 3, 4, 17 and 33 layers. Exercise
   the last pair and the first pair independently. Reorder, rename, reopen
   and confirm stable IDs. Detect truncation by deliberately aliasing bits.

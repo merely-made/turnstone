@@ -140,6 +140,9 @@ impl PaneDefinition {
     }
 
     pub fn legacy_content(&self) -> Option<PaneContent> {
+        if crate::controls::places::Role::parse(&self.id).is_some() {
+            return Some(PaneContent::Registered(self.kind_id()));
+        }
         self.content_factory.map(|factory| factory())
     }
 }
@@ -476,6 +479,18 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         capabilities(false, false, NONE),
         "turnstone.zoom-dial.config",
         "turnstone.zoom-dial.view",
+        PaneRenderer::Contributed,
+        None,
+        None
+    ),
+    pane!(
+        kind::personal_meres::PANE_KIND,
+        kind::personal_meres::LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(kind::personal_meres::SOURCE_SCHEMA)]),
+        PaneMultiplicity::PerSpaceAndSource,
+        capabilities(false, false, NONE),
+        "turnstone.personal-meres.config",
+        "turnstone.personal-meres.view",
         PaneRenderer::Contributed,
         None,
         None

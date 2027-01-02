@@ -1,5 +1,7 @@
 settle 30
 key escape
+resize 1100 760
+settle 6
 
 open mere://alpha
 settle 10
@@ -30,9 +32,11 @@ settle 10
 assert event pane-section-moved nodes
 capture 04_overmap_reordered
 
-click-row Recover
+assert node role:button Recover mere://beta
+click surface:overmap role:button Recover mere://beta
 settle 30
 assert event node-recovered
+assert no-node role:button Recover mere://beta
 capture 05_recovered_from_overmap
 
 log overmap composite receipt complete

@@ -264,11 +264,13 @@ pub struct ContentSlot {
     pub(crate) revision: u64,
     pub(crate) effects: Vec<PeltHostEffect>,
     pub(crate) visible: bool,
+    page_zoom: f32,
     glyph_runs: usize,
     semantic_keys: BTreeMap<(u64, u64, u64), SemanticChild>,
     semantic_child_tokens: BTreeMap<u64, cambium_rootstock::ProducerChildToken>,
 }
 mod reading;
+mod zoom;
 
 impl ContentSlot {
     pub fn glyph_runs(&self) -> usize {
@@ -297,6 +299,7 @@ impl ContentSlot {
         if !self.visible {
             return false;
         }
+        let input = self.document_input(input);
         let effect = self.content.input(input, 1.0);
         let changed = effect.redraw
             || effect.navigation.is_some()
@@ -322,7 +325,7 @@ impl ContentSlot {
         let changed = self
             .content
             .document_mut()
-            .is_some_and(|d| d.scroll_by(dx, dy));
+            .is_some_and(|d| d.scroll_by(dx / self.page_zoom, dy / self.page_zoom));
         if changed {
             self.revision = self.revision.wrapping_add(1);
         }
@@ -343,8 +346,8 @@ impl ContentSlot {
             WorkspaceRect {
                 x: 0.,
                 y: 0.,
-                width,
-                height,
+                width: width / self.page_zoom,
+                height: height / self.page_zoom,
             },
             1.,
         )? {
@@ -355,7 +358,7 @@ impl ContentSlot {
                     .iter()
                     .filter(|op| matches!(op, netrender::SceneOp::GlyphRun(_)))
                     .count();
-                Ok(scene)
+                Ok(self.zoomed_scene(scene, width, height))
             },
             _ => Err("This content needs the host's external surface compositor".into()),
         }
@@ -555,6 +558,7 @@ impl ContentHost {
             revision: 0,
             effects: Vec::new(),
             visible: false,
+            page_zoom: 1.,
             glyph_runs: 0,
             semantic_keys: BTreeMap::new(),
             semantic_child_tokens: BTreeMap::new(),

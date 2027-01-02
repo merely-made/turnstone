@@ -1,8 +1,8 @@
-use chirograph::{PresentationCodec, PresentationOffer, ProjectionSnapshot};
+use chirograph::{PresentationCodec, ProjectionSnapshot, SharedOffer};
 use sceno::InstanceId;
 use serde_json::{Value, json};
 
-pub fn decode_content(offer: &PresentationOffer, bytes: &[u8]) -> Option<Value> {
+pub fn decode_content(offer: &SharedOffer, bytes: &[u8]) -> Option<Value> {
     match offer.codec {
         PresentationCodec::PortableCardV1 => serde_json::from_slice(bytes).ok(),
         PresentationCodec::EditableTextV1 => Some(json!({"text": String::from_utf8_lossy(bytes)})),
@@ -10,14 +10,14 @@ pub fn decode_content(offer: &PresentationOffer, bytes: &[u8]) -> Option<Value> 
     }
 }
 
-pub fn is_readable(offer: &PresentationOffer) -> bool {
+pub fn is_readable(offer: &SharedOffer) -> bool {
     matches!(
         offer.codec,
         PresentationCodec::PortableCardV1 | PresentationCodec::EditableTextV1
     )
 }
 
-fn offers(snapshot: &ProjectionSnapshot, index: usize) -> &[PresentationOffer] {
+fn offers(snapshot: &ProjectionSnapshot, index: usize) -> &[SharedOffer] {
     snapshot
         .presentation
         .offers_for(InstanceId(index as u32))
@@ -26,7 +26,7 @@ fn offers(snapshot: &ProjectionSnapshot, index: usize) -> &[PresentationOffer] {
 
 pub fn digest(
     snapshot: &ProjectionSnapshot,
-    content: &mut dyn FnMut(&PresentationOffer) -> Option<Vec<u8>>,
+    content: &mut dyn FnMut(&SharedOffer) -> Option<Vec<u8>>,
 ) -> Value {
     let tables = &snapshot.scene.tables;
     let items: Vec<Value> = tables

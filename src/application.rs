@@ -93,6 +93,14 @@ impl Application {
     }
 
     pub fn available(&self, id: &str) -> bool {
+        if crate::controls::places::Role::parse(id).is_some() {
+            // Use the entry directly: tools() itself calls available().
+            let entry = &self.activation.entry;
+            let settings = crate::panes::kind::SETTINGS;
+            return entry.available(settings)
+                && (self.root() == settings
+                    || entry.workspace().tools.iter().any(|k| k == settings));
+        }
         self.activation.entry.available(id)
     }
 

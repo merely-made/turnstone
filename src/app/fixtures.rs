@@ -88,6 +88,7 @@ impl App {
             map_theme: Default::default(),
             diagnostic_inspection: None,
             shell: crate::shell_services::ShellServices::default(),
+            personal: crate::controls::personal::Personal::open(&data_root),
             data_root,
             sessions: crate::session::manifest_store::ManifestStore::new(),
             session_id,

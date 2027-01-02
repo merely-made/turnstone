@@ -1,6 +1,7 @@
 use super::*;
 use crate::action::Action;
 use crate::content::{ContentFacts, ContentLane};
+use crate::panes::named::history::menu::Direction;
 use crate::reading_view::ReadingState;
 
 fn fixture() -> (App, ReadTarget, ReadTarget) {
@@ -298,10 +299,10 @@ fn back_menu_jumps_only_the_chosen_showing_and_waits_for_one_commit() {
         commit(&mut app, view, path);
     }
     let before = app.live_document(target);
-    let rows = app.back_stops();
+    let rows = app.history_stops(Direction::Back);
     assert_eq!(rows.len(), 3, "{rows:?}");
     assert_eq!(rows[2].title, "https://live.test/a");
-    let effects = app.update(Action::BackTo(rows[2].clone()));
+    let effects = app.update(Action::HistoryTo(rows[2].clone()));
     assert_eq!(
         effects
             .iter()
@@ -315,13 +316,13 @@ fn back_menu_jumps_only_the_chosen_showing_and_waits_for_one_commit() {
     }));
     assert_eq!(app.live_document(target), before);
     assert!(app.content.surface_traversal_pending(view));
-    assert!(app.back_stops().is_empty());
+    assert!(app.history_stops(Direction::Back).is_empty());
     assert_eq!(
-        app.update(Action::BackTo(rows[1].clone())),
+        app.update(Action::HistoryTo(rows[1].clone())),
         vec![Effect::Redraw]
     );
     commit(&mut app, view, "a");
-    assert!(app.prior_addresses(view).is_empty());
+    assert!(app.history_addresses(view, Direction::Back).is_empty());
     assert!(
         app.update(Action::NavForward)
             .contains(&Effect::ControlContent {
@@ -341,16 +342,67 @@ fn back_menu_repeated_live_address_moves_the_cursor_without_fetching() {
     for path in ["b", "c", "a"] {
         commit(&mut app, view, path);
     }
-    let rows = app.back_stops();
+    let rows = app.history_stops(Direction::Back);
     assert_eq!(rows.len(), 3);
     assert_eq!(rows.last().unwrap().title, "https://live.test/a");
-    let effects = app.update(Action::BackTo(rows.last().unwrap().clone()));
-    assert!(!effects.iter().any(|e| matches!(e, Effect::ControlContent { .. })));
+    let effects = app.update(Action::HistoryTo(rows.last().unwrap().clone()));
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, Effect::ControlContent { .. }))
+    );
     assert!(!app.content.surface_traversal_pending(view));
     assert_eq!(app.live_document(target), source.member);
-    assert!(app.prior_addresses(view).is_empty());
-    assert!(app.update(Action::NavForward).contains(&Effect::ControlContent {
+    assert!(app.history_addresses(view, Direction::Back).is_empty());
+    assert!(
+        app.update(Action::NavForward)
+            .contains(&Effect::ControlContent {
+                node: view,
+                control: ContentControl::Navigate("https://live.test/b".into())
+            })
+    );
+}
+
+#[test]
+fn forward_menu_sends_one_navigation_and_does_not_move_before_commit() {
+    let (mut app, peer, target) = fixture();
+    let view = target.id();
+    for path in ["b", "c", "d"] {
+        commit(&mut app, view, path);
+    }
+    let back = app.history_stops(Direction::Back);
+    app.update(Action::HistoryTo(back[2].clone()));
+    commit(&mut app, view, "a");
+    let forward = app.history_stops(Direction::Forward);
+    assert_eq!(forward.len(), 3);
+    assert_eq!(forward[0].title, "https://live.test/b");
+    assert_eq!(forward[2].title, "https://live.test/d");
+    let effects = app.update(Action::HistoryTo(forward[2].clone()));
+    assert_eq!(
+        effects
+            .iter()
+            .filter(|e| matches!(e, Effect::ControlContent { .. }))
+            .count(),
+        1
+    );
+    assert!(effects.contains(&Effect::ControlContent {
         node: view,
-        control: ContentControl::Navigate("https://live.test/b".into())
+        control: ContentControl::Navigate(forward[2].title.clone())
     }));
+    assert_eq!(app.live_document(target), peer.member);
+    assert!(app.content.surface_traversal_pending(view));
+    for d in Direction::BOTH {
+        assert!(app.history_stops(d).is_empty());
+    }
+    commit(&mut app, view, "d");
+    assert!(app.history_stops(Direction::Forward).is_empty());
+    assert_eq!(app.live_document(peer), peer.member);
+    assert_eq!(app.history_stops(Direction::Back), back);
+    assert!(
+        app.update(Action::NavBack)
+            .contains(&Effect::ControlContent {
+                node: view,
+                control: ContentControl::Navigate("https://live.test/c".into())
+            })
+    );
 }

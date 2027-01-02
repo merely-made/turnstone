@@ -19,9 +19,15 @@ impl ApplicationHandler for Shell {
         self.service_audio(now);
         self.poll_engine_pack(now);
         let document_due = self.document_clock.poll_due(now);
+        let holding_frame = self.defer_file_wait_frame();
         if document_due {
             self.pump_visible_documents();
-            self.refresh_a11y_tree();
+            // A document timer can fire at display rate even when nothing
+            // changes. While an observer holds the frame, let the next paint
+            // publish it. Focus, action and actor wakes still refresh directly.
+            if !holding_frame {
+                self.refresh_a11y_tree();
+            }
         }
         let active = self.content_sessions.surface_count() > 0
             || self.shared_scenario.is_some()
@@ -38,7 +44,7 @@ impl ApplicationHandler for Shell {
             if let Some(window) = &self.window
                 && self.native_frames.wants(
                     window.id(),
-                    self.shared_scenario.is_some() || dirty.contains(&0),
+                    !holding_frame && (self.shared_scenario.is_some() || dirty.contains(&0)),
                 )
             {
                 window.request_redraw();
@@ -104,12 +110,30 @@ impl ApplicationHandler for Shell {
         #[cfg(feature = "audio")]
         let active = active || self.audio.has_recorder();
         let now = std::time::Instant::now();
-        if self.chrome.poll_back(now) { self.request_redraw(); }
+        if let Some(cmd) = self
+            .renderers
+            .settings
+            .values_mut()
+            .find_map(|p| p.poll_member(now))
+        {
+            self.invoke_named(cmd);
+            self.request_redraw();
+        }
+        if self.chrome.poll_history(now) {
+            if let Some(id)=self.chrome.take_held_command(){self.invoke_named(id);}
+            self.request_redraw();
+        }
         let deadline = self
             .surface_poll_clock
             .deadline(active, now)
             .into_iter()
-            .chain(self.chrome.back_deadline())
+            .chain(self.chrome.history_deadline())
+            .chain(
+                self.renderers
+                    .settings
+                    .values()
+                    .filter_map(|p| p.hold_deadline()),
+            )
             .chain(self.document_clock.deadline(now))
             .chain(std::iter::once(self.engine_pack_poll))
             .min()
@@ -250,6 +274,29 @@ impl ApplicationHandler for Shell {
                 crate::shell::ShellEvent::ResidentAddressAccepted(address) => {
                     self.act(Action::OpenAddress(address));
                 },
+                crate::shell::ShellEvent::NewSessionIn(origin, here) => {
+                    if origin == self.app.session_id {
+                        let effects = self.app.new_browsing_session_in(here);
+                        self.run_effects(effects);
+                    }
+                },
+                crate::shell::ShellEvent::ListSessions(origin, request) => {
+                    self.list_browsing_sessions(origin, request);
+                },
+                crate::shell::ShellEvent::OpenBoundSession(origin, here, session) => {
+                    if origin == self.app.session_id
+                        && crate::shared_sessions::SharedCopies::under(&self.app.data_root)
+                            .location(session) == Ok(Some(here))
+                    {
+                        self.act(Action::SwitchSession(session));
+                    }
+                },
+                #[cfg(feature = "authoring")]
+                crate::shell::ShellEvent::OpenNotebookNote(origin, address) => {
+                    if origin == self.app.session_id {
+                        self.act(Action::OpenAddress(address));
+                    }
+                },
                 crate::shell::ShellEvent::SaveResidentRevision(source) => {
                     self.act(Action::SummonContributedPane {
                         kind: crate::panes::PaneKindId::new(crate::resident_graph::PANE_KIND),
@@ -348,7 +395,7 @@ impl ApplicationHandler for Shell {
         }
         match event {
             WindowEvent::Focused(focused) => {
-                if !focused { self.chrome.cancel_back(); }
+                if !focused { self.chrome.cancel_history(); for p in self.renderers.settings.values_mut(){p.cancel_result_drag();} }
                 self.primary_focused = focused;
                 self.native_input_focus(0, focused);
                 self.refresh_a11y_tree();
@@ -417,7 +464,7 @@ impl ApplicationHandler for Shell {
             WindowEvent::PointerLeft {
                 kind: winit::event::PointerKind::Mouse,
                 ..
-            } => { self.chrome.cancel_back(); self.reset_surface_cursor(); },
+            } => { self.chrome.cancel_history(); self.reset_surface_cursor(); },
             WindowEvent::MouseWheel { delta, .. } => {
                 let (dx, dy) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x * WHEEL_PAN_SCALE, y * WHEEL_PAN_SCALE),
@@ -481,6 +528,10 @@ impl ApplicationHandler for Shell {
                     self.act(Action::OmnibarEdit(command));
                 }
             },
+            // Native invalidations can arrive independently of the scenario
+            // clock. Coalesce them, but never strand a queued GPU owner.
+            WindowEvent::RedrawRequested
+                if !self.native_frames.active() && self.defer_file_wait_frame() => {},
             WindowEvent::RedrawRequested => {
                 self.observe_physics_display_rate(false);
                 tracing::debug!(target: "turnstone::selfdrive", "begin render");

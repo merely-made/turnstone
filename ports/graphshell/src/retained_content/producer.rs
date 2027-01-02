@@ -265,7 +265,7 @@ impl TextureProducer for ContentProducer {
                     key,
                     role: ProducerRole::Group,
                     name,
-                    rect: [bounds.x, bounds.y, bounds.width, bounds.height],
+                    rect: [bounds.x, bounds.y, bounds.width, bounds.height].map(|v| v * slot.page_zoom),
                     actions,
                 });
             }
@@ -367,8 +367,8 @@ fn activate_semantic(slot: &mut ContentSlot, key: u64, action: &str) -> bool {
     };
     for state in [SessionButtonState::Pressed, SessionButtonState::Released] {
         slot.input(SessionInput::PointerButton {
-            x: point.point.x,
-            y: point.point.y,
+            x: point.point.x * slot.page_zoom,
+            y: point.point.y * slot.page_zoom,
             button: SessionPointerButton::Primary,
             state,
             modifiers: SessionModifiers::default(),

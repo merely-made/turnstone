@@ -30,7 +30,7 @@ impl App {
                 | Action::NavBack
                 | Action::NavForward
                 | Action::TabHistory(_)
-                | Action::BackTo(_)
+                | Action::HistoryTo(_)
                 | Action::Reload
                 | Action::Stop
         ) {
@@ -208,8 +208,17 @@ impl App {
             Action::FocusCard(command) => self.focus_card_command(command),
             Action::ShowConnection(command) => self.connection_command(command),
             Action::SelectScopeMere(id) => self.select_scope_mere(id),
-            Action::BackTo(stop) => self.back_to(stop),
+            Action::HistoryTo(stop) => self.history_to(stop),
             Action::TabHistory(forward) => self.tab_history(forward),
+            Action::HistoryMenu(forward) => {
+                self.personal.history(forward,self.navigation_origin());
+                vec![Effect::Redraw]
+            },
+            Action::CustomizeControls(id) => {
+                self.personal.edit(id);
+                self.summon_pane(crate::panes::PaneKindId::new(crate::panes::kind::SETTINGS))
+            },
+            Action::InvokeNamed(id) => self.control_request(id),
             Action::NavBack => self.history_command(false),
             Action::NavForward => self.history_command(true),
             Action::Reload => self.reload_focused(),
@@ -481,7 +490,7 @@ impl App {
             Action::SummonPane(kind) => self.summon_pane(kind),
             Action::ShowDownloads => self.show_overview_section("downloads"),
             Action::FocusMap => self.focus_workspace_map(),
-            Action::Activity(role, placement) => self.activity(role, placement),
+            Action::Activity(role, placement) => self.activity(&role.key(), placement),
             Action::SetWorkspaceMap(map) => self.set_workspace_map(map),
             Action::ReadGraphMember(member) => self.read_graph_member(member),
             Action::NavigateRelationship(target) => self.navigate_relationship(target),
@@ -511,6 +520,12 @@ impl App {
                 chosen,
             } => self.set_answer_selection(generation, expected, chosen),
             Action::OpenAnswers => self.open_answers(),
+            #[cfg(feature = "authoring")]
+            Action::ClipToNotebook { choose } => self.begin_notebook_clip(choose, false),
+            #[cfg(feature = "authoring")]
+            Action::ClipAndLink => self.begin_notebook_clip(false, true),
+            #[cfg(feature = "authoring")]
+            Action::ClipDestination { prompt, index } => self.choose_notebook_destination(prompt, index),
             Action::NewResearchNote => vec![Effect::CreateResearchNote {
                 generation: self.source_capture_generation,
             }],

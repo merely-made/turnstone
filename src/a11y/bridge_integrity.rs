@@ -11,7 +11,7 @@ fn a_contributed_tree_attaches_below_its_registered_pane() {
         .frisket
         .iter_leaves()
         .find_map(|(pane, content, _)| match content {
-            PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::SETTINGS => {
+            PaneContent::Registered(kind) if crate::controls::places::editor(kind.as_str()) => {
                 Some(pane)
             },
             _ => None,

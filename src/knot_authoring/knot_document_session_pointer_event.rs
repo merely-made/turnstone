@@ -167,6 +167,9 @@ impl KnotDocumentSession {
             .as_ref()
             .and_then(|c| c.initialize(&mut editor).err());
         let state = AuthoringState {
+            draft: Default::default(),
+            offer_wake: (!visiting).then(|| hub.review_wake.clone()),
+            offer_warning: None,
             editor,
             projection_target: opened.binding.target,
             last_intent: None,
@@ -204,7 +207,7 @@ impl KnotDocumentSession {
             state,
         );
         let session = Self {
-            clip_available: opened.binding.clip_action.payload_schema == KNOT_CLIP_INSERT_SCHEMA_V2,
+            clip_available: matches!(opened.binding.clip_action.payload_schema.as_str(), KNOT_CLIP_INSERT_SCHEMA_V2 | chirograph::KNOT_CLIP_INSERT_SCHEMA_V3),
             hub,
             registration: opened.registration,
             address,

@@ -291,10 +291,10 @@ fn opening_a_named_layout_restores_the_hidden_publisher_not_the_intervening_map(
     app.update(Action::OpenAddress("https://named.test/read".into()));
     app.update(Action::OpenInWorkbench);
     let read = app.focused_read_target().unwrap();
-    app.update(Action::Activity(kind::INSPECTOR, Base));
+    app.update(Action::Activity(kind::INSPECTOR.into(), Base));
     let inspect = app.active_pane.unwrap();
     save_with_opening(&mut app, Opening::Activity(kind::INSPECTOR.to_owned()));
-    app.update(Action::Activity(kind::GRAPH, Base));
+    app.update(Action::Activity(kind::GRAPH.into(), Base));
     let map = app.active_pane.unwrap();
     assert_eq!(app.primary_publisher(), Some(map));
     app.update(Action::NamedArrangement(Command::Open("Notes".into())));

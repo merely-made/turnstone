@@ -82,6 +82,28 @@ The sender looks for changes every three seconds. It is off when
 `TURNSTONE_ROOT` points somewhere else, so a test run never reaches a person's
 own sessions.
 
+### Which Mere holds the session
+
+The [personal Meres decisions](https://github.com/merely-made/graphshell/blob/main/design_docs/graphshell_docs/implementation_strategy/2027-01-01_personal_meres_plan.md#decisions)
+apply here (D2, D3, D11 and D19). **Open Meres and joint tools** opens the
+shared viewer on the current page or Map selection. Browsing a different Mere
+does not move the open session. **New browsing session here** binds the new
+folder before it can upload. **Show browsing sessions here** finds existing
+sessions through the same sender without changing its working connection or
+sending trash changes. Changing the default affects new work only.
+**Open notebook here** asks Knot's provider for its notes. An open editor and
+each clip keep their provider, full address and revision independently of the
+Map's location.
+
+The sender records the exact persona and Mere in a private
+`shared-sessions/<uuid>.mere` file. The working copy checks the address
+separately from the shared graph. Returning to an older shared session requires
+its existing ID in the original personal partition. If the address or grant
+is missing, keep the local folder and wait rather than send to a different
+Mere. A queued clip or saved source uses its **originating session** even
+after the user switches Maps. Discovery skips a local folder belonging to a
+different Mere.
+
 ### Saving sends the difference between two graphs
 
 `difference(held, wanted)` in Graphshell's graph crate returns the edits that

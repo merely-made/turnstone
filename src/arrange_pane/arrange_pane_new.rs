@@ -12,6 +12,7 @@ impl ArrangePane {
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = ArrangeState {
+            deck:Default::default(),
             choice: Choice {
                 named: Default::default(),
                 minimums: Default::default(),
@@ -111,6 +112,9 @@ impl ArrangePane {
     }
 
     pub(crate) fn sync_for_pane(&mut self, app: &App, pane: crate::panes::PaneId) {
+        if !self.runner.state().deck.personal.same_profile(&app.personal){
+            self.runner.update(|s|s.deck.personal=app.personal.clone());
+        }
         self.sync_choice(Choice::for_graph(app, app.graph_for_pane(pane)));
     }
 

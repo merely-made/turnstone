@@ -1,5 +1,7 @@
 settle 30
 key escape
+resize 1100 760
+settle 6
 
 open https://www.iana.org/
 settle 40

@@ -1,5 +1,5 @@
 [package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 name = "graphshell"
 version = "0.0.2"
 edition.workspace = true
@@ -187,7 +187,7 @@ graphshell-host = { version = ">=0.0.2", git = "https://github.com/merely-made/g
 chirograph.workspace = true
 kernel = { workspace = true, optional = true }
 mere = { workspace = true, optional = true }
-oxrdf = { version = "0.3", optional = true }
+oxrdf = { workspace = true, optional = true }
 cartography = { workspace = true, features = ["canvas"], optional = true }
 pictograph = { workspace = true, optional = true }
 mere-overmap = { workspace = true, optional = true }

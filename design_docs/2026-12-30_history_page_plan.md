@@ -1,8 +1,8 @@
 # History page
 
-**Status, 2026-12-30:** Landed. [Synthesis](2026-12-01_graphshell_synthesis_plan.md) D129.
+**Status, 2026-12-30:** Landed. [Synthesis](2026-12-01_graphshell_synthesis_plan.md) D133.
 
-`Ctrl+T` opens a host-drawn history page ([synthesis](2026-12-01_graphshell_synthesis_plan.md) D129): the Omnibar as its address bar, the last trail drawn as a small branching graph, pages left unfinished, and pages the reader keeps coming back to. It spans all sessions of the active persona by default, with a switch on the page and in Settings to narrow it to the current session. Opening and closing it leaves no node, visit, tile, layout entry, trace event, or network request.
+`Ctrl+T` opens a host-drawn history page ([synthesis](2026-12-01_graphshell_synthesis_plan.md) D133): the Omnibar as its address bar, the last trail drawn as a small branching graph, pages left unfinished, and pages the reader keeps coming back to. It spans all sessions of the active persona by default, with a switch on the page and in Settings to narrow it to the current session. Opening and closing it leaves no node, visit, tile, layout entry, trace event, or network request.
 
 Proposals built in this slice and not ruled by Mark (kept configurable or isolated so they remain easy to change):
 
@@ -23,7 +23,7 @@ Proposals built in this slice and not ruled by Mark (kept configurable or isolat
 
 ## Findings
 
-- 2026-12-30: `turnstone` `main` moved one commit past the brief's `7a474a7f` baseline to `cec5003e` (*Show tab pages and doubled arrangement steps in the Back menu*), which took synthesis decision `D128`. The history page ruling takes `D129`. `mere` (`99aea2b7f`), `graphshell` (`962943a2a`), `eidetic` (`b1706ba`), and `inker` (`92a08e1`) match the brief's baseline commits.
+- 2026-12-30: `turnstone` `main` moved one commit past the brief's `7a474a7f` baseline to `cec5003e` (*Show tab pages and doubled arrangement steps in the Back menu*), which took synthesis decision `D128`. The history page ruling took `D129`, and became `D133` on 2027-01-01 because `main` had since used `D129` to `D132`. `mere` (`99aea2b7f`), `graphshell` (`962943a2a`), `eidetic` (`b1706ba`), and `inker` (`92a08e1`) match the brief's baseline commits.
 - 2026-12-30: `Graph::remove_node` in `graphshell/host/crates/incipit/graph/src/graph/operations.rs` removes a node from `inner`, `url_to_nodes`, and `facets`, but leaves its `NodeTrail` in `SharedNavigationMemory`. The digest reader must intersect trail owners with live node IDs in `Graph` or `ProfiledGraphSnapshot` (and exclude `App::removed` in the open session) so deleted and recycled pages never appear without opening another session's `bin` store.
 - 2026-12-30: `Command::Forget` in [sites.rs](../src/app/sites.rs) clears `SiteSettings`, cookies, `PageCache`, `PageStore`, and `WebPolicyService` while keeping Map nodes in place and writing no forgotten-site marker. Recording a device-local `forgotten-sites.json` timestamp map under the profile root lets the history page hide visits and unfinished entries from forgotten sites across all sessions without mutating saved session graphs, and lets later visits to the site reappear naturally.
 - 2026-12-30: `App::focus_after_omnibar` in [context_palette.rs](../src/app/palette/context_palette.rs) falls back to the default graph pane whenever `omnibar.context` is `None`. Remembering the pre-`Ctrl+T` `FocusTarget` and `active_pane` on the transient history page state restores focus and selection identically on `Escape`.
@@ -35,8 +35,9 @@ Proposals built in this slice and not ruled by Mark (kept configurable or isolat
 
 ## Progress
 
-- 2026-12-30: Recorded synthesis `D129`, created the history page plan, indexed it in `DOC_README.md`, and updated `docs/navigation_and_settings.md`.
+- 2026-12-30: Recorded synthesis `D133` (first numbered `D129`), created the history page plan, indexed it in `DOC_README.md`, and updated `docs/navigation_and_settings.md`.
 - 2026-12-30: Landed Phase 1 (`pandect::HistoryPageSettings` on `ApplicationSettings` in `mere`) and Phase 2 (`Graph::navigation` read-only accessor in `graphshell`).
 - 2026-12-30: Landed Phases 3–5 in `turnstone` (history page state, Read-pane and workspace-overlay hosts, Escape invariance, off-thread session digest cache, Last trail graph and screen-reader visit list, frecency-scored Keep coming back to, device-local forgotten-site filtering, reading progress and Done persistence for `ReaderDocumentSession`, `SmolwebDocumentSession`, and `LiveryDocumentSession`).
 - 2026-12-30: Landed Phase 6 (`scenarios/history_page.scn` verified headed with zero capture errors alongside `address_line.scn` and `browser_chords.scn`, plus 10,200-page timing verification).
 - 2026-12-30: Reviewed `origin/synthesis-drawer` in `mere` and `origin/synthesis-merge` in `turnstone`; reused chronological referrer-preserving `BrowsingTrace` construction with `with_titles` (`access_import.rs` / `access_store.rs`), `incipit::trail::short_url` untitled display (`sections.rs`), `www.`-stripped host labels (`provenance_chip.rs`), and shipped-as-unset numeric settings (`settings_provider/drawer.rs`).
+- 2027-01-01: Merged `main`, renumbered the ruling to `D133`, and compared the graph in the `Ctrl+T` and `Escape` test at one fixed snapshot time.

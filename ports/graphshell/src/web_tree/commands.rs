@@ -158,6 +158,17 @@ pub(super) fn catalog(page: &TreePage) -> CommandSet {
             );
         }
     }
+    #[cfg(feature = "product")]
+    if let Some(product) = &page.product {
+        for c in product
+            .control_catalog()
+            .commands()
+            .iter()
+            .filter(|c| personal::handles(&c.id))
+        {
+            set.register(c.clone());
+        }
+    }
     set
 }
 
@@ -259,6 +270,12 @@ pub(super) fn run(page: &mut TreePage, id: &str) {
     };
     if let Some(reason) = &command.disabled_reason {
         page.commands.last = reason.clone();
+        return;
+    }
+    #[cfg(feature = "product")]
+    if personal::handles(id) {
+        close(page);
+        page.invoke_control(id);
         return;
     }
     #[cfg(feature = "product")]

@@ -19,6 +19,7 @@ impl InspectorPane {
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = InspectorState {
+            deck:Default::default(),
             actions: None,
             action_draft: None,
             action_inputs: Vec::new(),
@@ -208,6 +209,7 @@ impl InspectorPane {
             .map(|reason| format!("; Save source unavailable: {reason}"))
             .unwrap_or_default();
         self.runner.update(|state| {
+            state.deck.personal=app.personal.clone();
             let same_offer = match (&state.actions, &actions) {
                 (Some((old_source, old_admission, old)), Some((source, admission, new))) => {
                     old_source == source
@@ -288,24 +290,7 @@ impl InspectorPane {
         if !selector.matches_surface("inspector") {
             return Ok(None);
         }
-        let dom = self.dom.borrow();
-        if !self.layout.has_current_snapshot(&dom) {
-            return Err("retained Inspector snapshot is unavailable or stale");
-        }
-        let mut point = None;
-        for node in self.layout.matching_nodes(&dom, selector) {
-            let Some((x, y, width, height)) = self.layout.visible_rect(&dom, node) else {
-                continue;
-            };
-            if width <= 0.0 || height <= 0.0 {
-                continue;
-            }
-            if point.is_some() {
-                return Err("multiple visible Inspector targets match the selector");
-            }
-            point = Some((x + width / 2.0, y + height / 2.0));
-        }
-        Ok(point)
+        self.inline_selector(selector)
     }
 
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<InspectorIntent> {

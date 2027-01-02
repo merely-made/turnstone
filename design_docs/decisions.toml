@@ -1,5 +1,30 @@
 schema = 1
 
+[decisions."authoring-commands D1"]
+title = "Compound notebook command (Mark, 2026-12-30)"
+source = "design_docs/2026-12-30_authoring_commands_plan.md"
+area = "The stack"
+summary = "Keep the single-owner options and offer a separately reviewed citation link."
+draws_on = ["graphshell:common-authoring D4"]
+plans = ["authoring-commands"]
+
+[decisions."authoring-commands D2"]
+title = "Partial save (Mark, 2026-12-30)"
+source = "design_docs/2026-12-30_authoring_commands_plan.md"
+area = "The stack"
+summary = "Wait for complete owner evidence before adding the graph relation."
+draws_on = ["authoring-commands D1", "graphshell:common-authoring D3"]
+plans = ["authoring-commands"]
+
+[decisions."authoring-commands D3"]
+title = "Browser destination (Mark, 2027-01-01)"
+source = "design_docs/2026-12-30_authoring_commands_plan.md"
+area = "authoring"
+summary = "Give web clips a browser-local Knot owner distinct from desktop pairing and private graph quotations."
+draws_on = ["graphshell-synthesis D69"]
+amends = ["authoring-commands D1"]
+plans = ["authoring-commands"]
+
 [decisions."browser-graph-actions D1"]
 title = "Reopen a saved graph revision in its workspace pane (Mark, 2026-12-02)"
 source = "design_docs/2026-12-02_browser_graph_actions_plan.md"
@@ -1066,6 +1091,38 @@ amends = ["graphshell-synthesis D127"]
 plans = ["graphshell-synthesis"]
 
 [decisions."graphshell-synthesis D129"]
+title = "Mirror the Back menu on Forward (Mark, 2026-12-30)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Mirror the history menu on Forward"
+draws_on = ["graphshell-synthesis D127", "graphshell-synthesis D128"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D130"]
+title = "Expand a Forme into a working layout (Mark, 2026-12-31)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Expand a compact Forme on Map to arrange and use the same tiles and stacks as Read."
+draws_on = ["graphshell-synthesis D65", "graphshell-synthesis D70", "graphshell-synthesis D74", "graphshell-synthesis D124"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D131"]
+title = "Keep a live arrangement or freeze one sample (Mark, 2026-12-31)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Keep live layer rules or explicitly freeze the current members and positions."
+draws_on = ["graphshell-synthesis D65", "graphshell-synthesis D66", "graphshell-synthesis D68"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D132"]
+title = "Navigate layers around a selected page (Mark, 2026-12-31)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Anchor layer changes on the selected page or preserve the current camera."
+draws_on = ["graphshell-synthesis D65", "graphshell-synthesis D127", "graphshell-synthesis D130"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D133"]
 title = "Ctrl+T opens the history page across all sessions, with a switch for the current one (Mark, 2026-12-30)"
 source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
 area = "chrome"
@@ -1270,3 +1327,18 @@ source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
 area = "user agent"
 summary = "an on-disk page cache per profile, split by visited site, 320 MB by default, with a button that clears it and cookies"
 draws_on = ["user-agent-taxonomy D18", "user-agent-taxonomy D20"]
+
+[decisions."user-agent-taxonomy D28"]
+title = "A verified click under each new-window setting (Mark, 2026-12-31)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "Ask offers link actions, Open them hosts a verified live child, Block suppresses requests"
+draws_on = ["user-agent-taxonomy D20"]
+amends = ["user-agent-taxonomy D11"]
+
+[decisions."user-agent-taxonomy D29"]
+title = "Browser extensions are in scope again (Mark, 2027-01-02)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "browser extensions are in scope again beside the built-in filter lists"
+amends = ["user-agent-taxonomy D21"]

@@ -189,10 +189,9 @@ impl ManifestStore {
                 "ManifestStore::move_to_trash called with no bound root",
             )
         })?;
-        let removed_in_memory = self.remove(id).is_some();
         let source = root.join(id.as_uuid().to_string());
-        if !source.exists() {
-            return Ok(removed_in_memory);
+        if !source.try_exists()? {
+            return Ok(self.remove(id).is_some());
         }
         let trash_root = root.join(TRASH_DIR);
         fs::create_dir_all(&trash_root)?;
@@ -207,6 +206,7 @@ impl ManifestStore {
             target
         };
         fs::rename(&source, &target)?;
+        self.remove(id);
         Ok(true)
     }
 

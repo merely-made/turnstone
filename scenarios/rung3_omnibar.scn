@@ -8,12 +8,13 @@ capture 01_two_nodes
 omnibar find
 type alp
 assert omnibar open
-assert suggestions >= 1
+assert snap suggestions ~ alpha
 capture 02_find_lane
 key left
 key left
 capture 02b_caret_mid_text
 key end
+key down
 key enter
 assert omnibar closed
 assert focused alpha

@@ -162,6 +162,7 @@ cargo check -p turnstone --lib --target wasm32-unknown-unknown
 Set-Location ports/graphshell/web
 cargo build -p graphshell-web --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir pkg "$env:CARGO_TARGET_DIR\wasm32-unknown-unknown\debug\graphshell_web.wasm"
+node scripts/package-authoring.mjs
 python -m http.server 8080 --bind 127.0.0.1
 ```
 
@@ -171,6 +172,25 @@ Reload at the same origin, open Search and type the same address to find
 the saved entry. **Open in a browser tab** sends an HTTP(S) destination to
 the enclosing browser. Saving an address does not capture the page body.
 To exercise the fallback append `?render_backend=webgl2` to the app URL.
+
+**Notebook tools.** Build [Graphshell's browser authoring package](https://github.com/merely-made/graphshell/tree/main/host/crates/script/authoring-host/web)
+before running the packaging command above. It reads the sibling checkout
+or accepts its authoring `web` folder as an argument. It copies the joint
+component, local translator, licenses and reviewed bindings to
+`pkg/authoring/` for the full Turnstone product. The read-only viewer
+does not need these assets. Serve the package on HTTPS or loopback with
+the execution and translation worker CSP headers shown in
+[the browser runner](web/tests/run-personal-controls.py). The first visit
+must reach **Available offline** before disconnecting.
+
+Open **Panes → Open Knot notebook**. In an editable note, select text and
+choose **Use selection as context**. Select a different passage and choose
+**Review joint edit**. A saved, unchanged note can supply context while
+editing another note in the same local notebook. Choose the bundled tool
+or import a raw joint component, then inspect both selections before giving
+access. Only the editable selection can change. **Undo** works in the note;
+**Save note** remains a separate action. The tool cache excludes notebook
+contents and imported files.
 
 **Using the workbench.** Choose **Map** or **Read** on the activity rail.
 Under **Panes**, choose **Read beside Map** or **Stack Map and Read**.

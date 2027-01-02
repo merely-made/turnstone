@@ -217,6 +217,7 @@ fn kind(destination: Destination) -> &'static str {
         Destination::Image => "Image",
         Destination::Script => "Script",
         Destination::Worker => "Worker",
+        Destination::Report => "Report",
         Destination::Style => "Style sheet",
         Destination::Font => "Font",
         Destination::Audio | Destination::Video => "Sound or video",

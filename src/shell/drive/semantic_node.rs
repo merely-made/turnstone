@@ -1,7 +1,7 @@
 use super::*;
 
 impl Shell {
-    pub(super) fn assert_semantic_node(&mut self, args: &str) -> Result<(), String> {
+    pub(super) fn assert_semantic_node(&mut self, args: &str, expected: bool) -> Result<(), String> {
         let (slot, selector) = if let Some(args) = args.strip_prefix("window:") {
             let (slot, selector) = args
                 .split_once(char::is_whitespace)
@@ -36,13 +36,19 @@ impl Shell {
                 .ok_or("assert node window is absent")?
                 .a11y_forest
         };
-        let found = crate::a11y::forest_nodes(forest.published_forest()).into_iter().any(|observation| {
+        let nodes = crate::a11y::forest_nodes(forest.published_forest());
+        if nodes.is_empty() {
+            return Err("assert node requires a published accessibility tree".into());
+        }
+        let found = nodes.into_iter().any(|observation| {
             let node = observation.node;
             matches_node(&selector, node) && value.is_none_or(|value| node.value() == Some(value))
         });
-        found
-            .then_some(())
-            .ok_or_else(|| format!("assert node {args}: no matching node"))
+        match (expected, found) {
+            (true, false) => Err(format!("assert node {args}: no matching node")),
+            (false, true) => Err(format!("assert no-node {args}: matching node present")),
+            _ => Ok(()),
+        }
     }
 
     pub(super) fn content_selector_target(

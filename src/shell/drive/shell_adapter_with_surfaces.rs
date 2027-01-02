@@ -79,7 +79,7 @@ impl Shell {
                         }
                     },
                     Some(PaneContent::Registered(kind))
-                        if kind.as_str() == crate::panes::kind::SETTINGS =>
+                        if crate::controls::places::editor(kind.as_str()) =>
                     {
                         if let Some(pane) = self.renderers.settings.get(&id) {
                             guards.push(("settings", rect, pane.dom_ref()));
@@ -194,73 +194,6 @@ impl Shell {
                     }),
                     _ => taproot::SelectorTarget::Miss,
                 }
-            },
-            Some("workbench") => self.retained_pane_selector_target(selector),
-            Some("settings") => {
-                let plan = self.surface_plan();
-                let mut selected = None;
-                for surface in &plan {
-                    let crate::surface::SurfaceKind::Pane(id) = surface.kind else {
-                        continue;
-                    };
-                    if !matches!(self.pane_content(id), Some(PaneContent::Registered(kind))
-                        if kind.as_str() == crate::panes::kind::SETTINGS)
-                    {
-                        continue;
-                    }
-                    let Some(pane) = self.renderers.settings.get(&id) else {
-                        continue;
-                    };
-                    let point = match pane.selector_point(selector) {
-                        Ok(Some((x, y))) => (surface.rect.x + x, surface.rect.y + y),
-                        Ok(None) => continue,
-                        Err(_) => return taproot::SelectorTarget::Miss,
-                    };
-                    if crate::surface::hit_test(&plan, self.app.focus, point.0, point.1)
-                        .is_none_or(|hit| hit.id != surface.id)
-                        || selected.is_some()
-                    {
-                        return taproot::SelectorTarget::Miss;
-                    }
-                    selected = Some(taproot::Hit {
-                        surface: "settings",
-                        point,
-                    });
-                }
-                selected.map_or(taproot::SelectorTarget::Miss, taproot::SelectorTarget::Hit)
-            },
-            Some("inspector") => {
-                let plan = self.surface_plan();
-                let mut selected = None;
-                for surface in &plan {
-                    let crate::surface::SurfaceKind::Pane(id) = surface.kind else {
-                        continue;
-                    };
-                    if self.pane_content(id) != Some(PaneContent::Inspector) {
-                        continue;
-                    }
-                    let Some(pane) = self.renderers.inspector.get(&id) else {
-                        continue;
-                    };
-                    let point = match pane.selector_point(selector) {
-                        Ok(Some((x, y))) => (surface.rect.x + x, surface.rect.y + y),
-                        Ok(None) => continue,
-                        Err(_) => return taproot::SelectorTarget::Miss,
-                    };
-                    if crate::surface::hit_test(&plan, self.app.focus, point.0, point.1)
-                        .is_none_or(|hit| hit.id != surface.id)
-                    {
-                        return taproot::SelectorTarget::Miss;
-                    }
-                    if selected.is_some() {
-                        return taproot::SelectorTarget::Miss;
-                    }
-                    selected = Some(taproot::Hit {
-                        surface: "inspector",
-                        point,
-                    });
-                }
-                selected.map_or(taproot::SelectorTarget::Miss, taproot::SelectorTarget::Hit)
             },
             Some("contributed") => match self.contributed_selector(selector) {
                 Ok(target) => target

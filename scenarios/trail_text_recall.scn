@@ -8,7 +8,7 @@ settle 60
 omnibar find
 type /notes/7
 settle 40
-assert suggestions == 1
+assert suggestions == 2
 assert snap suggestions ~ Field notes
 capture 00_address_history_remains_searchable
 key escape
@@ -18,7 +18,7 @@ omnibar find
 type hagioscope
 settle 40
 assert suggestions == 1
-assert snap suggestions == no matching nodes; enter an address
+assert snap suggestions == web hagioscope (no provider)
 capture 01_first_body_term_not_retained
 key escape
 settle 10
@@ -26,7 +26,7 @@ omnibar find
 type parbuckle
 settle 40
 assert suggestions == 1
-assert snap suggestions == no matching nodes; enter an address
+assert snap suggestions == web parbuckle (no provider)
 capture 02_second_body_term_not_retained
 key escape
 settle 10

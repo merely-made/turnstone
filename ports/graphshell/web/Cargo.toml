@@ -1,5 +1,5 @@
 [package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 name = "graphshell-web"
 version = "0.1.0"
 edition = "2024"
@@ -26,13 +26,17 @@ presentation-webgl2 = ["cambium-web/webgl"]
 page-controls = []
 without-scenarios = []
 without-table-layout = ["genet-render/without-table-layout"]
-product = ["graphshell-host/service-query", "mere/query", "dep:turnstone", "physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "graphshell/page-links", "graphshell/smolweb", "graphshell/signed-clips", "dep:page-load", "dep:mere-lanes", "dep:gather"]
+product = ["serde/rc", "dep:script-engine-api", "dep:script-didge", "dep:didgeridoo", "dep:knot-document", "graphshell-host/service-query", "mere/query", "dep:turnstone", "physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "graphshell/page-links", "graphshell/smolweb", "graphshell/signed-clips", "dep:page-load", "dep:mere-lanes", "dep:gather"]
 applets = ["graphshell/applets", "muniment/indexeddb"]
 remote = ["graphshell/webrtc-browser", "dep:mere-overmap", "dep:mere-view", "dep:futures-channel", "dep:futures-util"]
 canvas-gpu = ["graphshell/canvas-gpu", "cartography/gpu", "graphshell-host/board-gpu"]
 image-decode = ["genet-render/image-decode", "taproot/image-decode", "cambium-rootstock/image-decode", "mandrake/image-decode", "cambium-web/image-decode", "graphshell/image-decode", "cartography/image-decode"]
 
 [dependencies]
+script-engine-api = { git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, optional = true }
+script-didge = { git = "https://github.com/merely-made/inker.git", branch = "main", optional = true }
+didgeridoo = { git = "https://github.com/merely-made/didgeridoo", branch = "main", default-features = false, optional = true }
+knot-document = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", default-features = false, optional = true }
 turnstone = { path = "../../..", optional = true, default-features = false }
 mere-view = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional=true }
 platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["workspace-editor"], optional = true }
@@ -212,21 +216,11 @@ wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main
 netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 netrender_device = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 # house patches --from https://github.com/merely-made/mere.git
-oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxsdatatypes = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-sparesults = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-spareval = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-spargebra = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-sparopt = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 # end house patches
 
 
 [workspace.package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 
 [workspace.lints.clippy]
 missing_errors_doc = "warn"

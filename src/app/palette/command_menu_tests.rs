@@ -73,7 +73,11 @@ fn a_bare_lane_shows_context_then_kept_then_all_commands() {
     expected.extend(
         DEFAULT_KEPT_COMMANDS
             .iter()
-            .map(|id| cambium::catalogue::label(id).unwrap_or(*id).to_string()),
+            .map(|id| match *id {
+                "turnstone:toggle-node-content" => "Toggle live content",
+                "turnstone:open-in-workbench" => "Open in tile",
+                _=>cambium::catalogue::label(id).unwrap(),
+            }.to_string()),
     );
     expected.push(ALL_COMMANDS_ROW.to_string());
     assert_eq!(labels(&lane), expected);
@@ -115,8 +119,8 @@ fn keeping_and_dropping_change_the_lane_and_save() {
     assert!(labels(&lane(&app, "", false, 100)).contains(&"Reseed layout"));
     assert_eq!(
         app.command_choices.added,
-        ["Reseed layout"],
-        "a host-owned id is its label"
+        ["turnstone:reseed-layout"],
+        "a host-owned command has a stable key independent of its caption"
     );
 
     app.toggle_command_kept("Fit to view");
@@ -158,7 +162,7 @@ fn a_command_run_from_the_palette_becomes_recent() {
         .position(|row| matches!(row, Suggestion::Act { label, .. } if label == "Reseed layout"))
         .expect("search finds it");
     app.update(Action::OmnibarCommitRow(selected));
-    assert_eq!(app.command_choices.recent, ["Reseed layout"]);
+    assert_eq!(app.command_choices.recent, ["turnstone:reseed-layout"]);
     let lane = lane(&app, "", false, 100);
     let position = |label: &str| labels(&lane).iter().position(|row| *row == label);
     assert!(
@@ -222,7 +226,7 @@ fn the_highlighted_command_toggles_with_ctrl_d() {
         .position(|row| matches!(row, Suggestion::Act { label, .. } if label == "Reseed layout"))
         .unwrap();
     app.update(Action::OmnibarToggleKeepSelected);
-    assert_eq!(app.command_choices.added, ["Reseed layout"]);
+    assert_eq!(app.command_choices.added, ["turnstone:reseed-layout"]);
     assert!(app.omnibar.open, "keeping does not run or close");
 }
 
@@ -311,7 +315,10 @@ fn shared_verbs_register_under_catalogue_ids() {
         assert_eq!(command.category, catalogue::namespace(id));
         assert_eq!(catalog.id_of(&command.label), Some(id));
     }
-    assert_eq!(catalog.id_of("Reseed layout"), Some("Reseed layout"));
+    assert_eq!(
+        catalog.id_of("Reseed layout"),
+        Some("turnstone:reseed-layout")
+    );
     assert!(
         app.available_actions()
             .iter()
@@ -426,4 +433,17 @@ fn runtime_panes_with_one_label_are_both_offered() {
         );
         crate::panes::remove_runtime_pane(id);
     }
+}
+
+#[test]
+fn previous_label_choices_survive_the_catalogue_upgrade_once() {
+    let mut old = cambium::CommandChoices::default();
+    old.added = vec!["Reseed layout".into(), "turnstone:reseed-layout".into()];
+    old.recent = vec!["Open zoom dial".into(), "view:fit".into()];
+    old.removed = vec!["Open in tile".into()];
+    let updated = super::migrate_choices(old);
+    assert_eq!(updated.added, ["turnstone:reseed-layout"]);
+    assert_eq!(updated.recent, ["pane:zoom-dial", "view:fit"]);
+    assert_eq!(updated.removed, ["turnstone:open-in-workbench"]);
+    assert_eq!(super::migrate_choices(updated.clone()), updated);
 }

@@ -159,3 +159,81 @@ the local lock. After the headed runs, `cargo update --offline -p mere-edit
 b1706ba3 and Mere 8b6e5519). The Shex source tree was identical. The edit
 crate added APIs. The native feature suite passed again with that lock
 (2,177 passed, 30 ignored; `converged-suite.log`).
+
+## 2026-12-30: D7 scenario behavior
+
+Replayed the 42 scripts with non-lint failures after the December 29
+survey. One primary cause per original message, including cascades:
+
+- 96 stale assertions or driver actions. Use the current view intent
+  for folds, physical coordinates for gestures and the displayed controls
+  for viewer choice, rail focus and refusal messages.
+- 64 missing or wrong inputs. Serve the pages, typed records and network
+  services locally. Exercise the real engine-pack installer and synthetic
+  test custody. Run the mixed Servo case on macOS, not a Windows fallback.
+- 23 symptoms of product faults. Refresh a clean choice binding when
+  Workshop adds a theme, preserve writer exclusion through trash moves,
+  publish frozen lists and actionable section rows, and resolve singleton
+  drag handles in the same coordinates as the hit test. In the rerun,
+  give each Reader document root its own local viewport if unmeasured.
+
+O-PC: 41 scripts, 183 nonblank captures with paired lint markers, zero
+findings. The separate Workshop reports cover three captures with zero
+faults and zero waivers. Two distinct visits and two authored frame
+memberships survived the trail save. The Reader views shared one source
+at widths 629 and 409, scrolled independently to 80 and 120, and the
+survivor retained its identity and position. Default library tests:
+2,121 passed, 20 ignored. With `sky,authoring,audio`: 2,206 passed, 30
+ignored. Feature Clippy passed with warnings. Manifest pins unchanged.
+
+iMac-M4: the authored Servo script passed with four nonblank captures.
+A separate instrumented run, after adding host observations for mounted
+producer lifetimes, reported 17 missing bounds at each of four captures.
+They are the same Servo graft, nine descendants of hidden content and
+seven text runs per frame. Servo 0.9 does not supply text-run boxes.
+Keep the diagnostic visible; do not substitute parent geometry for text.
+
+O-PC evidence: `Code/testing/turnstone/2026-12-30-scenarios/`, in
+`classification.json`, `diag4/`, `diag5/`, `authored-final/` and
+`mac-integrated/`. iMac-M4 has the native captures and tree probes under
+the same relative evidence root. Original failures are preserved.
+
+## 2026-12-30: Servo text geometry
+
+Native Metal, iMac-M4. `cue_ui_mixed.scn` repeated the same 17 reports
+at Inspector, primary, mixed retained and mixed native. Count each
+producer-local node once, not once per capture. The graft and guest
+have separate node number spaces.
+
+| Nodes in the baseline | Classification | Correction |
+| --- | --- | --- |
+| Graft 1 | False positive | Check the mounted guest, not a transparent join. |
+| Guest 3–11 | False positives | Guest 1 hides these descendants. Carry visibility on the structural walk. |
+| Guest 17, 27, 28, 32, 33, 34 | Missing geometry | Use the document-space union of the run's own line fragments. |
+| Guest 19 | Spurious exposed text | Line layout discarded a collapsed newline. Hide that run, not preserved spaces. |
+
+With the old checker, adding the six rectangles took 17 reports to 11.
+A temporary snapshot field confirmed hidden ancestry. Removing collapsed
+whitespace took 11 to 10 on the additional wrapping fixture. Cambium
+`177190bf` corrected those ten checker reports. Its planted guest still
+fails when visible text or a control loses bounds. The Servo dependency
+remains 0.9.0; three source files differ from the published crate.
+
+The authored run passed unchanged. The same binary passed all four
+paired native lint probes at their captures with six nonempty text boxes
+distinct from their parent boxes. All four pictures were nonblank and
+reviewed. An additional nested text run at (74, 314) grew from 88 to 160
+CSS pixels tall on narrowing and returned to 88 on restoring the width.
+Three preserved spaces kept a positive width and moved with that run.
+These are native tree and presentation checks, not a VoiceOver walk.
+
+On the same macOS checkout, `cargo test -p turnstone --features servo
+--lib -- a11y accessibility` passed 71 tests, including the planted
+missing-bound scenario and the redaction and producer-lifetime controls.
+Cambium's [checker receipt](https://github.com/merely-made/cambium/blob/177190bf617229b634443eb1f1689185414008b9/design_docs/archive_docs/receipts/2026-12-22_conformance_plan_receipts.md#2026-12-30-d7-native-lint-visibility)
+records the shared tests.
+
+Local evidence: `Code/testing/turnstone/2026-12-30-servo-bounds/`.
+iMac-M4 has `before/`, `producer/`, `whitespace/`, `authored-after/`,
+`after/` and `wrapped-after/`, with the two verification scripts. O-PC
+has the source comparison, checker tests and screenshot previews.

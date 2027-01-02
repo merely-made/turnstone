@@ -25,7 +25,7 @@ impl ChromeSurfaces {
     pub(super) fn activity_control(
         &self,
         node: genet_scripted_dom::NodeId,
-    ) -> Option<&'static str> {
+    ) -> Option<crate::controls::places::Role> {
         use crate::panes::{RailCommand, RailGroup, activity_entries};
         let root = self.runner.window_root(*self.projections.first()?)?;
         let dom = self.dom.borrow();
@@ -33,16 +33,29 @@ impl ChromeSurfaces {
             .all_with_class(root, "shell-activity-control")
             .iter()
             .position(|n| *n == node)?;
-        let entries = activity_entries(&self.runner.state().project);
-        match [RailGroup::Stage, RailGroup::Tools, RailGroup::Footer]
+        let s = self.runner.state();
+        let entries = activity_entries(&s.project);
+        let ids = [RailGroup::Stage, RailGroup::Tools, RailGroup::Footer]
             .into_iter()
-            .flat_map(|group| entries.iter().filter(move |entry| entry.group == group))
-            .nth(index)?
-            .command
-        {
-            RailCommand::Pane(id) => Some(id),
-            _ => None,
-        }
+            .flat_map(|group| {
+                entries
+                    .iter()
+                    .filter(move |entry| entry.group == group)
+                    .map(|entry| match entry.command {
+                        RailCommand::Pane(id) => Some(id.into()),
+                        _ => None,
+                    })
+                    .chain(
+                        s.personal
+                            .pinned()
+                            .filter(move |_| {
+                                group == RailGroup::Tools
+                                    && crate::controls::places::admitted(&s.project)
+                            })
+                            .map(|(role, _)| Some(role)),
+                    )
+            });
+        ids.skip(index).next().flatten()
     }
 
     pub(crate) fn activity_cue(&mut self, rect: Option<crate::surface::Rect>) {
@@ -62,7 +75,7 @@ impl ChromeSurfaces {
         true
     }
 
-    pub(crate) fn activity_menu(&mut self, id: &'static str, y: Option<f32>) {
+    pub(crate) fn activity_menu(&mut self, id: crate::controls::places::Role, y: Option<f32>) {
         let y = y
             .or_else(|| {
                 let root = self.runner.window_root(self.projections[0])?;

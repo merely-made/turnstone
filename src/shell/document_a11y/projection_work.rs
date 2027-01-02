@@ -144,6 +144,24 @@ mod tests {
     }
 
     #[test]
+    fn only_unmeasured_document_roots_take_their_own_viewport() {
+        let mut root = semantic(1, &[2]);
+        root.role = DocumentA11yRole::Document;
+        root.actions.clear();
+        let source = projection(vec![root, semantic(2, &[])]);
+        for width in [400., 620.] {
+            let tree = document_guest(
+                &source,
+                uxtree::graft::tree_id_for_path("test/reader"),
+                (width, 500.),
+                None,
+            ).unwrap();
+            assert_eq!(tree.nodes[0].1.bounds(), Some(accesskit::Rect::new(0., 0., width, 500.)));
+            assert!(tree.nodes[1].1.bounds().is_none());
+        }
+    }
+
+    #[test]
     fn document_lowering_resolves_all_semantic_ids_with_linear_work() {
         let count = 64;
         let children: Vec<_> = (2..=count).collect();

@@ -10,7 +10,10 @@ wait 1800
 settle 8
 assert snap appearance-workshop-ok == true
 assert snap frame-header-height <= 70
+reveal-setting .setting-row @data-setting=theme.id
+settle 6
 click surface:settings .radio TurnstoneFrameFonts
+settle 5
 click surface:settings .setting-apply @data-setting=theme.id
 settle 6
 assert snap frame-css ~ 42px
@@ -23,7 +26,7 @@ assert snap frame-header-height >= 80
 capture frame_fonts_narrow
 resize 1180 800
 settle 5
-click surface:frame key:0
+act Switch to Map
 settle 4
 capture frame_graph_activated
 assert snap capture-errors == 0

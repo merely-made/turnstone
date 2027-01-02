@@ -55,6 +55,7 @@ fn use_this_graph_reads_as_unavailable_while_it_would_do_nothing() {
         authors: Vec::new(),
         relations: Vec::new(),
         parts: None,
+        live: Default::default(),
         record_actions: Vec::new(),
     });
     panel.guest = false;
@@ -139,6 +140,7 @@ fn invited_panel_previews_the_material_terms_and_host_before_a_contribution() {
             associations: vec![],
             points: vec![],
         }),
+        live: Default::default(),
         record_actions: Vec::new(),
     });
     let dom = Rc::new(RefCell::new(ScriptedDom::new()));

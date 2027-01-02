@@ -53,14 +53,37 @@ impl Shell {
         else {
             return;
         };
-        if button == MouseButton::Left && let Some(go) = self.chrome.release_back(None,x,y) {
-            self.finish_back_press(go);
+        if button == MouseButton::Left && let Some(intent) = self.chrome.release_history(None,x,y) {
+            dispatch_primary_chrome_press(self, Some(intent));
             return;
         }
         if captured.is_none()
             && button == MouseButton::Left
             && self.outer_release(0, (self.width.max(1), self.height.max(1)), x, y)
         {
+            self.request_redraw();
+            return;
+        }
+        if button == MouseButton::Left
+            && let Some(id) = self
+                .renderers
+                .settings
+                .iter()
+                .find_map(|(id, v)| (v.dragging_result() || v.pressing_member()).then_some(*id))
+        {
+            let plan = self.surface_plan();
+            let local = crate::surface::hit_test(&plan, self.app.focus, x, y)
+                .filter(|hit| hit.kind == crate::surface::SurfaceKind::Pane(id))
+                .map(|hit| hit.local);
+            if let Some(pane) = self.renderers.settings.get_mut(&id) {
+                if pane.pressing_member() {
+                    if let Some(cmd) = pane.release_member(local) {
+                        self.invoke_named(cmd);
+                    }
+                } else {
+                    pane.drop_result(local);
+                }
+            }
             self.request_redraw();
             return;
         }
@@ -241,12 +264,6 @@ impl Shell {
         self.deliver_touch_contact_in(0, host_id, phase, x, y, pressure, altitude_angle);
     }
 
-    fn finish_back_press(&mut self, go:bool) {
-        use cambium::scope_navigation::{ScopeCommand,ScopeDirection};
-        if go { self.act(Action::Scope(ScopeCommand::Navigate(ScopeDirection::Back))); }
-        else { self.request_redraw(); }
-    }
-
     pub(in super::super) fn deliver_touch_contact_in(
         &mut self,
         window: u64,
@@ -268,21 +285,24 @@ impl Shell {
             use inker::PointerPhase::*;
             let finger = Some(host_id);
             match phase {
-                Down if self.chrome.back_menu_shown() => {
+                Down if self.chrome.history_menu_shown() => {
                     let intent = self.chrome.click(0,x,y,self.width.max(1),self.height.max(1))
                         .into_iter().next();
                     dispatch_primary_chrome_press(self,intent);
                     return;
                 }
-                Down if !self.chrome.has_menu() && self.chrome.over_back(x,y) => {
-                    self.chrome.start_back(finger,x,y);
-                    return;
+                Down if !self.chrome.has_menu() => {
+                    if self.chrome.start_button(finger,x,y,false).is_some(){return;}
+                    if let Some(direction) = self.chrome.history_at(x,y) {
+                        self.chrome.start_history(direction,finger,x,y);
+                        return;
+                    }
                 }
-                Move if self.chrome.move_back(finger,x,y) => return,
-                Up | Cancel if self.chrome.move_back(finger,x,y) => {
-                    if matches!(phase,Cancel) { self.chrome.cancel_back(); }
-                    if let Some(go) = self.chrome.release_back(finger,x,y) {
-                        self.finish_back_press(go);
+                Move if self.chrome.move_history(finger,x,y) => return,
+                Up | Cancel if self.chrome.move_history(finger,x,y) => {
+                    if matches!(phase,Cancel) { self.chrome.cancel_history(); }
+                    if let Some(intent) = self.chrome.release_history(finger,x,y) {
+                        dispatch_primary_chrome_press(self, Some(intent));
                     }
                     return;
                 }
@@ -291,6 +311,45 @@ impl Shell {
         }
         self.sync_content_placements();
         let plan = self.input_plan(window);
+        {
+            use inker::PointerPhase::*;
+            let hit = crate::surface::hit_test(&plan, self.app.focus, x, y);
+            let finger = host_id as u64;
+            if phase == Down
+                && let Some(hit) = hit
+                && let crate::surface::SurfaceKind::Pane(id) = hit.kind
+                && self
+                    .renderers
+                    .settings
+                    .get_mut(&id)
+                    .is_some_and(|p| p.start_touch(finger, hit.local))
+            {
+                return;
+            }
+            if let Some((id, pane)) = self
+                .renderers
+                .settings
+                .iter_mut()
+                .find(|(_, p)| p.member_touch(finger))
+            {
+                let at = hit
+                    .filter(|h| h.kind == crate::surface::SurfaceKind::Pane(*id))
+                    .map(|h| h.local);
+                match phase {
+                    Move => pane.member_motion(at),
+                    Up => {
+                        if let Some(cmd) = pane.release_member(at) {
+                            self.invoke_named(cmd)
+                        }
+                    },
+                    Cancel => {
+                        pane.cancel_result_drag();
+                    },
+                    _ => {},
+                }
+                return;
+            }
+        }
         if self.touch_input.deliver(
             &mut self.content_sessions.pool,
             &plan,

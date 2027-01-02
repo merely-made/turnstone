@@ -28,6 +28,13 @@ fn saved_shacl_mode_and_shex_selection_are_revision_local() {
     )).unwrap();
     let mode = |report: &Report| match &report.projection {
         Projection::Shacl(v) => v.report().recursion,
+        Projection::Saved { .. } => {
+            if report.execution.as_ref().unwrap().greatest {
+                Greatest
+            } else {
+                Least
+            }
+        },
         _ => panic!("expected SHACL"),
     };
     let least = run(Shapes::File(path)).unwrap();
@@ -67,14 +74,20 @@ fn saved_shacl_mode_and_shex_selection_are_revision_local() {
         assert_eq!(&reopened.projection.pin().revision_identity(), reopened.projection.revision());
         assert!(reopened.projection.inference().is_none());
         assert!(!reopened.conforms);
-        assert!(matches!(reopened.projection, Projection::ShEx { .. }));
+        assert!(matches!(reopened.projection, Projection::Saved { .. }));
+        assert_eq!(reopened.execution,checked.execution);
+        assert!(reopened.execution.as_ref().unwrap().checked.is_some());
     }
     let past = run(Shapes::SelectRevision(id)).unwrap();
     assert_eq!(mode(&past), Least);
     assert!(!past.conforms);
     assert!(run(Shapes::Recursion(Greatest)).is_err());
-    assert!(matches!(
-        run(Shapes::FollowLive).unwrap().projection,
-        Projection::ShEx { .. }
-    ));
+    assert!(
+        run(Shapes::FollowLive)
+            .unwrap()
+            .execution
+            .unwrap()
+            .checked
+            .is_some()
+    );
 }

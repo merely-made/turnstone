@@ -194,28 +194,17 @@ impl KnotHub {
     }
 
     pub(super) fn start_resident(wake: Wake) -> Result<Arc<Self>, String> {
+        Self::start_notebook("knot".into(), wake)
+    }
+
+    pub(super) fn start_notebook(route: String, wake: Wake) -> Result<Arc<Self>, String> {
         let (commands, receiver) = mpsc::channel();
         let review_wake = wake.clone();
         let (ready_send, ready_receive) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("turnstone-knot-authoring".into())
             .spawn(move || {
-                let profile = CapabilityProfile::new([
-                    PresentationCapability::EditableText,
-                    PresentationCapability::PortableCard,
-                ]);
-                let retained = (|| {
-                    let route = ostiary::app_admission::AppRouteId::new("knot")
-                        .map_err(|error| format!("invalid resident Knot route: {error}"))?;
-                    let carrier = graphshell_door::projection::AppRouteCarrier::open_declared(
-                        ostiary::app_admission::AppId::new(crate::identity::CUSTODY_APP),
-                        route,
-                        crate::identity::app_declaration(),
-                    )
-                    .map_err(|error| format!("could not open resident Knot route: {error}"))?;
-                    RetainedEndpointSession::over(Box::new(carrier), profile)
-                        .map_err(|error| error.to_string())
-                })();
+                let retained = super::notebooks::connect(&route);
                 match retained {
                     Ok(retained) => {
                         let _ = ready_send.send(Ok(()));

@@ -23,13 +23,26 @@ impl std::fmt::Debug for SessionWriteLease {
 
 impl SessionWriteLease {
     pub(crate) fn acquire(directory: &Path) -> io::Result<Self> {
-        std::fs::create_dir_all(directory)?;
+        // Windows cannot rename a session into trash with its lock open inside it.
+        // Keep the lease held through the move; legacy data roots still lock in place.
+        let lock = match (directory.ancestors().nth(2), directory.file_name().and_then(|id| id.to_str())) {
+            (Some(root), Some(id))
+                if directory.parent() == Some(crate::session::sessions_root(root).as_path())
+                    && uuid::Uuid::parse_str(id).is_ok() =>
+            {
+                root.join(".session-writers").join(format!("{id}.lock"))
+            },
+            _ => directory.join(".turnstone-session-writer.lock"),
+        };
+        if let Some(parent) = lock.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         let file = OpenOptions::new()
             .create(true)
             .truncate(false)
             .read(true)
             .write(true)
-            .open(directory.join(".turnstone-session-writer.lock"))?;
+            .open(lock)?;
         file.try_lock().map_err(|error| match error {
             std::fs::TryLockError::WouldBlock => io::Error::new(
                 io::ErrorKind::WouldBlock,
@@ -37,6 +50,7 @@ impl SessionWriteLease {
             ),
             std::fs::TryLockError::Error(error) => error,
         })?;
+        std::fs::create_dir_all(directory)?;
         Ok(Self(Arc::new(Lease {
             _file: file,
             orders: AtomicU64::new(0),

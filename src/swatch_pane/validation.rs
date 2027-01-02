@@ -65,6 +65,17 @@ impl SwatchPane {
             {
                 selection.validation.pending = None;
                 if admitted {
+                    if selection
+                        .validation
+                        .result
+                        .as_ref()
+                        .and_then(|r| r.as_ref().ok())
+                        .is_some_and(|report| report.retry.is_some())
+                        && let Err(error) = &response.result
+                    {
+                        selection.validation.open_error = Some(error.clone());
+                        return;
+                    }
                     selection.validation.result = Some(response.result);
                     selection.validation.selected = None;
                     selection.validation.open_error = None;
@@ -119,11 +130,17 @@ impl SwatchPane {
 }
 
 pub struct FindingView {
+    pub(crate) proofs: Vec<crate::trail_memory::kept_validation::original::Proof>,
+    pub(crate) fields: Vec<DetailRow>,
     pub finding: ValidationFinding,
     pub evidence: Vec<ValidationEvidence<u64>>,
 }
 
 pub struct Report {
+    pub(crate) entry: Uuid,
+    pub(crate) execution: Option<crate::trail_memory::kept_validation::original::Execution>,
+    pub(crate) retry: Option<crate::trail_memory::kept_validation::Retry>,
+    pub(crate) save_error: Option<String>,
     pub id: Uuid,
     pub origin: String,
     /// The parts of the page that the findings rest on.
@@ -425,7 +442,7 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
             }
         }
         rows.push(button(
-            "Reopen validation for this capture",
+            "Open saved validation for this capture",
             Intent::Reopen(source.clone()),
         ));
     }
@@ -441,37 +458,67 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
                     "Live"
                 },
             )));
-            match &report.projection {
-                Projection::Shacl(validation) => {
+            if let Some(execution) = &report.execution {
+                let state_name = if report.save_error.is_some() {
+                    "Unsaved"
+                } else {
+                    "Saved report"
+                };
+                rows.push(note(format!("{state_name} · {}", execution.clock)));
+                if let Some(checked) = execution.checked {
+                    rows.push(note(format!(
+                        "ShEx · Node and shape pairs checked: {checked}"
+                    )));
+                } else {
                     use mere_shacl::Recursion::{Greatest, Least};
-                    let (mode, other, next) = match validation.report().recursion {
-                        Least => ("least", "greatest", Greatest),
-                        Greatest => ("greatest", "least", Least),
+                    let (mode, other, next) = if execution.greatest {
+                        ("greatest", "least", Least)
+                    } else {
+                        ("least", "greatest", Greatest)
                     };
                     rows.push(note(format!("SHACL · {mode} fixed point")));
-                    if report.historical.is_none() && state.pending.is_none() {
+                    if report.historical.is_none()
+                        && state.pending.is_none()
+                        && report.save_error.is_none()
+                    {
                         rows.push(button(
                             format!("Recheck with the {other} fixed point"),
                             Intent::ChangeRecursion(source.clone(), next),
                         ));
                     }
-                },
-                Projection::ShEx { report, .. } => {
-                    rows.push(note(format!(
-                        "ShEx · Node and shape pairs checked: {}",
-                        report.checked
-                    )));
-                },
+                }
+                rows.push(note(format!(
+                    "Engine: {} · Run {}",
+                    execution.engine_label(),
+                    &execution.id.to_string()[..8]
+                )));
+            } else {
+                rows.push(note("Saved inputs only"));
+            }
+            if let Some(error) = &report.save_error {
+                rows.push(note(format!("Report not saved: {error}")));
+                if state.pending.is_none()
+                    && let Some(retry) = &report.retry
+                {
+                    rows.push(button(
+                        "Retry saving this report",
+                        Intent::Retry(source.clone(), retry.clone()),
+                    ));
+                }
+            } else if state.pending.is_none() {
+                rows.push(button(
+                    "Recheck these inputs",
+                    Intent::Recheck(source.clone(), report.entry),
+                ));
             }
             if report.historical.is_some() {
-                rows.push(note("Revalidated with the shapes saved for this revision."));
                 rows.push(button(
                     "Return to live validation",
                     Intent::FollowLive(source.clone()),
                 ));
             }
             for revision in &report.revisions {
-                if report.historical != Some(revision.id) {
+                if report.entry != revision.id {
                     rows.push(button(
                         revision_label(revision, &report.revisions),
                         Intent::SelectRevision(source.clone(), revision.id),
@@ -481,10 +528,29 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
             if let Some(pack) = &report.pack_label {
                 rows.push(note(pack.clone()));
             }
-            if report.conforms {
+            if report.execution.is_some() && report.conforms {
                 rows.push(note("The kept source conforms."));
             }
             for entry in &report.findings {
+                if !entry.fields.is_empty() {
+                    let section = DetailSection::new("Original finding", entry.fields.clone());
+                    rows.push(Box::new(cambium::detail_panel(&[section])));
+                }
+                for (index, proof) in entry.proofs.iter().enumerate() {
+                    let mut detail = vec![
+                        DetailRow::new("Conclusion", proof.inferred.clone()),
+                        DetailRow::new("Rule", proof.method.clone()),
+                    ];
+                    detail.extend(
+                        proof
+                            .premises
+                            .iter()
+                            .map(|p| DetailRow::new("Premise", p.clone())),
+                    );
+                    let section =
+                        DetailSection::new(format!("Supporting inference {}", index + 1), detail);
+                    rows.push(Box::new(cambium::detail_panel(&[section])));
+                }
                 let source = source.clone();
                 let report_id = report.id;
                 rows.push(Box::new(cambium::validation_finding_panel(
@@ -520,4 +586,4 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

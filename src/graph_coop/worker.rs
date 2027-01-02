@@ -76,6 +76,15 @@ fn read_guest(path: &Path) -> Result<Contact, String> {
 }
 
 pub(crate) enum Command {
+    Shared(coop::control::Request),
+    InviteItems {
+        graph: pandect::SessionId,
+        epoch: chirograph::SceneEpoch,
+        revision: chirograph::Revision,
+        items: coop::shared_view::Items,
+        guest: PathBuf,
+        output: PathBuf,
+    },
     Read(pandect::SessionId),
     Browser(pandect::SessionId, Option<bool>),
     Invite {
@@ -113,6 +122,7 @@ pub(crate) struct Update {
     pub connection: Vec<String>,
 }
 pub(crate) struct Panel {
+    pub(super) live: super::controls::live::Local,
     tx: mpsc::Sender<(u64, Command)>,
     rx: mpsc::Receiver<Update>,
     pending: u64,
@@ -178,7 +188,8 @@ impl Panel {
                     connection: Vec::new(),
                 },
                 guest: true,
-                inputs: (0..11).map(|_| TextInput::new("")).collect(),
+                live: Default::default(),
+                inputs: (0..12).map(|_| TextInput::new("")).collect(),
                 action_generation: uuid::Uuid::new_v4(),
             },
             rx,
@@ -231,7 +242,8 @@ impl Panel {
                 }
                 .into(),
             },
-            inputs: (0..11).map(|_| TextInput::new("")).collect(),
+            live: Default::default(),
+            inputs: (0..12).map(|_| TextInput::new("")).collect(),
             action_generation: uuid::Uuid::new_v4(),
         }
     }
@@ -282,6 +294,16 @@ impl Panel {
                 != self.update.data.as_ref().map(|d| d.graph)
             {
                 self.inputs[8] = TextInput::new("");
+            }
+            if self.update.data.as_ref().map(|d| (d.graph, d.epoch))
+                != update.data.as_ref().map(|d| (d.graph, d.epoch))
+                || update.data.is_none()
+            {
+                self.live.clear();
+                self.inputs[11] = TextInput::new("");
+            }
+            if let Some(d) = &update.data {
+                self.live.reconcile(d);
             }
             self.update = update;
             self.documents.acknowledge(&mut self.update);
@@ -373,6 +395,7 @@ fn owner_worker(
             Command::Parts(c) => Some(c.request),
             _ => None,
         };
+        let is_view = matches!(command, Command::Shared(_));
         let mut browser = None;
         let operation = async {
             if connection.is_none() {
@@ -400,6 +423,27 @@ fn owner_worker(
             let (client, session, observed) = connection.as_mut().unwrap();
             let mut export = None;
             let request = match command {
+                Command::Shared(request) => request,
+                Command::InviteItems {
+                    graph,
+                    epoch,
+                    revision,
+                    items,
+                    guest,
+                    output,
+                } => {
+                    if output.as_os_str().is_empty() {
+                        return Err("Choose an invitation folder".into());
+                    }
+                    export = Some(output);
+                    control::Request::InviteItems {
+                        graph,
+                        epoch,
+                        revision,
+                        items,
+                        guest: read_guest(&guest)?,
+                    }
+                },
                 Command::Read(graph) => control::Request::Read { graph },
                 Command::Browser(graph, editor) => control::Request::Browser { graph, editor },
                 Command::Member(graph, person, permissions) => control::Request::Member {
@@ -465,7 +509,11 @@ fn owner_worker(
                 acknowledged,
                 authorized,
                 data: Some(data),
-                status: "Saved · owner acknowledged".into(),
+                status: if is_view {
+                    "Shared view updated".into()
+                } else {
+                    "Saved · owner acknowledged".into()
+                },
                 connection: vec![],
             },
             Err(reason) => {

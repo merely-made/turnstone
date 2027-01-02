@@ -30,13 +30,19 @@ impl Shell {
             omnibar = self.app.omnibar.open,
             "physical pane press admission"
         );
-        if matches!(chrome_intent, Some(crate::chrome_view::ChromeIntent::Scope(
-            cambium::scope_navigation::ScopeCommand::Navigate(cambium::scope_navigation::ScopeDirection::Back)
-        ))) {
+        if matches!(chrome_intent,Some(crate::chrome_view::ChromeIntent::Named(_)))
+            && let Some(intent)=self.chrome.start_button(None,x,y,button==MouseButton::Right){
+            dispatch_primary_chrome_press(self,Some(intent));return;
+        }
+        if let Some(crate::chrome_view::ChromeIntent::Scope(
+            cambium::scope_navigation::ScopeCommand::Navigate(direction),
+        )) = &chrome_intent
+            && let Some(history) = crate::panes::named::history::menu::Direction::from_scope(*direction)
+        {
             match button {
-                MouseButton::Left => self.chrome.start_back(None, x, y),
+                MouseButton::Left => self.chrome.start_history(history, None, x, y),
                 MouseButton::Right => {
-                    self.chrome.open_back_menu();
+                    if let Some(id)=self.chrome.history_secondary(history){self.invoke_named(id);}
                     self.request_redraw();
                 },
                 _ => {},
@@ -101,6 +107,18 @@ impl Shell {
                 c.route().decision.engine_id.as_str(),
                 inker::routing::ENGINE_WELD_CHROMIUM | inker::routing::ENGINE_SCRYING_WEB)))
         });
+        if button == MouseButton::Right
+            && let Some(hit) = hit
+            && let crate::surface::SurfaceKind::Pane(id) = hit.kind
+            && let Some(cmd) = self
+                .renderers
+                .settings
+                .get(&id)
+                .and_then(|p| p.member_action(hit.local, None))
+        {
+            self.invoke_named(cmd);
+            return;
+        }
         if !native_context && dispatch_primary_context_press(self, button, hit, (x, y)) {
             return;
         }
@@ -339,7 +357,7 @@ impl Shell {
                                 }
                             },
                             Some(PaneContent::Registered(kind))
-                                if kind.as_str() == crate::panes::kind::SETTINGS =>
+                                if crate::controls::places::editor(kind.as_str()) =>
                             {
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (

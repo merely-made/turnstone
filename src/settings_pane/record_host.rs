@@ -5,6 +5,17 @@ use cambium::composition::{ContainerKey, ContainerKind};
 
 impl SettingsPane {
     pub(crate) fn sync_for_pane(&mut self, app: &crate::app::App, pane: PaneId) {
+        app.projected_controls();
+        app.personal.refresh_offers(app);
+        let role = app
+            .pane_content(pane)
+            .and_then(|p| crate::controls::places::Role::parse(p.kind_id().as_str()));
+        self.runner.update_deferred(|s| s.bench.role = role);
+        if role.is_some() {
+            self.runner.update_deferred(|s| s.pane_id = Some(pane));
+            self.sync();
+            return;
+        }
         let admission = app.settings_pane_record_admission(pane);
         self.runner.update_deferred(|state| {
             state.pane_id = Some(pane);

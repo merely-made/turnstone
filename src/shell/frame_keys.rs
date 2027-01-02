@@ -324,6 +324,14 @@ impl Shell {
                         target.x + target.w / 2.0 - surface.rect.x,
                         target.y + target.h / 2.0 - surface.rect.y,
                     );
+                    if let Some(cmd) = self.renderers.settings.get_mut(&pane).and_then(|p| {
+                        p.start_member(local.0, local.1)
+                            .then(|| p.release_member(Some(local)))
+                            .flatten()
+                    }) {
+                        self.invoke_named(cmd);
+                        return true;
+                    }
                     for action in self.pane_click_actions(
                         pane,
                         &content,

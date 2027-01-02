@@ -190,9 +190,16 @@ pub(super) fn request_action(action: Action) -> Option<DocumentA11yAction> {
 fn document_guest(
     projection: &DocumentA11yProjection,
     tree_id: TreeId,
+    viewport: (f64, f64),
     observations: Option<&mut crate::a11y::Observations>,
 ) -> Option<TreeUpdate> {
-    let source = projection_tree(projection)?;
+    let mut source = projection_tree(projection)?;
+    // Reader describes a shared document. Only its host knows the local viewport
+    // of each showing. Keep producer geometry and interactive descendants intact.
+    let (_, root) = source.nodes.iter_mut().find(|(id, _)| id.0 == projection.root().get())?;
+    if root.role() == Role::Document && root.bounds().is_none() {
+        root.set_bounds(accesskit::Rect::new(0.0, 0.0, viewport.0, viewport.1));
+    }
     if let Some(observations) = observations {
         observations.document(tree_id, projection);
     }
@@ -254,10 +261,6 @@ impl super::Shell {
                 };
                 let projection = snapshot.projection();
                 let tree_id = guest_id(key, snapshot.identity(), placement.id);
-                let Some(guest) = document_guest(projection, tree_id, observations.as_deref_mut())
-                else {
-                    continue;
-                };
                 let graft_id = uxtree::node_id_for_path(&format!(
                     "turnstone/doc/{key}/placement/{}",
                     placement.id.0
@@ -268,14 +271,15 @@ impl super::Shell {
                     .placement(&placement.id)
                     .map_or(1.0, |pool| f64::from(pool.scale_factor));
                 let origin = (placement.rect.x as f64, placement.rect.y as f64);
+                let viewport = (placement.rect.w as f64 / scale, placement.rect.h as f64 / scale);
+                let Some(guest) = document_guest(projection, tree_id, viewport, observations.as_deref_mut()) else {
+                    continue;
+                };
                 let mut graft = uxtree::graft::graft_node(
                     Role::Group,
                     tree_id,
                     origin,
-                    (
-                        placement.rect.w as f64 / scale,
-                        placement.rect.h as f64 / scale,
-                    ),
+                    viewport,
                 );
                 graft.set_transform(
                     accesskit::Affine::translate(origin) * accesskit::Affine::scale(scale),

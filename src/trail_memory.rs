@@ -15,7 +15,7 @@ use muniment::FjallStore;
 use crate::action::{RecallHit, StoredSourceDocument, Update};
 mod identity;
 mod kept_document_read;
-mod kept_validation;
+pub(crate) mod kept_validation;
 mod peer_edition;
 pub(crate) mod record_actor;
 #[cfg(test)]

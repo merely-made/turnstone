@@ -349,170 +349,235 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
     Box::new(
         el::<_, InspectorState, InspectorIntent>(
             "div",
-            (
-                crate::pane_binding::binding_view(
-                    &state.binding,
-                    |state: &mut InspectorState| &mut state.binding,
-                    InspectorIntent::Binding,
-                ),
-                button(
-                    format!("Viewer: {current_viewer}"),
-                    |state: &mut InspectorState, _| {
-                        state.viewer_expanded = !state.viewer_expanded;
-                        None::<InspectorIntent>
-                    },
-                )
-                .attr("aria-label", "Change viewer")
-                .attr(
-                    "aria-expanded",
-                    if state.viewer_expanded {
-                        "true"
-                    } else {
-                        "false"
-                    },
-                )
-                .attr("class", "shell-control"),
-                el("div", viewer).attr(
-                    "style",
-                    if state.viewer_expanded {
-                        ""
-                    } else {
-                        "display:none;"
-                    },
-                ),
-                source_button,
-                source_status,
-                el("div", (inspect_identity, keep_identity_documents)).attr(
-                    "style",
-                    if state.identity_source.is_some() {
-                        "display:flex;flex-wrap:wrap;gap:4px;"
-                    } else {
-                        "display:none;"
-                    },
-                ),
-                identity_status,
-                state
-                    .linked_pages
-                    .as_ref()
-                    .map(|pages| {
-                        linked_pages_view(pages, state.linked_pages_start, state.connection_question)
-                    }),
-                detail_panel(&sections),
-                el("section", record_actions).attr("aria-label", "Record actions"),
-                (hidden_empty > 0).then(|| {
-                    let label = if state.show_empty_fields {
-                        "Hide empty fields".to_string()
-                    } else if hidden_empty == 1 {
-                        "Show 1 empty field".to_string()
-                    } else {
-                        format!("Show {hidden_empty} empty fields")
-                    };
-                    button(label, |state: &mut InspectorState, _| {
-                        state.show_empty_fields = !state.show_empty_fields;
-                        None::<InspectorIntent>
-                    })
-                    .attr("class", "shell-control")
-                    .attr(
-                        "aria-expanded",
-                        if state.show_empty_fields {
-                            "true"
-                        } else {
-                            "false"
-                        },
-                    )
-                }),
-                button("Research tools", |state: &mut InspectorState, _| {
-                    state.research_expanded = !state.research_expanded;
-                    None::<InspectorIntent>
-                })
-                .attr(
-                    "aria-expanded",
-                    if state.research_expanded {
-                        "true"
-                    } else {
-                        "false"
-                    },
-                )
-                .attr("class", "shell-control"),
-                el(
-                    "div",
+            state.deck.view(
+                "Inspect",
+                |s: &mut InspectorState| &mut s.deck,
+                vec![
                     (
-                        el(
-                            "p",
-                            state
-                                .clip_target
-                                .as_ref()
-                                .map(|target| format!("Research note: {target}"))
-                                .unwrap_or_else(|| {
-                                    "Choose a research note to keep passages.".into()
-                                }),
-                        )
-                        .attr("class", "detail-value"),
-                        el(
+                        "Binding",
+                        "source follow pin",
+                        Box::new(crate::pane_binding::binding_view(
+                            &state.binding,
+                            |state: &mut InspectorState| &mut state.binding,
+                            InspectorIntent::Binding,
+                        )),
+                    ),
+                    (
+                        "Viewer",
+                        "open change renderer",
+                        Box::new(el(
                             "div",
                             (
-                                button("New research note", |_: &mut InspectorState, _| {
-                                    InspectorIntent::NewResearchNote
-                                }),
-                                button("Open research note", |state: &mut InspectorState, _| {
-                                    state
-                                        .clip_target
-                                        .as_ref()
-                                        .map(|_| InspectorIntent::OpenResearchNote)
-                                })
+                                button(
+                                    format!("Viewer: {current_viewer}"),
+                                    |state: &mut InspectorState, _| {
+                                        state.viewer_expanded = !state.viewer_expanded;
+                                        None::<InspectorIntent>
+                                    },
+                                )
+                                .attr("aria-label", "Change viewer")
                                 .attr(
+                                    "aria-expanded",
+                                    if state.viewer_expanded {
+                                        "true"
+                                    } else {
+                                        "false"
+                                    },
+                                )
+                                .attr("class", "shell-control"),
+                                el("div", viewer).attr(
                                     "style",
-                                    if state.clip_target.is_some() {
+                                    if state.viewer_expanded {
                                         ""
                                     } else {
                                         "display:none;"
                                     },
                                 ),
-                                {
-                                    let choice = state.note_choice.clone();
-                                    button(
-                                        choice
-                                            .as_ref()
-                                            .map(|choice| choice.use_label())
-                                            .unwrap_or_else(|| {
-                                                "Use this document as research note".into()
-                                            }),
-                                        move |_: &mut InspectorState, _| {
-                                            choice.clone().map(|choice| {
-                                                InspectorIntent::ChooseResearchNote { choice }
-                                            })
-                                        },
-                                    )
-                                    .attr(
-                                        "style",
-                                        if state.note_choice.is_some() {
-                                            ""
-                                        } else {
-                                            "display:none;"
-                                        },
-                                    )
-                                },
                             ),
-                        )
-                        .attr("style", "display:flex;flex-wrap:wrap;gap:4px;"),
-                        el("div", (clip_status, clip_button)).attr(
-                            "style",
-                            if state.clip_target.is_some() {
-                                ""
-                            } else {
-                                "display:none;"
-                            },
+                        )),
+                    ),
+                    (
+                        "Source",
+                        "save capture identity documents",
+                        Box::new(el(
+                            "div",
+                            (
+                                source_button,
+                                source_status,
+                                el("div", (inspect_identity, keep_identity_documents)).attr(
+                                    "style",
+                                    if state.identity_source.is_some() {
+                                        "display:flex;flex-wrap:wrap;gap:4px;"
+                                    } else {
+                                        "display:none;"
+                                    },
+                                ),
+                                identity_status,
+                            ),
+                        )),
+                    ),
+                    (
+                        "Linked pages",
+                        "connections",
+                        Box::new(el(
+                            "div",
+                            state.linked_pages.as_ref().map(|pages| {
+                                linked_pages_view(
+                                    pages,
+                                    state.linked_pages_start,
+                                    state.connection_question,
+                                )
+                            }),
+                        )),
+                    ),
+                    (
+                        "Record actions",
+                        "commands",
+                        Box::new(
+                            el("section", record_actions).attr("aria-label", "Record actions"),
                         ),
                     ),
-                )
-                .attr(
-                    "style",
-                    if state.research_expanded {
-                        ""
-                    } else {
-                        "display:none;"
-                    },
-                ),
+                    (
+                        "Details",
+                        "fields metadata",
+                        Box::new(el(
+                            "div",
+                            (
+                                detail_panel(&sections),
+                                (hidden_empty > 0).then(|| {
+                                    let label = if state.show_empty_fields {
+                                        "Hide empty fields".to_string()
+                                    } else if hidden_empty == 1 {
+                                        "Show 1 empty field".to_string()
+                                    } else {
+                                        format!("Show {hidden_empty} empty fields")
+                                    };
+                                    button(label, |state: &mut InspectorState, _| {
+                                        state.show_empty_fields = !state.show_empty_fields;
+                                        None::<InspectorIntent>
+                                    })
+                                    .attr("class", "shell-control")
+                                    .attr(
+                                        "aria-expanded",
+                                        if state.show_empty_fields {
+                                            "true"
+                                        } else {
+                                            "false"
+                                        },
+                                    )
+                                }),
+                            ),
+                        )),
+                    ),
+                    (
+                        "Research",
+                        "notes clip notebook",
+                        Box::new(el(
+                            "div",
+                            (
+                                button("Research tools", |state: &mut InspectorState, _| {
+                                    state.research_expanded = !state.research_expanded;
+                                    None::<InspectorIntent>
+                                })
+                                .attr(
+                                    "aria-expanded",
+                                    if state.research_expanded {
+                                        "true"
+                                    } else {
+                                        "false"
+                                    },
+                                )
+                                .attr("class", "shell-control"),
+                                el(
+                                    "div",
+                                    (
+                                        el(
+                                            "p",
+                                            state
+                                                .clip_target
+                                                .as_ref()
+                                                .map(|target| format!("Research note: {target}"))
+                                                .unwrap_or_else(|| {
+                                                    "Choose a research note to keep passages."
+                                                        .into()
+                                                }),
+                                        )
+                                        .attr("class", "detail-value"),
+                                        el(
+                                            "div",
+                                            (
+                                                button(
+                                                    "New research note",
+                                                    |_: &mut InspectorState, _| {
+                                                        InspectorIntent::NewResearchNote
+                                                    },
+                                                ),
+                                                button(
+                                                    "Open research note",
+                                                    |state: &mut InspectorState, _| {
+                                                        state.clip_target.as_ref().map(|_| {
+                                                            InspectorIntent::OpenResearchNote
+                                                        })
+                                                    },
+                                                )
+                                                .attr(
+                                                    "style",
+                                                    if state.clip_target.is_some() {
+                                                        ""
+                                                    } else {
+                                                        "display:none;"
+                                                    },
+                                                ),
+                                                {
+                                                    let choice = state.note_choice.clone();
+                                                    button(
+                                                        choice
+                                                            .as_ref()
+                                                            .map(|choice| choice.use_label())
+                                                            .unwrap_or_else(|| {
+                                                                "Use this document as research note"
+                                                                    .into()
+                                                            }),
+                                                        move |_: &mut InspectorState, _| {
+                                                            choice.clone().map(|choice| {
+                                                InspectorIntent::ChooseResearchNote { choice }
+                                            })
+                                                        },
+                                                    )
+                                                    .attr(
+                                                        "style",
+                                                        if state.note_choice.is_some() {
+                                                            ""
+                                                        } else {
+                                                            "display:none;"
+                                                        },
+                                                    )
+                                                },
+                                            ),
+                                        )
+                                        .attr("style", "display:flex;flex-wrap:wrap;gap:4px;"),
+                                        el("div", (clip_status, clip_button)).attr(
+                                            "style",
+                                            if state.clip_target.is_some() {
+                                                ""
+                                            } else {
+                                                "display:none;"
+                                            },
+                                        ),
+                                    ),
+                                )
+                                .attr(
+                                    "style",
+                                    if state.research_expanded {
+                                        ""
+                                    } else {
+                                        "display:none;"
+                                    },
+                                ),
+                            ),
+                        )),
+                    ),
+                ],
             ),
         )
         .attr("class", "pane cambium-shell-panel")

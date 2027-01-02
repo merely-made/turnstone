@@ -204,6 +204,16 @@ impl Shell {
                 ) {
                     match hit.kind {
                         crate::surface::SurfaceKind::Pane(pid) => {
+                            if button == MouseButton::Right
+                                && let Some(cmd) = self
+                                    .renderers
+                                    .settings
+                                    .get(&pid)
+                                    .and_then(|p| p.member_action(hit.local, None))
+                            {
+                                self.invoke_named(cmd);
+                                return;
+                            }
                             if button != MouseButton::Left {
                                 return;
                             }
@@ -300,6 +310,21 @@ impl Shell {
                 let (x, y) = (position.x as f32, position.y as f32);
                 lens.cursor = (x, y);
                 let ordinal = lens.ordinal;
+                let (lw, lh) = (lens.width, lens.height);
+                if let Some(pid) = self
+                    .renderers
+                    .settings
+                    .iter()
+                    .find_map(|(id, p)| p.pressing_member().then_some(*id))
+                {
+                    let plan = self.lens_plan(ordinal, lw, lh);
+                    let local = crate::surface::hit_test(&plan, self.app.focus, x, y)
+                        .filter(|h| h.kind == crate::surface::SurfaceKind::Pane(pid))
+                        .map(|h| h.local);
+                    if let Some(p) = self.renderers.settings.get_mut(&pid) {
+                        p.member_motion(local);
+                    }
+                }
                 if self.move_contributed_pointer(ordinal as u64 + 1, x, y) {
                     return;
                 }
@@ -343,6 +368,27 @@ impl Shell {
             {
                 let (cursor, ordinal, lw, lh) =
                     (lens.cursor, lens.ordinal, lens.width, lens.height);
+                if button == MouseButton::Left
+                    && let Some(pid) = self.renderers.settings.iter().find_map(|(pid, v)| {
+                        (v.pressing_member() || v.dragging_result()).then_some(*pid)
+                    })
+                {
+                    let plan = self.lens_plan(ordinal, lw, lh);
+                    let local = crate::surface::hit_test(&plan, self.app.focus, cursor.0, cursor.1)
+                        .filter(|h| h.kind == crate::surface::SurfaceKind::Pane(pid))
+                        .map(|h| h.local);
+                    if let Some(p) = self.renderers.settings.get_mut(&pid) {
+                        if p.pressing_member() {
+                            if let Some(cmd) = p.release_member(local) {
+                                self.invoke_named(cmd)
+                            }
+                        } else {
+                            p.drop_result(local)
+                        }
+                    }
+                    self.request_redraw();
+                    return;
+                }
                 if dispatch_lens_pane_release(self, ordinal as u64 + 1, cursor, button) {
                     return;
                 }

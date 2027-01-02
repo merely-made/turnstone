@@ -18,6 +18,7 @@ impl KnotVisitRegistry {
     }
 
     pub(crate) fn clear(&mut self) {
+        self.notebooks.clear();
         self.holders.clear();
         self.local_root = None;
     }

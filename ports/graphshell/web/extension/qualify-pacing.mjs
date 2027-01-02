@@ -167,11 +167,12 @@ try {
   receipt.done = { drags: 0, opened: 0 };
   const full = LOAD.activity === "full";
   const node = (turn) => browser.evaluate(graph, someNode(turn).replaceAll("AREA", JSON.stringify(area)));
-  let step = 0;
+  receipt.steps = 0;
+  receipt.page_attempts = [];
   let feeding = null;
   let paging = null;
   await until("the measured run", async () => {
-    step += 1;
+    const step = ++receipt.steps;
     const turn = step / 9;
     await browser.hover(graph, Math.round(area.x + area.width * (0.5 + 0.3 * Math.cos(turn))),
       Math.round(area.y + area.height * (0.5 + 0.3 * Math.sin(turn))));
@@ -195,8 +196,9 @@ try {
         receipt.done.opened += 1;
       }
     }
-    if (full && step % 60 === 0) {
-      paging ??= put(browser, feeder, PAGES, [keptPage()], 60_000)
+    if (full && step % 60 === 20 && !paging) {
+      receipt.page_attempts.push(step);
+      paging = put(browser, feeder, PAGES, [keptPage()], 60_000)
         .then((ms) => receipt.pages_ms.push(ms), (error) => { receipt.live_error = error.message; })
         .finally(() => { paging = null; });
     }

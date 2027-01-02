@@ -46,6 +46,9 @@ impl Shell {
         if self.app.user_agent_decision.is_open() {
             return;
         }
+        if dy!=0. && let Some(id)=self.chrome.wheel_command(x,y,dy>0.) {
+            self.invoke_named(id);return;
+        }
         match self.chrome.route_research_wheel(
             &self.app,
             0,
@@ -88,7 +91,15 @@ impl Shell {
             ..
         }) = crate::surface::hit_test(&plan, self.app.focus, x, y)
         {
-            if let Some(surface) = self.renderers.contributed.get_mut(pane) {
+            if dy != 0.
+                && let Some(cmd) = self
+                    .renderers
+                    .settings
+                    .get(&pane)
+                    .and_then(|p| p.member_action(local, Some(dy > 0.)))
+            {
+                self.invoke_named(cmd);
+            } else if let Some(surface) = self.renderers.contributed.get_mut(pane) {
                 if surface.wheel(dx, dy, local.0, local.1)
                     == crate::contributed_surface::SurfaceRequest::Redraw
                 {

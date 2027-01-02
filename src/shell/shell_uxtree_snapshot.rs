@@ -15,6 +15,14 @@ impl Shell {
         let plan = self.surface_plan();
         let mut observations = Observations::default();
         let frame = self.primary_a11y_frame(None, &plan, Some(&mut observations));
+        if !frame.visible.is_empty() {
+            let mut guests = cambium_winit_a11y::guest::ForeignA11y::default();
+            guests.sync_retained_from(&self.surface_a11y);
+            match guests.frame_with_guests(frame.update.clone(), &frame.visible, &frame.guests) {
+                Ok(_) => observations.foreign(&guests),
+                Err(error) => tracing::warn!(%error, "foreign diagnostic admission refused"),
+            }
+        }
         (frame, observations)
     }
 

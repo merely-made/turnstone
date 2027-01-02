@@ -152,7 +152,7 @@ pub(super) fn dispatch(page: &mut TreePage) {
     }
     page.shared.dirty.set(true)
 }
-fn material(shared: &Shared, t: &Target) -> Result<(Uuid, Vec<u8>), String> {
+pub(super) fn material(shared: &Shared, t: &Target) -> Result<(Uuid, Vec<u8>), String> {
     let member = shared
         .parts
         .borrow_mut()

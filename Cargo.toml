@@ -3,11 +3,11 @@ members = [".", "crates/browsing", "crates/turnstone-ontology", "sandbox_bootstr
     "ports/graphshell", "crates/document-readers",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
 exclude = ["authority-guest", "vendor/cubecl-metal", "vendor/mozjs-icu-collator",
-    "ports/graphshell/web"]
+    "vendor/servo-layout", "ports/graphshell/web"]
 
 [package]
 default-run = "turnstone"
-rust-version = "1.97.1"
+rust-version = "1.101"
 name = "turnstone"
 version = "0.1.0"
 edition = "2024"
@@ -27,6 +27,7 @@ path = "src/bin/turnstone_weld_helper.rs"
 required-features = ["weld"]
 
 [dependencies]
+hest.workspace = true
 document-readers = { path = "crates/document-readers" }
 surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenomise = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
@@ -45,6 +46,7 @@ url = "2.5"
 serde = { version = "1", features = ["derive"] }
 incipit = { workspace = true, features = ["application", "graph"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+toml = "1"
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -61,7 +63,7 @@ graphshell-client.workspace = true
 periplus.workspace = true
 hound = "3.5"
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3"] }
-gather = { workspace = true, features = ["portable-clip"] }
+gather = { workspace = true, features = ["portable-clip", "clip"] }
 eidetic.workspace = true
 image = { version = "0.25", default-features = false }
 netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main", default-features = false }
@@ -71,8 +73,10 @@ uuid = { version = "1", features = ["js", "serde", "v4"] }
 graphshell-host = { workspace = true, features = ["link-inspection"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+postcard = { version = "1", features = ["alloc"] }
+zstd = "0.14"
 browsing = { path = "crates/browsing", version = "0.1.0" }
-domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["places"] }
 community-list = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 turnstone-ontology = { path = "crates/turnstone-ontology" }
@@ -92,7 +96,7 @@ incipit-session = { version = "0.1.0", git = "https://github.com/merely-made/gra
 mere = { git = "https://github.com/merely-made/mere.git", branch = "main", features = ["data-integrity", "identity"] }
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 mere-shex = { git = "https://github.com/merely-made/mere.git", branch = "main" }
-oxrdf = "0.3"
+oxrdf.workspace = true
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas", "physics-engine", "image-decode"] }
 fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["filter-lists", "kept-page", "network-choice", "network-watch", "peer-editions"] }
 netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -124,6 +128,7 @@ graphshell-host = { git = "https://github.com/merely-made/graphshell.git", branc
 graphshell-rdf-trail = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 notochord = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 knot = { package = "knot-editor", git = "https://github.com/merely-made/knot-editor.git", branch = "main", default-features = false, optional = true }
+authoring-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
 knot-versions = { git = "https://github.com/merely-made/knot-editor.git", branch = "main" }
 knot-composition = { git = "https://github.com/merely-made/knot-editor.git", branch = "main" }
 knot-document = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", features = ["engine", "highlight"] }
@@ -216,17 +221,20 @@ document-host = { git = "https://github.com/merely-made/graphshell.git", branch 
 mod-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 authority-host = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 sheet-leaf = { workspace = true, features = ["surface-theme"] }
+# Parse personal command drafts with the pack runtime's compiler, without running Lua.
+didgeridoo = { version = "0.5.0", git = "https://github.com/merely-made/didgeridoo", branch = "main", default-features = false }
 command-packs = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-toml = "1"
 similar = ">=2.7.0"
 
 [build-dependencies]
+blake3.workspace = true
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 transport.workspace = true
-livery = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+# Genet also carries an empty 0.0.1 name-claim crate in this repository.
+livery = { version = ">=0.2.0", git = "https://github.com/merely-made/genet.git", branch = "main" }
 filter-lists = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
@@ -250,7 +258,7 @@ default = ["canvas-gpu-nodes", "proxy-script"]
 proxy-script = ["fetch/proxy-script"]
 canvas-gpu-nodes = ["cartography/gpu-nodes"]
 canvas-gpu = ["canvas-gpu-nodes", "cartography/gpu"]
-authoring = ["dep:knot", "knot/peers", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
+authoring = ["dep:knot", "dep:authoring-host", "knot/peers", "knot/live-drafts", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
 peers = ["authoring", "graphshell-host/native", "dep:transport", "dep:commons", "dep:gemot", "moot-port/captured-web", "dep:stickleback", "dep:murm-sync", "dep:mien"]
 place-reticulum = ["peers", "transport/reticulum", "murm-sync/sync-lane"]
 peer-tests = ["peers", "transport/test-identity"]
@@ -279,6 +287,7 @@ windows = { version = "0.62", features = ["Win32_Foundation"], optional = true }
 [patch.crates-io]
 cubecl-metal = { path = "vendor/cubecl-metal" }
 download-cef = { path = "vendor/download-cef" }
+servo-layout = { path = "vendor/servo-layout" }
 peer-facts = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 genet-events = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 html5ever = { git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -339,16 +348,6 @@ arboard = { git = "https://github.com/mark-ik/arboard", branch = "mark-ik/x11rb-
 bindgen = { git = "https://github.com/mark-ik/rust-bindgen", branch = "mark-ik/itertools-0.15" }
 rust-ipns = { git = "https://github.com/dariusc93/rust-ipfs", branch = "libp2p-next" }
 # house patches --from https://github.com/merely-made/mere.git
-oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxsdatatypes = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-sparesults = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-spareval = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-spargebra = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-sparopt = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 # end house patches
 
 [profile.dev]
@@ -371,13 +370,14 @@ opt-level = 3
 opt-level = 3
 
 [workspace.package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 edition = "2024"
 license = "MPL-2.0"
 repository = "https://github.com/merely-made/turnstone"
 authors = ["Mark AB (markik)"]
 
 [workspace.dependencies]
+oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.6" }
 cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main", default-features = false }

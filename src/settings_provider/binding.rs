@@ -273,9 +273,13 @@ impl SettingsBinding {
             return Ok(true);
         }
         let entry = selected_spec(snapshot, &self.setting_id)?;
-        Ok(entry.spec.id != self.baseline_spec.id
-            || entry.spec.value != self.baseline_spec.value
-            || entry.spec.control != self.baseline_spec.control)
+        Ok(!self.matches_baseline(&entry.spec))
+    }
+
+    pub(crate) fn matches_baseline(&self, spec: &SettingSpec) -> bool {
+        spec.id == self.baseline_spec.id
+            && spec.value == self.baseline_spec.value
+            && spec.control == self.baseline_spec.control
     }
 
     fn ensure_live(&self) -> Result<(), SettingsBindingError> {

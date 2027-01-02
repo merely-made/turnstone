@@ -198,7 +198,9 @@ impl RetainedLayout {
         }
         let mut point = None;
         for node in self.matching_nodes(dom, selector) {
-            if let Some((x, y, width, height)) = self.visible_rect(dom, node) {
+            if let Some((x, y, width, height)) = self.visible_rect(dom, node)
+                && width > 0.0 && height > 0.0
+            {
                 if point.is_some() {
                     return Err("multiple visible body targets match");
                 }

@@ -33,6 +33,25 @@ pub(super) struct ClipOffer {
 }
 
 impl ClipOffer {
+    fn presentation(&self) -> (Option<String>, Option<uuid::Uuid>, String) {
+        use crate::knot_authoring::KnotClipStatus;
+        let status = self.target.status();
+        let available = match status {
+            KnotClipStatus::Sending => false,
+            #[cfg(feature = "authoring")]
+            KnotClipStatus::AppendPresent { .. }
+            | KnotClipStatus::SavedWithoutContinuity { .. }
+            | KnotClipStatus::Unconfirmed
+            | KnotClipStatus::SavedWithoutCitation { .. } => false,
+            _ => true,
+        };
+        (
+            Some(self.target.target().into()),
+            available.then_some(self.id),
+            status.label(),
+        )
+    }
+
     fn same_source(&self, other: &Self) -> bool {
         self.pane == other.pane
             && self.dom == other.dom
@@ -121,7 +140,7 @@ impl Shell {
     pub(super) fn follow_clip_identity(&mut self) {}
 
     #[cfg(feature = "authoring")]
-    fn signing_clips(
+    pub(super) fn signing_clips(
         &self,
         handle: crate::knot_authoring::KnotClipHandle,
     ) -> crate::knot_authoring::KnotClipHandle {
@@ -152,7 +171,27 @@ impl Shell {
             .admission(member)
             .ok_or("The displayed document is unavailable.")?;
         let note = self.app.research_note()?;
-        let target = if let Some(note) = &note {
+        let target = self.clip_note_handle(note.as_ref())?;
+        let clip = self.capture_document_clip(member, member)?;
+        Ok(ClipOffer {
+            id: uuid::Uuid::new_v4(),
+            pane,
+            dom,
+            context,
+            context_admission: self.app.pane_context.admission(),
+            generation: self.app.source_capture_generation,
+            admission,
+            note,
+            clip,
+            target,
+        })
+    }
+
+    pub(super) fn clip_note_handle(
+        &self,
+        note: Option<&NoteChoice>,
+    ) -> Result<KnotClipHandle, String> {
+        if let Some(note) = note {
             if self.app.note_choice(note.member).as_ref() != Some(note) {
                 return Err("The research note binding changed.".into());
             }
@@ -160,13 +199,20 @@ impl Shell {
                 .session(&note.member)
                 .and_then(|s| s.as_any_ref().downcast_ref::<KnotDocumentSession>())
                 .ok_or("Open the chosen research note before clipping.")?
-                .research_clip_handle()?
+                .research_clip_handle()
         } else {
             self.knot_clip
                 .clone()
-                .ok_or("Create or choose a research note first.")?
-        };
-        let clip = if let Some(reader) = self.app.saved_readers.get(&member) {
+                .ok_or_else(|| "Create or choose a research note first.".into())
+        }
+    }
+
+    pub(super) fn capture_document_clip(
+        &self,
+        member: uuid::Uuid,
+        controller: uuid::Uuid,
+    ) -> Result<inker::DocumentClip, String> {
+        if let Some(reader) = self.app.saved_readers.get(&member) {
             if self
                 .app
                 .note_choice(member)
@@ -188,25 +234,13 @@ impl Shell {
                     .as_ref()
                     .ok_or("The saved passage is not ready.")?,
                 &reader.target,
-            )?
+            )
         } else {
             self.content_sessions
-                .session(&member)
+                .session(&controller)
                 .and_then(|s| s.clip())
-                .ok_or("This displayed document cannot supply a clip.")?
-        };
-        Ok(ClipOffer {
-            id: uuid::Uuid::new_v4(),
-            pane,
-            dom,
-            context,
-            context_admission: self.app.pane_context.admission(),
-            generation: self.app.source_capture_generation,
-            admission,
-            note,
-            clip,
-            target,
-        })
+                .ok_or_else(|| "This displayed document cannot supply a clip.".into())
+        }
     }
 
     pub(super) fn research_clip_offer(
@@ -221,27 +255,11 @@ impl Shell {
                     && previous.same_source(&next)
                 {
                     if previous.target.same_admission(&next.target) {
-                        return (
-                            Some(previous.target.target().into()),
-                            (!matches!(
-                                previous.target.status(),
-                                crate::knot_authoring::KnotClipStatus::Sending
-                            ))
-                            .then_some(previous.id),
-                            previous.target.status().label(),
-                        );
+                        return previous.presentation();
                     }
                     next.target.keep_status_from(&previous.target);
                 }
-                let result = (
-                    Some(next.target.target().into()),
-                    (!matches!(
-                        next.target.status(),
-                        crate::knot_authoring::KnotClipStatus::Sending
-                    ))
-                    .then_some(next.id),
-                    next.target.status().label(),
-                );
+                let result = next.presentation();
                 self.clip_offers.insert(pane, next);
                 result
             },
@@ -300,6 +318,11 @@ impl Shell {
                 "The displayed source or note changed; use the current clip control.".into(),
             );
             return;
+        }
+        // The same input event may arrive again through keyboard or DOM
+        // forwarding. Keep the status, but spend this offer before sending.
+        if let Some(current) = self.clip_offers.get_mut(&offered.pane) {
+            current.id = uuid::Uuid::new_v4();
         }
         if let Err(reason) = self.signing_clips(offered.target).insert(offered.clip) {
             self.research_note_refusal(reason);

@@ -63,7 +63,7 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
             } else {
                 for row in rows {
                     let (tag, style) = match row.activate {
-                        Some(crate::sections::SectionActivate::BrowseLinks(_)) => (
+                        Some(_) => (
                             "button",
                             "display: block; text-align: left; overflow-wrap: anywhere; padding: 2px 12px; font-size: 12px;",
                         ),

@@ -30,6 +30,8 @@ pub(super) fn project_chrome(app: &App) -> UxTree {
                 crate::ui::MicronFormStage::Confirm => "Micron submission confirmation",
             },
             crate::ui::OmnibarMode::Collections { .. } => "Collection name",
+            #[cfg(feature = "authoring")]
+            crate::ui::OmnibarMode::ClipDestination { .. } => "Choose a note for this clip",
             _ if app.omnibar.context.is_some() => "Search commands",
             _ => "omnibar",
         };

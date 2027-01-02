@@ -223,6 +223,9 @@ fn a_singleton_keeps_a_header_grab_region_clear_of_appearance_and_close_controls
     let pane = pane_over(&app, 800., 600.);
     let cell = &pane.tiling().cells[0];
     let toolbar = cell.toolbar_rect();
+    let (x, y) = pane.drag_handle("alpha", [0., 0., 800., 600.]).unwrap();
+    assert_eq!(pane.tab_at(x, y, 800, 600), Some(a));
+    assert_eq!(pane.drag_handle("mere://", [0., 0., 800., 600.]), None);
     assert_eq!(
         pane.tab_at(toolbar.x + toolbar.w * 0.5, toolbar.y + 8., 800, 600),
         Some(a)

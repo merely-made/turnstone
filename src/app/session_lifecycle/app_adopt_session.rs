@@ -198,7 +198,7 @@ impl App {
             runtime.subgraphs = crate::roster_view::SubgraphIndex::open(&sdir);
             crate::scene_state::open_view(&sdir, graph, &mut runtime.canvas)
         };
-        self.command_choices = opened_view.commands.clone();
+        self.command_choices = crate::app::palette::migrate_choices(opened_view.commands.clone());
         self.trash = self.sessions.list_trash();
         self.reconcile_feed_tags();
         let mut present: std::collections::BTreeSet<uuid::Uuid> = self

@@ -67,6 +67,24 @@ repeated findings are traced to their producers or to the reporting code,
 and regression controls still catch missing semantics. Keep operational
 scenario failures separate from the accessibility assessment.
 
+### D7 scenario behavior (landed 2026-12-30)
+
+Apply the same native frame and page lifecycle rules and synthesis D11,
+D18, D19, D27, D72, D76 and D124 to D127. Separate setup errors, obsolete
+expectations and product defects by finding the first divergence in each
+script. Done when the affected scenarios exercise their actual states,
+including the host-specific case, and each original failure has a checked
+disposition. Preserve independent negative controls and capture coverage.
+
+### Servo text geometry (landed 2026-12-30)
+
+Follow D7 and the [browser surfaces accessibility gate](2026-11-02_browser_surface_implementation_plan.md#o7-accessibility).
+Done when the rendered text runs carry their own fragment unions through
+the native Servo tree, including after a viewport change, and the four
+mixed-view captures pass the same inspector that still catches a removed
+visible bound. Preserve guest identity, the original presentation checks
+and the distinction between automation and human assistive walks.
+
 ## Open work
 
 ### O1. Rung 4 remainder: re-verify, then gate or drop
@@ -145,6 +163,24 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Findings
 
+- 2026-12-30: D7 behavior. A successful process or capture does not
+  establish that an action reached its target. In the browsing trail,
+  two saved visits can exist with neither authored frame membership.
+  Check the actual buttons, distinct saved member IDs and both predicates.
+  [Settings](../src/settings_pane/source_sync.rs) must adopt new choices
+  even when the selected value has not changed. Preserve unsettled edits.
+  A [session writer](../src/session_persistence/lease.rs) must remain
+  exclusive through a move to trash without holding a file open inside the
+  directory being moved. Retire the manifest only after the move succeeds.
+- 2026-12-30: The Windows survey did not mount a native Servo guest.
+  macOS exposed two distinct problems. Native lint checked hidden
+  descendants and a transparent graft as if each were visible. Servo
+  0.9 exported text before measuring it, including whitespace already
+  discarded during line layout. The [layout patch](../vendor/servo-layout/README.turnstone.md)
+  uses each run's own fragments, in document CSS pixels. Its index lasts
+  one accessibility update. Scroll and host transforms still apply once.
+  Keep observations scoped to the producer's admitted tree lifetime.
+
 - 2026-12-29: The full D7 rerun exposed a second observation gap. The host
   knew about its own nodes but not the document and contributed trees it
   embedded. Their [producer identities](../src/a11y.rs) are scoped to a
@@ -195,6 +231,18 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 - 2026-11-12: Cargo.lock holds `sha1` at two versions, 0.11.0 (which spareval uses) and 0.10.7, because `headers 0.4.2` (third-party, the newest release, held by servo-net, servo-script and the other servo crates, and by warp) still names sha1 0.10. No family package holds it; it clears when `headers` moves to sha1 0.11.
 
 ## Progress
+
+- 2026-12-30: [Servo geometry](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md#2026-12-30-servo-text-geometry)
+  passed in all four mixed-view states on macOS. Cambium native lint
+  follows inherited visibility. Servo reports each rendered run's own
+  bounds and omits collapsed whitespace. For the distinct VoiceOver
+  result and remaining human checks, see [O7](2026-11-02_browser_surface_implementation_plan.md#o7-accessibility).
+
+- 2026-12-30: [D7 behavior](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md#2026-12-30-d7-scenario-behavior)
+  passed on 41 Windows scripts and the native macOS Servo script. The
+  183 original messages were repeated symptoms: 96 obsolete expectations
+  or driver actions, 64 setup failures and 23 exposing product defects.
+  The additional Servo geometry diagnostics remain separate.
 
 - 2026-12-29: The [full D7 rerun](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md#2026-12-29-complete-d7-shell-and-separate-workshop)
   is clear on both hosts. Shell lint and snapshots include scoped guest

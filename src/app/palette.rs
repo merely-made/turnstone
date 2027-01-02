@@ -9,8 +9,8 @@ pub(crate) const DEFAULT_KEPT_COMMANDS: [&str; 8] = [
     cambium::catalogue::ids::NAV_FORWARD,
     cambium::catalogue::ids::NAV_RELOAD,
     cambium::catalogue::ids::NAV_STOP,
-    "Toggle live content",
-    "Open in tile",
+    "turnstone:toggle-node-content",
+    "turnstone:open-in-workbench",
     cambium::catalogue::ids::VIEW_FIT,
     cambium::catalogue::ids::SESSION_SAVE,
 ];
@@ -51,8 +51,36 @@ mod command_keep_states_of;
 #[path = "palette/context_palette.rs"]
 mod context_palette;
 use collection_id_suffix::collection_id_suffix;
-#[path = "palette/tell_rows_apart.rs"]
-mod tell_rows_apart;
 #[path = "palette/collection_id_hex.rs"]
 mod collection_id_hex;
+#[path = "palette/tell_rows_apart.rs"]
+mod tell_rows_apart;
 use collection_id_hex::collection_id_hex;
+
+/// Earlier host-only palette rows were stored by label. Upgrade only known
+/// static rows; a transient menu entry must never become a saved capability.
+pub(super) fn migrate_choices(mut choices: cambium::CommandChoices) -> cambium::CommandChoices {
+    let aliases: std::collections::BTreeMap<_, _> = crate::action::palette_actions()
+        .into_iter()
+        .filter_map(|(label, a)| {
+            let id = crate::action::placement_id(&a)?;
+            cambium::catalogue::command(&id)
+                .is_none()
+                .then_some((label, id))
+        })
+        .collect();
+    for list in [
+        &mut choices.added,
+        &mut choices.removed,
+        &mut choices.recent,
+    ] {
+        let mut seen = std::collections::BTreeSet::new();
+        list.retain_mut(|id| {
+            if let Some(key) = aliases.get(id) {
+                *id = key.clone();
+            }
+            seen.insert(id.clone())
+        });
+    }
+    choices
+}

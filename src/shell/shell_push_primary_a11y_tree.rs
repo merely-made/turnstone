@@ -3,6 +3,10 @@ use super::*;
 #[path = "shell_uxtree_snapshot.rs"]
 mod shell_uxtree_snapshot;
 
+#[cfg(test)]
+#[path = "primary_a11y_publication_tests.rs"]
+mod primary_a11y_publication_tests;
+
 #[derive(Clone)]
 pub(super) struct PrimaryA11yFrame {
     update: accesskit::TreeUpdate,
@@ -14,8 +18,13 @@ pub(super) struct PrimaryA11yFrame {
 }
 
 impl PrimaryA11yFrame {
-    fn same_native_publication(&self, other: &Self) -> bool {
-        if self.update != other.update
+    fn same_native_publication(&self, other: &Self, foreign_dirty: bool) -> bool {
+        // The host update includes graft points but not the supplier's own
+        // nodes. Only a clean foreign forest can reuse a served publication.
+        if foreign_dirty
+            || self.visible != other.visible
+            || self.placements != other.placements
+            || self.update != other.update
             || self.guests != other.guests
             || self.routes != other.routes
             || self.admissions.len() != other.admissions.len()
@@ -183,14 +192,14 @@ impl Shell {
         let projected = std::time::Instant::now();
         let ms = |span: std::time::Duration| span.as_secs_f64() * 1000.0;
         let reusable = ordinary_publication
-            && frame.placements.is_empty()
-            && self.a11y_surface_layout.is_empty()
             && std::env::var_os("TURNSTONE_PROFILE_EAGER_A11Y").is_none();
         if reusable
             && self
                 .a11y_native_frame
                 .as_ref()
-                .is_some_and(|previous| frame.same_native_publication(previous))
+                .is_some_and(|previous| {
+                    frame.same_native_publication(previous, self.surface_a11y.needs_publish())
+                })
             && self
                 .a11y_adapter
                 .as_ref()

@@ -14,8 +14,9 @@ capture 01_installed_and_run
 act Demo: reload the page
 settle 10
 assert event pack-refused demo-pack:reload refused
-assert omnibar open
-assert snap suggestions ~ is not granted nav:reload
+assert pane turnstone.settings
+assert omnibar closed
+assert node role:label is not granted nav:reload
 capture 02_refused_with_reason
 key escape
 

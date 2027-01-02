@@ -47,8 +47,9 @@ copy-file ${TURNSTONE_MOD_FIXTURES}/alt/net.wasm ${TURNSTONE_ROOT}/mod-projects/
 write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/mod.toml mod_id = "notes-mod"\ndisplay_name = "Notes mod"\nversion = "0.1.0"\ncomponent = "component.wasm"\ndocument = "document.txt"\ncapabilities = ["network"]\n
 mod-reload notes-mod
 assert event mod-reload notes-mod refused
-assert omnibar open
-assert snap suggestions ~ import mere:script/net is not granted
+assert pane turnstone.settings
+assert omnibar closed
+assert node role:label import mere:script/net is not granted
 settle 10
 capture 04_refused_import_by_name
 key escape

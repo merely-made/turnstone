@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-25):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-31):** In progress. P5a specifies the working Forme on Map (D130). P5b specifies local overlap, layer choices and the citation desk. P5c describes layer navigation and inspection (D131–D132). P5d follows evidence and edits across apps. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. D124–D129 cover the base pane, reading tabs and navigation across arrangements. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -950,7 +950,52 @@ The other branch rulings are not carried over. Later rulings replaced three: ret
 
   Links: area chrome · amends graphshell-synthesis D127 · draws on graphshell-synthesis D87 · draws on graphshell-synthesis D88 · draws on graphshell-synthesis D89 · plans graphshell-synthesis P7 · summary Choose tab pages and layout crossings from the Back menu
 
-- **D129. Ctrl+T opens the history page across all sessions, with a switch for the current one (Mark, 2026-12-30).**
+- **D129. Mirror the Back menu on Forward (Mark, 2026-12-30).**
+
+  Mark: “Can we do the same thing for Forward?”
+
+  Outcome: applies D128 in the other direction. Right-click or hold Forward to choose later pages of this showing and arrangements on the current Forward path. Use › for pages and » for crossings, with the ordinary Forward destination first. Restore the chosen crossing's saved placement, even if its catalog entry has changed. A new branch replaces the abandoned Forward choices. The same keyboard, cancellation and pending-navigation rules apply in both directions.
+
+  Links: area chrome · draws on graphshell-synthesis D128 · draws on graphshell-synthesis D127 · plans graphshell-synthesis P7 · summary Mirror the history menu on Forward
+
+### Forme on Map, 2026-12-31
+
+- **D130. Expand a Forme into a working layout (Mark, 2026-12-31).**
+
+  Mark: “Keep a compact footprint on Map, with an expandable layout showing each tile and stack. Allow a tile to become a working view in place. (Recommended)”
+
+  Outcome: refines D65, D70, D74 and D124. Map and Read can present the
+  same arrangement at different scales. A person can use a chosen tile
+  on Map without visiting a second copy of the page. Expansion, working
+  in a tile and editing the layout are distinct operations.
+
+  Links: area panes · draws on graphshell-synthesis D65, graphshell-synthesis D70, graphshell-synthesis D74, graphshell-synthesis D124 · plans graphshell-synthesis P5a · summary Expand a compact Forme on Map to arrange and use the same tiles and stacks as Read.
+
+### Temporary layers, 2026-12-31
+
+- **D131. Keep a live arrangement or freeze one sample (Mark, 2026-12-31).**
+
+  Mark: “Keep the live arrangement and its source rules, with a separate option to freeze the current members and positions. (Recommended)”
+
+  Outcome: refines D65, D66 and D68. Keep preserves the live mapping
+  after the overlap ends. Freeze captures the permitted membership and
+  positions at one accepted sample. Both are explicit edits.
+
+  Links: area panes · draws on graphshell-synthesis D65, graphshell-synthesis D66, graphshell-synthesis D68 · plans graphshell-synthesis P5c · summary Keep live layer rules or explicitly freeze the current members and positions.
+
+- **D132. Navigate layers around a selected page (Mark, 2026-12-31).**
+
+  Mark: “Keep the selected page in place on screen when it exists in both layers. Otherwise keep the current camera. (Recommended)”
+
+  Outcome: refines D65 and D130. Change the local camera to hold the
+  matched page at its screen point. Otherwise leave the camera alone.
+  Layer inspection does not add a navigation step.
+
+  Links: area panes · draws on graphshell-synthesis D65, graphshell-synthesis D127, graphshell-synthesis D130 · plans graphshell-synthesis P5c · summary Anchor layer changes on the selected page or preserve the current camera.
+
+### History page, 2026-12-30
+
+- **D133. Ctrl+T opens the history page across all sessions, with a switch for the current one (Mark, 2026-12-30).**
 
   Asked whether `Ctrl+T` opens the history page and whether it spans sessions ("I'd show all, with a switch."), Mark answered on 2026-12-30: "Your picks are fine".
 
@@ -1318,7 +1363,9 @@ A [source pin](../src/pane_binding.rs) holds the graph or member steady as focus
 
 ### P5. Progressive provenance, canvas/tile legibility, and Djot guest blocks
 
-**Canvas comparisons (2026-12-20, not placement rulings).**
+**Canvas comparisons (2026-12-20).** D130 and [P5a](#p5a-arrange-and-read-from-either-side-of-a-forme)
+settle the compact and expanded presentations. Specific dimensions
+and field effects remain choices.
 [Stack](https://stackbrowser.com/) puts cards side by side. [Marble](https://marble.surf/)
 uses a free canvas. [Kosmik](https://kosmikapp.substack.com/p/making-a-web-browser)
 allows moving, sizing and grouping pages. [Horse](https://browser.horse/)
@@ -1402,6 +1449,488 @@ dependencies. Verify exact saved bytes, dirty checkpoint and base after
 restart, rejection of stale completions, independent historical Inspector
 and safe return to live. Require actual included and evaluated output with
 consent, denial without execution, and a legacy file left untouched.
+
+### P5a. Arrange and read from either side of a Forme
+
+**D130, design.** Map and Read are two editors of one arrangement.
+The labels and gestures below are proposals. Use Graphshell pane workspace
+W4a for the arrangement, `primitive-representations` D48 and D49 for
+the forms and bodies, and [simulation layers](2026-12-20_simulation_layers_design.md)
+for contact, links and field effects.
+
+#### Map to Read
+
+Open Map. A small **Coast** footprint shows the actual split lines and
+one mark per visible stack. The two marks for **Tides** refer to the
+same page at different passages. Its search result still occurs once
+when the reading groups by document. Expand the footprint in place.
+Keep the camera and unrelated graph positions. Reveal the two page
+views, the stack behind one of them and the dividers. Only selection,
+focus or an active drag brings up handles and target guides.
+
+| In Map | In Read |
+| --- | --- |
+| Drag the **Harbor** page to the lower edge of the right cell | Preview a lower tile under the chart. Only that branch splits |
+| Move the same drag to the center | Preview a tab in that stack. Show its insertion position and which tab will be active |
+| Drop, then widen the left cell by dragging the divider | Apply the chosen operation once. Both surfaces use the new split proportion, subject to local minimums |
+| Select the chart handle and choose **Work here** | Route input to that showing on Map. Read retains its place, active tab and independent layout context |
+| Collapse Coast | Leave the arrangement and reading positions intact. Release the large presentation and restore the compact footprint |
+
+A page mark identifies a source. Dragging a tile by its grip identifies
+a particular view. For an already open page, **Open** focuses the existing
+view under D70 and D77. If a drop could move either of two views, show
+the candidate passages and **Duplicate view** before changing placement.
+An explicit duplicate gets a separate view and live session under D82
+and D86. A pin on an ordinary map occurrence stays put.
+
+#### Read to Map
+
+Keep Read in the base pane. Use **Open beside** for Map, or switch
+activities on the rail. Pull the chart's tab onto the right side of
+the introduction. A thin seam on Map tracks the proposed division in
+the same Forme. Change the split in Read and the seam follows. Reorder
+tabs and the stack's exposed face and tab order follow. A collapsed
+Forme updates its miniature without opening itself. The other view of
+Tides keeps its reading position throughout.
+
+Dragging a tab to bare canvas needs an explicit intent. **Show on Map**
+places a free occurrence referring to that source and leaves the tile
+open. **Move tile** requires a destination Forme and a validated transfer.
+A tear-out uses D71. Preview these outcomes separately. An ordinary
+link drag still carries a link. None of these gestures should silently
+close a page, copy a browsing history or change graph membership.
+
+The usable arrangement can include Map itself. Show a bounded locator
+for the containing Map when it appears inside its own Forme. Follow the
+path back to the real pane. Cut recursion by arrangement and view path,
+including indirect cycles. Do not start another renderer or input loop.
+
+#### Reading inside a mark
+
+A heading index, a captured page and a live document are different
+uses of the same space. For **Tides**, a heading can reveal the linked
+paragraph in the page beside it. A miniature overview shows where the
+current reading lies in the page. A captured viewport scrolls through
+only the retained extent, with a clear limit if only one frame exists.
+It never runs scripts, submits a form or claims freshness. Expose
+capture time, source and missing sections in Inspect. A live view is
+available only where the host can present an admitted session.
+
+Use one input owner. Outside an engaged view, wheel and pan belong to
+Map. **Work here** or keyboard entry gives the chosen tile its own
+scroll, selection, links, text input and accessible descendants. At
+a scroll limit do not spill into camera zoom. Return to Map after the
+inner view releases its own modal interaction or text composition.
+Keep a visible frame grip and a keyboard exit. A drag on the grip
+moves the view. A drag inside the page selects its text.
+
+If Read is visible too, the same live showing has one interactive
+presenter at a time. Transfer presentation with its reading anchor and
+focus when supported. The other location can show an identified passive
+preview. Where transfer would abandon an edit or the engine cannot
+move a session, offer **Focus in Read**. A lost grant clears private
+previews, text and accessible names. A resource budget can demote an
+idle view, never silently discard unsent input. Map zoom, inspection,
+scrolling a capture and previewing a split create no navigation visits.
+
+#### One edit, two projections
+
+Resolve each edit against the Forme, revision, view ID, tile ID, target
+group or divider, and the frame that was picked. Convert a Map pick
+through the inverse camera and Forme transforms. Convert a Read pick
+through its measured content bounds. Both target the same operation on
+the split tree. Exclude chrome and divider width before deriving a ratio.
+Pass the proposed tree through the existing workbench solver. Show both
+previews from that candidate. Never reconstruct a tree from rectangles.
+Reject stale targets after another split, replacement or loss of access.
+
+Personal edits save once on completion under D74. A named or shared
+edit uses one draft across both surfaces. Escape cancels the current
+gesture. Undo reverses one layout gesture. Discard restores the base
+arrangement while leaving document edits and live reading state intact.
+Apply publishes the reviewed arrangement once, including the outer
+panes and inner tiles under D85. A failed write keeps the draft. In a
+narrow window, D72's switcher preserves the intended split on Map.
+Resizing, expansion and a change of focus never overwrite the tree.
+
+#### Spatial rules in use
+
+- **Reading queue.** Place a **Review** field next to Coast. Its tray
+  follows the current members. A clip pulled near it can still be outside.
+  Drop a tray entry on an edge to open that particular result in Read.
+  A changing query alone cannot replace the page under the reader.
+- **Concordance.** Bind a tile to a selected passage. The corresponding
+  link fans out to occurrences of the same quotation in other documents.
+  A second tile follows a chosen occurrence. Follow the saved citation
+  separately from a computed match.
+- **Compare.** Attach a region to the right slot so resizing the split
+  changes the candidate set. A second region fixed to the world serves
+  as a control. Label a boundary sweep as layout movement. A layout
+  preview never fires a field entry action. Committing a split alone
+  cannot opt into automation.
+
+**Done when** on desktop and web, drive the example from each side with
+pointer and keyboard. Compare the same normalized tree, stable view IDs,
+tab order, history and reading anchors after reopen. Exercise a second
+Tides showing, a center drop, an edge drop, a constrained window, a
+self-containing Map, draft discard, a concurrent edit, a locked source,
+a one-frame capture and an unsupported live transfer. Verify the
+projected changes against the actual affected views. Inspect, zoom and
+collapse must leave graph facts, pin ownership and visit counts alone.
+
+### P5b. Compose fields on Map
+
+**Design.** Keep the Coast arrangement from P5a. Open **Map** beside
+**Read**. Put the introduction to Tides above Harbor on the left and
+leave the tide chart working on the right. A single document now has
+two places on the canvas. That makes the difference between a page and
+a showing visible without needing an abstract example.
+
+The shared rules live in
+`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_dynamics_grammar_plan.md`
+C2a, D4–D8 and the program contract in
+`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-14_command_surfaces_plan.md`
+C8. Use the existing [simulation layer identities](2026-12-20_simulation_layers_design.md#from-browsing-to-bodies)
+and the [browser inspector](../ports/graphshell/src/web_tree/field_inspection.rs).
+The operations below are proposals for desktop and web.
+
+#### A citation desk
+
+Draw **Desk** around the working material. Move a second field,
+**Lens**, across it. Every eligible showing in both automatically
+receives the combined local effects at each sample. This works before
+selection, wiring or saving.
+Inspect the overlap directly or from the region list. A separate set
+operation can publish the result to another field or a pane.
+Use **Both**, **Either**, **Desk only** or **Exactly one**. Choosing a
+different key can change the answer even with both shapes stationary.
+
+| Candidate | In Desk | In Lens |
+| --- | --- | --- |
+| Tides, introduction | Yes | No |
+| Harbor | Yes | No |
+| Pilot | Yes | Yes |
+| Chart | No | Yes |
+| Tides, tide record | No | Yes |
+
+Pilot alone receives both local responses. The two Tides showings each
+receive one. **Both by occurrence** finds Pilot. **Both by page** also
+finds Tides. Joining by page never transfers a force to the other view.
+For a page join, resolve each field's occurrences to distinct source IDs
+before intersecting. Keep the two contributing Tides views in Inspect.
+Collapsing an occurrence intersection to pages afterwards cannot recover
+Tides. With occurrence keys, Either has five results, Desk only has two
+and Exactly one has four.
+
+Keep **Both by page**. Connect the result to **Outgoing citations**,
+choose the link tag **verify**, then connect **Targets** to a
+**Sources** field beside the reading tiles. Give it local appearances
+ordered by publication date. Bind its selected result to a reference
+tile. Each stage has a preview and an address you can follow backwards.
+
+```text
+Illustrative readings for one complete sample
+
+Desk.pages ∩ Lens.pages        Pilot, Tides
+Outgoing citations             c1 Tides → Almanac, c2 Tides → Almanac,
+                               c3 Pilot → Almanac
+Citations tagged verify        c1, c3
+Sources by cited page          Almanac, with two reasons
+```
+
+The Almanac can be far outside both shapes. The Sources field presents
+its own reference to it. Select **Almanac** to reveal both incoming
+passages. Move Pilot outside Desk. The row stays in place with one
+reason. Change the join to **Both by occurrence** and it leaves the live
+result. The already opened reference, an unsent annotation and the tide
+chart keep their positions. A live result can change without navigating
+a page. Losing permission to the reference itself still clears protected
+content. A wire may update another app only through a separately admitted
+reading.
+
+#### What else you could build
+
+- **A movable concordance.** Bind a selected passage to a phrase search
+  over the pages in a lens. Feed matches into a margin beside the live
+  page. Align quotations by the referenced line. Fan out one result to
+  its surrounding paragraphs. Computed matches and saved citations get
+  different handles. Dragging the lens away restores the ordinary faces.
+- **A two-dimensional reading list.** One field pulls loose references
+  toward columns by year. Another places them in rows by source. A
+  third lens reveals the headings of unread pages in the cell under it.
+  A missing year gets an explicit unsorted lane. A pinned page can be a
+  match even while staying outside its suggested column.
+- **A comparison bench.** Attach a field to the right Forme slot and
+  freeze a permitted baseline from the world beside it. Route additions
+  and removals to two lists. Widen the tile to change the live sample.
+  Preview the difference in the same draft. Discard restores the slot
+  without withdrawing a citation or acting on the boundary sweep.
+- **A current through the reading queue.** Count unresolved references
+  around each loose page. Smooth those counts into a density field.
+  Feed its gradient into a weak attraction on another admitted layer.
+  A busy area draws related notes close. A separate current carries
+  them along the desk. The page being read remains pinned. The next
+  tick samples the completed motion. A probe shows both contributions
+  even where they cancel.
+
+#### Placement and layers
+
+Pick Pilot inside Desk and Lens. Inspect its active fields, sampled
+values, constraints and resulting motion. Move it toward one edge.
+If Lens fades toward that edge, its pull weakens continuously while
+Pilot still belongs to both fields. A change of strength alone does
+not fire an entry action. A pin can prevent motion while keeping the
+reading live.
+
+Let Desk arrange by date and Lens by source. Assign date to columns
+and source to rows. Pilot can satisfy both at their intersection.
+For soft preferences along one axis, both pulls contribute according
+to their local strength. Two incompatible exact maps automatically
+produce temporary Date and Source layers under Graphshell D8.
+Their Pilot showings resolve to one document. Preserve each reading
+position, pin and local body when switching between them. See P5c.
+
+Use [Layers](2026-12-20_simulation_layers_design.md#seeing-and-connecting-layers)
+to overlay the maps, view either alone or compare them in separate
+panes. Send the **verify** filter from one layer to the other, or
+send just the matches. The former can find citations unique to the
+recipient. The latter can only match the named identities. Keep
+cross-layer forces separately controllable.
+
+#### A moving reader
+
+Place a **Probe** in the citation desk. It is an entity with its own
+state. Move it by hand, or let the layer carry it along a reading route.
+At each sample it reads the number of distinct citations marked
+**verify** nearby. Its face can show the count, a short history or the
+last change. Connect the reading to a second pane and pin the history
+there. Both faces observe the same running instance.
+
+Inspect the ribbon between Tides and Almanac. Expand it to see the two
+citations. Select c1 and choose **Tags**. Show the exact passage and
+scope beside **verify**. Tag only c1 by default. Choosing **Whole
+relationship** explicitly can also cover c2.
+Preview the changed count before saving. No tag is added to Tides or
+Almanac. Pin the probe in place and move the lens over the desk. The
+reading may change while the probe stays still. A change in count
+cannot by itself navigate the reader or mark a citation as verified.
+
+A simpler probe can be a pure transform. For example, convert each
+current reading into a tint. That version needs neither a trail nor
+its own motion. Separate grants govern actions in the stateful version.
+
+#### Editing and inspection
+
+Select the meeting area or choose both names in **Arrange**. Show the
+contributing fields, exact couplings, result rows and destinations.
+Only the selected connection needs a visible wire. Pull an output to
+a compatible input or use **Connect** in the keyboard list. Offer the
+necessary conversion explicitly. A selection can drive multiple panes.
+Disconnecting one reader leaves the source, the other readers and all
+citations intact. Distinguish **Pause**, **Freeze result** and **Save to
+collection**. The last two need retention or write authority.
+
+Inspect a result to see its source paths and the most recent admitted
+change. Inspect an omitted row to distinguish an outside point, a
+selector miss, a missing year, an unavailable provider and a local
+exclusion when those reasons may be disclosed. Preview a changed rule
+without navigating, running an action or editing a page. Save the
+recipe through its owner. A named layout uses P5a's draft for its
+bindings. Keep separately owned tag and document edits outside layout
+undo. On another device resolve sources and programs again before use.
+
+**Done when** the five appearances above yield the stated sets and
+citation counts on desktop and web. Drive the same program with a
+pointer and the list. Swap the order of fields, reverse the drag, hide
+one outline, pan, zoom and resize the Forme. Verify the intended changes
+only. Compare a distant tray with a filter at the same location. Test
+a repeated page, two citations with the same endpoints, a disallowed
+source, a disconnected reader, keyboard undo, a discarded draft and a
+missing provider after reopening. Preserve reading anchors, explicit
+pins, page history and source facts throughout inspection.
+
+### P5c. Navigate and inspect layers
+
+**D131–D132, design for desktop and web.** In Coast, two exact maps
+want Pilot in different columns. Date and Source appear automatically
+under **Layers** on Map. A temporary mark distinguishes them in the
+list. Keep focus on the current page and leave the reading tiles
+alone. A second conflicting page joins the same pair. Ordinary soft
+pulls still balance on one body. The [layer design](2026-12-20_simulation_layers_design.md#temporary-layers-on-map)
+defines the view state and retention rules.
+
+#### From one showing to another
+
+1. Select Pilot. Open **Layers**. **All** overlays the admitted layers
+   in this set. **Date** alone isolates that map in this pane. The
+   selected page stays under the same point on screen. The surrounding
+   pages take up their Date positions. An unmapped page leaves the
+   camera where it was. No automatic zoom to fit.
+2. Step to **Source** in the list. Inspect the new neighbors around
+   Pilot. A momentary preview restores the original view on release
+   or Escape. Choosing a row commits the view change locally. Selection
+   can follow Pilot without changing which layer receives new pages.
+3. Use **Compare** on Date and Source for adjacent views. Keep one
+   highlighted page in both and independent cameras after a manual
+   pan. On a narrow device switch between the same two views. Reuse
+   the same accepted layer samples and chart session. Closing Compare
+   restores the initiating Map view.
+4. Choose **Keep** on Source. The temporary mark goes away only after
+   the save succeeds. End the overlap. Date retires if no other page
+   needs it. Source remains and continues to follow its rules. With
+   **Freeze** instead, the captured positions stay put when a new
+   publication changes the live order.
+
+Provide the same layer list from **Arrange** and a selected page's
+inspector. Separate the current interaction target, visible layers and
+the destination for new work. Offer previous and next layer through
+the command surface. Arrow through the layer list, preview with a held
+key, accept with Enter and return with Escape. Ordinary scrolling and
+page shortcuts belong to the engaged reader. On touch, tapping the
+same rows and **Compare** must cover every operation. Keep the small
+Map control quiet outside selection. Never draw all connections by
+default.
+
+#### Follow an influence
+
+Select Pilot in Source and open **Influences**. Start with **Incoming**.
+The breadcrumb reads **Source / Pilot**. Show one row per connection,
+with its source, direction, type and state. Only the selected path
+appears on Map. Here are three different reasons for what the reader
+sees.
+
+| Connection | What Inspect shows | Useful check |
+| --- | --- | --- |
+| Date → Source, matched pages | Pilot matched the reading at its source revision. Show the matching identities on both sides | Compare with sharing the predicate. A page unique to Source may satisfy the predicate |
+| Date → Source, density | The sender, receiving body, sampled point, field and exact coupling. Distinguish requested pull, applied contribution and later motion | A pin can hold the body still while the sampled value remains nonzero |
+| Source → References, citations | The outgoing assertions that qualify and the grouped reference row | Follow one tagged citation, then return to the same Pilot showing |
+
+Choose **Trace source** on density. Reveal the sending region temporarily
+even if Date was hidden, subject to admission. Highlight its contributing
+pages. The reverse **Outgoing** view must locate the same connection
+by ID. Follow another hop or return to the exact prior selection,
+visibility and camera. Repeated visits to the same connection stop at
+its recorded sample. Closing the inspector restores the initial view
+without a page visit, a workspace crossing or a change to Forward.
+
+**Preview without this connection** compares the current reading with
+a candidate where that one binding is absent. Use the same admitted
+inputs. Show member differences directly. A physics comparison needs
+an isolated replay from the same state with the same step count. If
+unavailable, show only the rule change. Label estimates and incomplete
+traces. A hidden layer can still exert a force. Disconnecting it is a
+distinct reviewed edit. Cancel must restore the previous view and leave
+the live simulation, citations and other couplings alone.
+
+**Done when** a pointer, keyboard and touch can each follow Pilot from
+Date to Source and back, trace a hidden sender and compare its recipient.
+Test missing and repeated pages, two simultaneous layer pairs, a paused
+clock, a trace gap, revocation, a disappearing layer during a gesture,
+Keep and Freeze across reopen, failed save and undo. Check the original
+tab history, workspace cursor, reading anchors, focus, pin and number of
+live presenters before and after. Use the [layer checks](2026-12-20_simulation_layers_design.md#acceptance-checks)
+for identity and simulation behavior.
+
+### P5d. Follow an influence across applications
+
+**Design.** Open **Influences** on a result in Turnstone or another
+participating app. The same inspector can cross a layer, a pane, an
+application and a Mere boundary. Each step needs an explanation the
+owner agrees to show. Use W3b in
+`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-19_pane_workspace_plan.md`
+for evidence, handoffs and writes.
+
+#### From a note back to the map
+
+Use the two Coast layers in P5c. **Browsing** and **Field research**
+are separate Meres in this example. Turnstone uses Browsing and Knot
+uses Field research. A wire has already been approved to send one
+subject reference or none. Assume both owners also disclose the
+following explanations to this viewer. The illustrative rows are
+sample data.
+
+| Stop, following inputs from the result | Evidence available at this stop |
+| --- | --- |
+| Knot · Field notes | **East pier** appears alongside **Soundings**. Both cite Pilot. East pier is open, Soundings is resolved |
+| Field research · About | The local query accepted Pilot and included both statuses. A separate citation supplies each match |
+| Turnstone → Knot | The About input consumed the Pilot reference from this specific delivery. No page text, note body or tag list traveled with it |
+| Turnstone · Review pane | The pane supplied the first matching page by date. Pilot precedes Tides |
+| Browsing · Source layer | Pilot and Tides each have an outgoing citation tagged **verify**. The rule reads the citation tag, independently of page tags |
+| Date → Source | Date supplies the **verify** predicate. Source runs it against its own candidates. A separate current moves pages in Source |
+
+Pick **East pier** in Knot. Follow **Inputs** to the query. One branch
+explains the saved citation. The other explains the subject input.
+Follow the latter back to Review. Reveal the selected Pilot occurrence
+in Turnstone on demand. Choose **Uses** on the Date predicate to walk
+toward the result again. The crossing appears once and keeps its
+original direction throughout. On Map, **Incoming** and
+**Outgoing** list connections, including ones that were idle. **Inputs**
+and **Uses** narrow the walk to evidence for this sample.
+
+The current belongs to the explanation of Pilot's position. It is
+irrelevant to Review's date order. Follow the current separately from
+the selected occurrence. If the pane instead reads the members of a
+spatial extent, one accepted sample can explain inclusion at the
+boundary. Explaining which force made the crossing possible requires
+the corresponding dynamics evidence. A painted overlap alone proves
+neither inclusion nor a cause.
+
+#### Edit along the path
+
+In **Customize**, preview changing Review's published reference from
+**Oldest** to **Newest**. The reference becomes Tides, which has
+**Spring range** open, **Neap range** open and **Old mark** resolved.
+Separately edit Knot's Field notes filter from **All** to **Open**.
+Keep all other inputs fixed for this comparison.
+
+| Review source | Knot filter | Field notes |
+| --- | --- | --- |
+| Oldest | All | East pier, Soundings |
+| Oldest | Open | East pier |
+| Newest | All | Spring range, Neap range, Old mark |
+| Newest | Open | Spring range, Neap range |
+
+The original and combined results have the same count and entirely
+different notes. Show their differences by stable row identity. Knot
+may keep note names in its own window. If only counts are permitted,
+never imply that equal counts mean unchanged rows. The selected
+sample remains identifiable while the preview changes.
+
+Review both proposed edits. Applying only the Knot filter leaves East
+pier. If Turnstone declines the source edit, show that exact outcome.
+Keep Knot's accepted filter. Offer a fresh review or Knot's own Undo.
+A stale binding cannot become valid by returning to its row. If the
+new selection reaches outside the approved disclosure, stop and request
+the appropriate owner review separately. A new filtering rule cannot
+grant access by itself.
+
+To change the wire itself, select **Review → About** and choose
+**Rebind**. Pick **Map → Selected subject**. With Pilot selected, the
+same notes can appear even though the reason has changed. Show that
+change of source in review. With no selection, preview the receiver's
+declared empty-input behavior. Keep Review connected until both ends
+accept the replacement. After acceptance, a Map selection updates
+About and changing Review's order no longer does.
+
+Pause the wire to inspect the receiver's independent state.
+Disconnecting leaves both Meres and every citation intact. Editing
+**verify** on the original citation is a separate source edit. Keep access
+changes in the trusted permissions inspector.
+
+**Return.** Keep the inspector route separate from the browser's
+[Back menu](2026-12-30_back_menu_plan.md). Closing a temporary reveal
+restores the initiating pane, camera, layer, selection and focus where
+still valid. A kept view, separately opened page or saved arrangement
+retains its own navigation behavior. Do not force another app to open,
+move its windows, reset its selection or discard its active editor.
+
+**Done when** reproduce the four results, allow only one owner to save,
+then undo it. Test a current that moves Pilot without changing Review,
+two appearances of Pilot, an owner that withholds note titles, a late
+delivery, a disappearing temporary layer, a newly locked Mere and a
+receiver that goes offline after submission. Compare all accessible
+labels and effects before and after cancellation. Preserve every
+unrelated wire, draft, citation, page visit and workspace history step.
 
 ### P6. Retire the reference application, preserve its capabilities
 
@@ -1743,6 +2272,38 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Findings
 
+- 2026-12-31, P5d. [Source binding](../ports/graphshell/src/web_tree/source_binding.rs)
+  distinguishes owner, Forme, map selection, reading and inspector
+  rule. The [connection surface](../ports/graphshell/src/web_tree/connection.rs)
+  highlights a graph route. [Link inspection](../ports/graphshell/src/web_tree/link_inspection.rs)
+  checks the source of an assertion. These can anchor the trail.
+  They do not certify consumption of a value in a separate app.
+- 2026-12-31, P5c. The [dynamics summary](../ports/graphshell/src/web_tree/dynamics_inspection/explanation.rs)
+  distinguishes configured constraints from observations. The
+  [coupling editor](../ports/graphshell/src/web_tree/coupling.rs)
+  previews an authored strength without simulating a force. The
+  [compass menu](../ports/graphshell/src/web_tree/scope_navigation/history_menu.rs)
+  uses reading trails and arrangement crossings. A pane-local layer
+  return path and isolated effect comparison still need implementation.
+- 2026-12-31, P5b. The [field inspector](../ports/graphshell/src/field_inspection.rs)
+  delegates to Graphshell and adds a distinct Forme read with the
+  workspace editor enabled. [Tests](../ports/graphshell/src/field_inspection/tests.rs)
+  distinguish selector membership from a bounds hit, check two
+  overlapping fields in deterministic order and keep Forme and Numen
+  owners separate. [Local edits](../ports/graphshell/src/local_edit.rs)
+  preserve separate statement handles for tag and non-tag assertions.
+  These paths do not yet implement composed outputs or link tag editing.
+- 2026-12-31, P5a. The [browser Forme adapter](../ports/graphshell/src/web_tree/forme.rs)
+  already translates tile events, canvas drops, cancel and draft history.
+  Its pointer path begins at a graph node. Its [canvas region](../ports/graphshell/src/forme_workspace.rs)
+  uses the document projection, while a split preview can use view
+  geometry. [Repeated view tests](../ports/graphshell/src/forme_workspace/views_tests.rs)
+  preserve independent passages. A graph key alone cannot identify the
+  intended showing. [Live document accessibility](../src/a11y/project_live_document.rs)
+  already consumes outline facts. These are candidate inputs for a
+  heading index, without assuming a complete capture or a live renderer.
+  The bidirectional editing overlay and input transfer remain unverified.
+
 - 2026-12-29: D124. The [base role](../src/panes/activity.rs) belongs to a tiled stack. The selected tab supplies the rail indication. A second showing of the same kind can be visible and have the keys without claiming the rail. Match explicit placements by station, since Inspect and Memory can now be stage panes as well as drawer tabs.
 - 2026-12-22: D96–D97. Windows used one action for the rail and the reveal command. On the web, switching from Read to Map went through scope navigation, which could restore a camera or fit the graph. In the Windows replay, Roster used the followed reader’s published member as the highlight even when the Map selection differed.
 - 2026-12-22: D93–D95. The [desktop reader](../src/content/live_views.rs) distinguishes the original member from the live document. The [web workbench](../ports/graphshell/src/web_tree/forme/views.rs) distinguishes a showing from its document. Both Map and Roster need that document, not the showing ID or selected member. Cartography exposes the folded and filtered scope separately from the projected node bounds.
@@ -1814,6 +2375,18 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-31, P5d. Designed a Turnstone to Knot trace, branching
+  explanations, scoped preview and independently accepted edits.
+- 2026-12-31, P5c. Recorded D131–D132, Keep and Freeze, page-anchored
+  layer navigation and inspection in both directions. Design only.
+- 2026-12-31, P5b. Distinguished automatic local composition from joins
+  by page, added layer and filter crossings, and aligned citation tags
+  and probe behavior with Graphshell dynamics-grammar D4–D7.
+- 2026-12-31, P5b. Added the field composition design, a citation desk,
+  a moving probe and spatial workspaces. Browser implementation is open.
+- 2026-12-31: D130. Added P5a for Map and Read, in-place reading, the
+  shared edit and field-driven examples. This is a design change.
+- 2026-12-30: D129. [Forward menu](2026-12-30_back_menu_plan.md) mirrors the Back choices along the selected branch.
 - 2026-12-30: D128. [Back menu](2026-12-30_back_menu_plan.md) puts tab history and arrangement crossings on the compass.
 - 2026-12-30: D127. [Arrangement history](2026-12-30_arrangement_history_plan.md) gives Back and Forward the two sides of a named Open.
 - 2026-12-29: D126. [Reading tab size](2026-12-29_reading_tabs_plan.md) sets the reading strip’s height and tab width cap independently of other headers.

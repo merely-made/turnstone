@@ -1,7 +1,9 @@
 use super::*;
 
 #[path = "choice_controls.rs"]
-mod choice_controls;
+pub(super) mod choice_controls;
+#[path = "block_view.rs"]
+mod block_view;
 #[path = "command_pack_controls.rs"]
 mod command_pack_controls;
 #[path = "filter_list_controls.rs"]
@@ -20,13 +22,27 @@ mod site_controls;
 mod site_data_controls;
 
 pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
+    if let Some(role) = state.bench.role {
+        return Box::new(
+            el::<_, SettingsState, ()>("div", block_view::dedicated(state, role))
+                .attr("class", "pane settings-pane")
+                .attr("style", crate::panes::WHOLE_SLOT),
+        );
+    }
+    let content = if state.bench.active() || state.bench.buttons.is_some() {
+        block_view::body(state)
+    }else{application(state)};
+    Box::new(el::<_,SettingsState,()>("div",(block_view::header(state),content,
+        status_note::<SettingsState,()>("list-row muted",state.live_settings.notice().unwrap_or_else(||state.status.clone()))))
+        .attr("class","pane settings-pane").attr("style",crate::panes::WHOLE_SLOT))
+}
+
+fn application(state:&SettingsState)->SettingsView{
     let body = composition::managed_rows(state);
     Box::new(
         el::<_, SettingsState, ()>(
             "div",
             (
-                el::<_, SettingsState, ()>("div", "Application settings")
-                    .attr("class", "list-section-title"),
                 editor::editor_toolbar(state),
                 editor::container_toggle_controls(state),
                 arrangement_manager(state),
@@ -79,17 +95,8 @@ pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
                     site_controls::view(state),
                 ),
                 el::<_, SettingsState, ()>("div", Keyed::new(vec![(state.reload_epoch, body)])),
-                status_note::<SettingsState, ()>(
-                    "list-row muted",
-                    state
-                        .live_settings
-                        .notice()
-                        .unwrap_or_else(|| state.status.clone()),
-                ),
             ),
-        )
-        .attr("class", "pane settings-pane")
-        .attr("style", crate::panes::WHOLE_SLOT),
+        ),
     )
 }
 

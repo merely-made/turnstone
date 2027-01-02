@@ -25,6 +25,23 @@ impl KnotClipHandle {
     }
 
     pub fn insert(&self, clip: inker::DocumentClip) -> Result<(), String> {
+        self.submit(clip, None)
+    }
+
+    pub(crate) fn insert_command(
+        &self,
+        clip: inker::DocumentClip,
+        ticket: ClipTicket,
+    ) -> Result<Receiver<(ClipTicket, KnotClipStatus)>, String> {
+        if self.expected_base.is_none() || clip.artifacts.is_empty() {
+            return Err("A notebook command requires a bound note and citation evidence.".into());
+        }
+        let (send, receive) = mpsc::channel();
+        self.submit(clip, Some((ticket, send)))?;
+        Ok(receive)
+    }
+
+    fn submit(&self, clip: inker::DocumentClip, reply: Option<ClipReply>) -> Result<(), String> {
         let artifacts = clip
             .artifacts
             .into_iter()
@@ -100,6 +117,9 @@ impl KnotClipHandle {
             clip.links,
         );
         let pending = PendingClip {
+            require_receipt: reply
+                .as_ref()
+                .is_some_and(|(ticket, _)| ticket.role == crate::app::notebook::LINK.role),
             source_url: clip.source_url,
             title: clip.title,
             selector: clip.selector,
@@ -110,7 +130,11 @@ impl KnotClipHandle {
             discovered_edges,
             signing: self.signing.clone(),
         };
-        *self.status.lock().map_err(|_| "clip status poisoned")? = KnotClipStatus::Sending;
+        let mut status = self.status.lock().map_err(|_| "clip status poisoned")?;
+        if matches!(*status, KnotClipStatus::Sending) {
+            return Err("This clip is already being saved.".into());
+        }
+        *status = KnotClipStatus::Sending;
         self.hub
             .commands
             .send(HubCommand::InsertClip {
@@ -118,8 +142,13 @@ impl KnotClipHandle {
                 address: self.target.clone(),
                 clip: pending,
                 status: self.status.clone(),
+                reply,
             })
-            .map_err(|error| format!("Knot authoring worker is unavailable: {error}"))
+            .map_err(|error| {
+                let reason = format!("Knot authoring worker is unavailable: {error}");
+                *status = KnotClipStatus::Rejected(reason.clone());
+                reason
+            })
     }
 
     pub fn status(&self) -> KnotClipStatus {

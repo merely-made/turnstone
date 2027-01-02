@@ -175,14 +175,31 @@ pub(super) fn rail(page: &TreePage, project: &Application) -> Option<Child> {
             move |page| command(page, item.command),
         );
         group.push(match item.command {
-            RailCommand::Pane(role) if stage.is_some() => activities::source(control, role),
+            RailCommand::Pane(role) if stage.is_some() => activities::source(control, role.into()),
             _ => control,
         });
+    }
+    if crate::controls::places::admitted(project) {
+        for (role, name) in page.bench.personal.library().pinned() {
+            let pressed = Some(base.as_ref().is_some_and(|id| id.as_str() == role.key()));
+            let control = instrument::activity(
+                "▤",
+                &name,
+                &name,
+                ShellControl {
+                    pressed,
+                    disabled: stage.is_none(),
+                    ..Default::default()
+                },
+                move |page| place_view(page, role, panes::ActivityPlacement::Base),
+            );
+            tools.push(activities::source(control, role));
+        }
     }
     Some(cambium::shell_activity_rail(views, tools, footer))
 }
 
-fn command(page: &mut TreePage, command: RailCommand) {
+pub(super) fn command(page: &mut TreePage, command: RailCommand) {
     match command {
         RailCommand::Search => location::edit(page),
         RailCommand::Tabs => page.instrument.document_rail = !page.instrument.document_rail,
@@ -192,7 +209,9 @@ fn command(page: &mut TreePage, command: RailCommand) {
             }
             page.shared.map_display.fit_pending.set(true);
         },
-        RailCommand::Pane(role) => activities::place(page, role, panes::ActivityPlacement::Base),
+        RailCommand::Pane(role) => {
+            activities::place(page, role.into(), panes::ActivityPlacement::Base)
+        },
     }
     page.shared.dirty.set(true);
 }
@@ -232,7 +251,7 @@ fn event(page: &mut TreePage, owner: GraphId, mut event: WorkspaceEvent) {
     page.shared.dirty.set(true);
 }
 
-fn set_minimum(page: &mut TreePage, change: panes::minimums::Change) {
+pub(super) fn set_minimum(page: &mut TreePage, change: panes::minimums::Change) {
     let (Some(product), Some(pane)) = (&mut page.product, &mut page.forme) else {
         return;
     };
@@ -243,23 +262,37 @@ fn set_minimum(page: &mut TreePage, change: panes::minimums::Change) {
 }
 
 pub(super) fn arrangement_controls(page: &TreePage) -> Vec<Child> {
-    let mut sections = Vec::new();
+    let mut sections = vec![];
     if let Some(project) = page.product.as_ref().and_then(|p| p.project.as_ref()) {
-        sections.push(panes::minimums::view(project.minimum_controls(), set_minimum));
+        sections.push((
+            "Pane sizes",
+            "minimum width height",
+            panes::minimums::view(project.minimum_controls(), set_minimum),
+        ));
     }
-    sections.extend(forme::named::controls(page));
-    sections.push(forme::section(page));
+    if let Some(v) = forme::named::controls(page) {
+        sections.push(("Arrangements", "named saved layout", v));
+    }
+    sections.push(("Workspace", "layout split", forme::section(page)));
     if !page.resident_mere_shown() {
-        sections.push(physics::section(page));
+        sections.push(("Physics", "motion", physics::section(page)));
     }
     if page.product.is_some() {
-        sections.push(backdrop::control(page));
+        sections.push(("Backdrop", "background", backdrop::control(page)));
     }
-    sections.push(product::scenes_section(page));
-    sections.push(product::projection_section(page));
-    sections.push(presentation::section(page));
-    sections.push(node_presentation::section(page));
-    sections
+    sections.push(("Scenes", "saved map", product::scenes_section(page)));
+    sections.push((
+        "Projection",
+        "graph grid",
+        product::projection_section(page),
+    ));
+    sections.push(("Presentation", "display", presentation::section(page)));
+    sections.push((
+        "Node presentation",
+        "labels display",
+        node_presentation::section(page),
+    ));
+    vec![personal::arrange(page, sections)]
 }
 
 fn arrange(page: &TreePage) -> Child {
@@ -297,6 +330,12 @@ fn slot(
                 .attr("class", "turnstone-roster"),
             )),
             _ if role.as_str() == kind::ARRANGE => Some(arrange(page)),
+            _ if crate::controls::places::Role::parse(role.as_str()).is_some() => {
+                Some(personal::dedicated(page, role.as_str()))
+            },
+            _ if role.as_str() == kind::SETTINGS => Some(personal::view(page)),
+            _ if role.as_str() == kind::TRAIL => Some(personal::memory(page)),
+            _ if role.as_str() == kind::COMMS => Some(personal::places(page)),
             _ => None,
         }
     } else {
@@ -399,7 +438,7 @@ pub(super) fn view(
 }
 
 pub(super) fn measure(ctx: &mut AppCtx<TreePage, Logic, Child>) {
-    scope_navigation::back_menu::measure(ctx);
+    scope_navigation::history_menu::measure(ctx);
     let page = ctx.runner.state();
     if !active(page) {
         return;
@@ -480,3 +519,11 @@ const SHEET: &str = "
 .turnstone-roster .grid-cell, .turnstone-roster .grid-header-cell { white-space:nowrap; overflow:hidden; }
 .turnstone-workspace .turnstone-roster { width:100%; height:100%; min-height:0; min-width:0; overflow:hidden; }
 ";
+
+pub(super) fn place_view(
+    page: &mut TreePage,
+    role: crate::controls::places::Role,
+    placement: panes::ActivityPlacement,
+) {
+    activities::place(page, role, placement)
+}

@@ -88,6 +88,7 @@ pub(super) fn attach(
     finding: &mere_shacl::Finding,
     shapes: &Graph,
     sources: &mut Sources<'_>,
+    proofs: &mut Vec<super::original::Proof>,
 ) {
     if !projection.finding_depends_on_inference(finding) {
         return;
@@ -120,6 +121,11 @@ pub(super) fn attach(
             )
         });
         for support in supports {
+            proofs.push(super::original::Proof {
+                inferred: quad.to_string(),
+                method: support.method.to_string(),
+                premises: support.premises.iter().map(ToString::to_string).collect(),
+            });
             for premise in support.premises {
                 let (title, ids) = if premise.graph_name == target {
                     let ids = block_ids(projection.kept(), &premise);
@@ -221,8 +227,8 @@ fn explains(quad: &Quad, finding: &mere_shacl::Finding, shapes: &Graph) -> bool 
             .iter()
             .filter(|triple| triple.predicate.as_str() == SH_PROPERTY)
             .filter_map(|triple| {
-                let child = NamedOrBlankNode::try_from(triple.object.into_owned()).ok()?;
-                owners.contains(&child).then(|| triple.subject.into_owned())
+                let child = NamedOrBlankNode::try_from(triple.object).ok()?;
+                owners.contains(&child).then(|| triple.subject)
             })
             .collect();
         owners.extend(parents);
@@ -232,16 +238,14 @@ fn explains(quad: &Quad, finding: &mere_shacl::Finding, shapes: &Graph) -> bool 
     }
     let predicate = Term::from(quad.predicate.clone());
     shapes.iter().any(|triple| {
-        if !owners.contains(&triple.subject.into_owned()) {
+        if !owners.contains(&triple.subject) {
             return false;
         }
-        let object = triple.object.into_owned();
+        let object = triple.object;
         match triple.predicate.as_str().strip_prefix(SH) {
             Some("targetSubjectsOf") => anchored && object == predicate,
             Some("targetObjectsOf") => quad.object == finding.focus_node && object == predicate,
-            Some("targetClass") => {
-                anchored && quad.predicate.as_ref() == rdf::TYPE && quad.object == object
-            },
+            Some("targetClass") => anchored && quad.predicate == rdf::TYPE && quad.object == object,
             _ => false,
         }
     })

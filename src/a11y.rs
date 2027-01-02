@@ -35,6 +35,18 @@ impl Observations {
     pub(crate) fn get(&self, address: TreeAddress) -> Option<&Observation> {
         self.0.get(&address)
     }
+
+    pub(crate) fn foreign(&mut self, source: &cambium_winit_a11y::guest::ForeignA11y<uuid::Uuid>) {
+        let lineages = source.tree_lineages();
+        for address in source.guest_admissions().into_keys() {
+            if let Some(&lineage) = lineages.get(&address.0) {
+                self.0.insert(
+                    address,
+                    Envelope::scoped(FederatedAddress::grafted(address), lineage, ()),
+                );
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

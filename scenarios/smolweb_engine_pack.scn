@@ -10,6 +10,7 @@ assert row Viewer: auto
 click surface:inspector role:button Change viewer
 settle 10
 capture 01_before_install
+wait-file 30 ${PACK_INSTALLED}
 settle 90
 scroll 620 430 360
 settle 10
@@ -24,6 +25,7 @@ assert content-live
 assert snap browser-current-engine == nematic.gemtext.pack
 assert a11y link: First Gemini >> link: Second Gemini
 capture 02_pack_live
+wait-file 30 ${PACK_REMOVED}
 settle 90
 act Open Inspector pane
 settle 10

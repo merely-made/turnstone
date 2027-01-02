@@ -7,6 +7,17 @@
 
 **Status (2026-12-26):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too, with what pages store; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach. The network settings of O16 are built for what Turnstone loads itself.
 
+**Status (2026-12-31).** D28 refines D11. The scripted Genet engines can
+open a live child after a verified click. Ask offers the link actions.
+Block suppresses the request. A surface that reports only a URL still
+takes the link path under either permissive setting. A second site
+can ask to open a third. Its own site setting decides.
+
+**Status (2027-01-02).** D29 reopens browser extensions, which D21 had
+ruled out. uBlock Origin Lite, Dark Reader and Bitwarden ran in Weld and
+in Scry in a test host outside Turnstone. O25 holds what worked, what
+didn't and what is open. Nothing is built in Turnstone.
+
 ## Rulings in force
 
 Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026-10-06: an explicitly named, configurable Servo profile shared by its views in the process; L399-406; Scry and Weld per-node profile baseline superseded for user-facing profiles by D18), Mark's 2026-10-05 direction to orchestrate the taxonomy around the wgpu trio, which "is an application consumer pass" and authorizes neither publication nor a new universal browser runtime (L167-171), the authorization of the coordinated graph-semantics consumer patch (L458-460) and U14 of the unusual-protocols plan. The archived plan numbers its steps U0 to U5 and B0 to B4; those are steps, not rulings, and stay grandfathered. DOC_POLICY section 11 applies forward from 2026-11-02; new decisions are keyed `user_agent_taxonomy D<n>`.
@@ -73,7 +84,7 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 - **D20. profile state sync boundary (Mark, 2026-12-12).** Mark: "Local by default, with opt-in personal-fleet sync (never in multi-member shared places) for portable preferences (chords, origin engine/appearance/blocking overrides), keeping trust and hardware grants (camera, mic, location, cert exceptions) and cookies strictly device-local" (fork F8). Shared places carry graph data only. Across a user's own devices, portable preferences can opt into personal sync, while hardware permissions, certificate exceptions, cookies and site storage remain on the device where they were granted. See O13.
   Links: area user agent · draws on user-agent-taxonomy D5 · summary portable preferences can opt into personal sync while grants and cookies stay local
 
-- **D21. filter-list content blocking without WebExtensions (Mark, 2026-12-12).** Mark: "Built-in filter-list engine (adapting an established Rust EasyList/uBO matcher) wired into netfetcher for Genet and into Inker's adapter interception/rule-list hooks for hosted engines (naming any unfiltered path), configured by user list URLs and O10 site toggles; rule WebExtension compatibility out" (fork F4). WebExtension API compatibility is out of scope. See O14.
+- **D21. filter-list content blocking without WebExtensions (Mark, 2026-12-12).** Mark: "Built-in filter-list engine (adapting an established Rust EasyList/uBO matcher) wired into netfetcher for Genet and into Inker's adapter interception/rule-list hooks for hosted engines (naming any unfiltered path), configured by user list URLs and O10 site toggles; rule WebExtension compatibility out" (fork F4). WebExtension API compatibility is out of scope (reopened by D29). See O14.
   Links: area user agent · draws on user-agent-taxonomy D5 · summary built-in filter-list blocking across netfetcher and Inker adapters without WebExtensions
 
 - **D22. WebAuthn, passkeys and autofill authority (Mark, 2026-12-12).** Mark: "Route WebAuthn/passkeys and autofill to OS platform authenticators/FIDO2 and KeePassXC (applying dramatis custody D14(E)), keeping Personae strictly for persona material" (fork F6). Draws on `dramatis/design_docs/2026-12-04_custody_standards_plan.md` section 8 (custody D14(E)). Personae never holds web relying-party passkeys or form credentials. See O15.
@@ -93,6 +104,12 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 
 - **D27. Keep a page cache on disk (Mark, 2026-12-23).** Asked whether page fetches should keep a cache, how large and for how long, Mark first asked: "looking at Firefox and chrome, what is their solution? Do the standards have anything to say?" Both keep one on disk per profile, split by the site being visited, and use memory only for private windows. RFC 9111 leaves a cache optional and names no size; the Fetch standard asks for the split. Offered "On disk, as they do" or in memory only: "I'm down with 1, though is 2 necessary for the extension/pwa?" It is not, because the browser around them fetches and caches. The option as chosen: 320 MB to start, set in Settings; one button clears cache and cookies; an HTTP/3 offer lasts as long as the site states. A private window, should one ever come, uses memory only. See O24.
   Links: area user agent · draws on user-agent-taxonomy D18, user-agent-taxonomy D20 · summary an on-disk page cache per profile, split by visited site, 320 MB by default, with a button that clears it and cookies
+
+- **D28. A verified click under each new-window setting (Mark, 2026-12-31).** Refines D11. Mark: "Offer the link actions under Ask, open a live child under Open them, and respect Block." A URL alone still lacks a gesture and a session.
+  Links: area user agent · amends user-agent-taxonomy D11 · draws on user-agent-taxonomy D20 · summary Ask offers link actions, Open them hosts a verified live child, Block suppresses requests
+
+- **D29. Browser extensions are in scope again (Mark, 2027-01-02).** Amends D21. Mark: "I will reopen it because that was probably just about ad blocking, I would imagine." He asked that extensions work with Genet, and how the engines Turnstone can embed could run them: "How can Weld support extensions? Chromium extensions?" The built-in filter lists of D21 stay. Which engines come first, where extensions are installed from and how they are granted access are not ruled. See O25.
+  Links: area user agent · amends user-agent-taxonomy D21 · summary browser extensions are in scope again beside the built-in filter lists
 
 ## Open work
 
@@ -295,6 +312,41 @@ Not reached:
 - The scripted Genet engine shares the cache but gets no session cookies, until a script can no longer read another site's stylesheet (Genet's plan, Open).
 - There is no private window. D27 rules memory only for one.
 
+#### O25. Browser extensions
+
+Open (**Ruled:** D29). Nothing is built. On 2027-01-02 uBlock Origin Lite 2027.101.1756, Dark Reader 4.9.138 and Bitwarden 2026.11.3 (the open-source build, not signed in) ran on Windows in a small test host over the unchanged `welding` 0.16.0 (CEF 156.0.31, off-screen, sandbox off) and over a copy of `scrying` 0.9.0 (WebView2 160.0.4443.35) with two lines changed. Pages came from a local server. A run without extensions was the control.
+
+| | Weld | Scry |
+|---|---|---|
+| All three load and their background scripts run | yes | yes |
+| uBlock stops an ad script | yes, except as below | yes |
+| Dark Reader darkens the page | yes | yes |
+| Popup page opens and paints in a second surface | yes, all three | yes, all three |
+| Our request filter set as well | both run; what uBlock stops never reaches ours | the same |
+| How they get in | the `load-extension` switch, at start | `AddBrowserExtension`, while running |
+| Still there after a restart | the switch is needed each time | yes, with their settings |
+| `chrome.tabs.query` lists our pages | no, always empty | yes, each in its own window |
+| A page's tab id, once known, works (`tabs.get`, `tabs.sendMessage`, `scripting.executeScript`, badge) | yes | yes |
+| `tabs.create` | fails, "No current window" | arrives as `NewWindowRequested` |
+| `action.openPopup` | fails | fails |
+
+What that means for a build:
+
+- **A popup doesn't know which page it is for.** It asks for the active tab of its own window. In Weld that is nothing and in Scry it is the popup itself, so uBlock says "not a website". A script run in the popup before its own, answering that one question with the page's tab, made uBlock name the site in both engines. Dark Reader asks from its background script, which that doesn't reach.
+- **Weld's empty tab list costs function.** "Off" in Dark Reader's popup changed the open page at once in Scry. In Weld the page changed only after a reload. Bitwarden's autofill wasn't tried.
+- **Weld needs a profile on disk.** A surface without `user_data_dir` got no extensions. The switch loads them into every profile on disk, and into CEF's own default one, so each profile runs its own copies.
+- **Installing in Weld without a restart isn't solved.** DevTools' `Extensions.loadUnpacked` (behind `enable-unsafe-extension-debugging`) worked, but put the extension in CEF's default profile and not the page's.
+- **The first pages of a new Weld profile can load unblocked.** In 3 of 50 runs on a busy machine the ad script still loaded on the second page, with and without our filter. In the one that was followed, every later page was blocked. uBlock's rules are probably still being prepared.
+- **Scry needs `AreBrowserExtensionsEnabled`** in the environment options of `setup.rs`, and a call for `AddBrowserExtension`. An extension opens its welcome page at install, which arrives as `NewWindowRequested` on whatever page is open.
+
+Not tried: the sandboxed Weld, Linux and macOS, signing in to Bitwarden, and context menus, side panels, notifications and keyboard commands. Servo and Genet have no extension support to test.
+
+Proposed, not ruled: one extension manager in Turnstone with a contract each engine implements (install, enable, grant, list buttons, open popup), which Genet can fill in gradually. Each engine keeps its own copy of an extension and its data, so a password manager is signed in to once per engine.
+
+**Owner:** Turnstone (the manager, buttons and popups); Inker (the contract across engines); `wgpu-weld` and `wgpu-scry` (loading, tab identity); Genet (its own runtime). **Ruled:** D29.
+
+**Done when:** a person can install, switch off and remove an extension, see what it may reach and open its popup for the page in view, on every engine that can run it, and an engine that can't says so.
+
 ### Device
 
 #### O17. Media and devices
@@ -350,7 +402,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 - **F1.** Ruled 2026-12-10 as D5: origin node with facets.
 - **F2.** Ruled 2026-12-10 as D6: resident lifecycle, PWA install a resident kind.
 - **F3.** Ruled 2026-12-10 as D7: own plan ([release hardening](2026-12-10_release_hardening_plan.md)); the malicious-site list question moved with it (`release_hardening D1`).
-- **F4.** Ruled 2026-12-12 as D21: built-in filter-list engine across Genet's `netfetcher` and Inker's adapter hooks, configured by user list URLs and O10 toggles; WebExtension compatibility ruled out.
+- **F4.** Ruled 2026-12-12 as D21: built-in filter-list engine across Genet's `netfetcher` and Inker's adapter hooks, configured by user list URLs and O10 toggles; WebExtension compatibility ruled out, and reopened 2027-01-02 as D29.
 - **F5.** Ruled 2026-12-12 as D24: pinned Stage corner tile by default, detachable into an always-on-top auxiliary OS `lens_windows` window on the shared wgpu device.
 - **F6.** Ruled 2026-12-12 as D22 and D23: WebAuthn/passkeys and autofill route to OS platform authenticators/FIDO2 and KeePassXC per `dramatis:custody D14(E)` (keeping Personae for persona material only); page translation is in scope via an optional local translation servitor or user-configured endpoint URL (off by default).
 - **F7.** Ruled 2026-12-12 as D25: built-in `turnstone.pdf` content class in scope across all engines; Print stays out of scope.
@@ -518,3 +570,32 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
     Check `scenario.done`, not just process exit. Both 26-byte downloads
     matched, neither link offer fetched its target, and Servo passed all
     seven Intl checks and exited. The initial misses remain unexplained.
+
+- 2026-12-30. A hosted `NewWindowRequested` event carries only the URL.
+  Even with Open selected, such a request now offers the link actions.
+  Block still suppresses the request. The existing checks on the focused
+  surface and the destination still apply.
+
+- 2026-12-31. With Open them selected, the focused Genet session can
+  supply a child document session, the original request and its window
+  identity. The new tile displays that session. Closing it returns to
+  the opener only if the child is still selected and the same opener
+  session survives. A new admission invalidates the return path.
+  In the Linux desktop checks, the parent recognized the cross-site
+  reply and showed Welcome. Bole missed the ten-second presentation
+  deadline even in isolation with only the script engines and parsers
+  optimized. Both engines passed on the same binary with the runtime
+  and document packages also optimized. Debug startup remains slow.
+
+- 2026-12-31. With Open them selected separately for the first and
+  second sites, a verification tile replied to the sign-in tile and
+  closed. Approving access then returned to the original page. Both
+  scripted engines completed these steps on the Linux desktop.
+  The inspector identifies a blocked opener policy report as Report.
+- 2026-12-31. The second site opened a third after the first site
+  closed. Both engines still accepted input there after the second
+  site closed too. In three Bole runs a presentation missed the
+  ten-second deadline before the final check. The later run passed
+  on the same binary. The startup cost is still open.
+- 2027-01-02. D29 recorded and O25 opened. The test host, its logs and
+  screenshots are in `Code/testing/turnstone/2027-01-02-extensions/`.

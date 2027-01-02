@@ -33,7 +33,7 @@ impl taproot::Automatable for Shell {
         let catalog = self.app.command_catalog();
         let Some(action) = catalog
             .action(id)
-            .filter(|action| crate::action::shared_command_id(action) == Some(id))
+            .filter(|action| crate::action::placement_id(action).as_deref() == Some(id))
         else {
             return false;
         };

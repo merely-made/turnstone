@@ -367,11 +367,9 @@ impl App {
                 }
                 continue;
             }
-            let shared = (index >= contextual)
-                .then(|| crate::action::shared_command_id(&action))
-                .flatten();
+            let shared = crate::action::placement_id(&action);
             let (effect, destructive) = crate::action::command_metadata(&action);
-            let mut command = match shared.and_then(cambium::catalogue::command) {
+            let mut command = match shared.as_deref().and_then(cambium::catalogue::command) {
                 Some(command) => command,
                 None => {
                     let category = if index < contextual {
@@ -379,7 +377,10 @@ impl App {
                     } else {
                         STATIC_COMMANDS
                     };
-                    cambium::Command::new(label.clone(), label.clone(), category, effect)
+                    // Owner-provided verbs can have stable ids without
+                    // being part of Cambium's built-in vocabulary.
+                    let id = shared.as_deref().unwrap_or(&label);
+                    cambium::Command::new(id, label.clone(), category, effect)
                 },
             };
             command.effect = effect;

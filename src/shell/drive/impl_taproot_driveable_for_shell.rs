@@ -8,6 +8,29 @@ impl taproot::Driveable for Shell {
     }
 
     fn app_step(&mut self, line: &str) -> Result<(), String> {
+        if let Some(args) = line.strip_prefix("reveal-setting ") {
+            let selector = taproot::parse_selector(args)?;
+            let plan = self.surface_plan();
+            let mut panes = plan.iter().filter_map(|surface| match surface.kind {
+                crate::surface::SurfaceKind::Pane(id) if self.renderers.settings.contains_key(&id) => Some(id),
+                _ => None,
+            });
+            let pane = panes.next().filter(|_| panes.next().is_none())
+                .ok_or("reveal-setting requires one visible settings pane")?;
+            if !self.renderers.settings.get_mut(&pane).is_some_and(|view| view.reveal_control(&selector)) {
+                return Err(format!("reveal-setting: no unique laid-out control for {args}"));
+            }
+            self.request_redraw();
+            return Ok(());
+        }
+        if let Some(args) = line.strip_prefix("ctrl-click ") {
+            let selector = taproot::parse_selector(args)?;
+            let taproot::SelectorTarget::Hit(hit) = self.adapter_selector_target(&selector) else {
+                return Err(format!("ctrl-click: no unique visible target for {args}"));
+            };
+            let (x, y) = hit.point;
+            return self.run_scenario_step(&crate::scenario::Step::CtrlClick(x, y));
+        }
         if let Some(label) = line.strip_prefix("part-a11y ") {
             let super::super::document_a11y::Projected { tree, routes, .. } =
                 self.projected_a11y_tree();
@@ -53,7 +76,10 @@ impl taproot::Driveable for Shell {
             return result;
         }
         if let Some(args) = line.strip_prefix("assert node ") {
-            return self.assert_semantic_node(args);
+            return self.assert_semantic_node(args, true);
+        }
+        if let Some(args) = line.strip_prefix("assert no-node ") {
+            return self.assert_semantic_node(args, false);
         }
         if let Some(args) = line.strip_prefix("inline-a11y-window ") {
             let (slot, action, selector) = crate::frame_a11y::fixture_body_request(args)?;

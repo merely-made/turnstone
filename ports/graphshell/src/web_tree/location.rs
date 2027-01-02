@@ -72,6 +72,7 @@ fn choices(page: &TreePage) -> Vec<Choice> {
         address: node.url().to_owned(),
         destination: Destination::Document(node.id),
     }));
+    let options = page.bench.personal.location();
     let score = |c: &Choice| {
         if query.is_empty() {
             return if matches!(c.destination, Destination::Document(_)) {
@@ -82,9 +83,9 @@ fn choices(page: &TreePage) -> Vec<Choice> {
         }
         if c.address.to_lowercase() == query {
             0
-        } else if c.title.to_lowercase().starts_with(&query) {
+        } else if options.titles && c.title.to_lowercase().starts_with(&query) {
             1
-        } else if c.title.to_lowercase().contains(&query) {
+        } else if options.titles && c.title.to_lowercase().contains(&query) {
             2
         } else if c.address.to_lowercase().contains(&query) {
             3
@@ -123,7 +124,7 @@ fn choices(page: &TreePage) -> Vec<Choice> {
             );
         }
     }
-    candidates.truncate(8);
+    candidates.truncate(options.limit());
     smolweb_choices(page, &mut candidates);
     candidates
 }
@@ -257,6 +258,11 @@ fn accept(page: &mut TreePage, destination: Destination) {
     page.shared.dirty.set(true);
 }
 pub(super) fn address_only(member: Uuid, address: &str) -> Child {
+    if address == format!("knot://local/{member}.md") {
+        return Box::new(cambium::button("Open in Knot notebook", move |p: &mut TreePage, _| {
+            super::notebook::open_reference(p, member);
+        }));
+    }
     if turnstone::browser::external_address(address).is_none() {
         return Box::new(el("p", "This entry has no saved document."));
     }

@@ -115,7 +115,7 @@ fn ctrl_t_and_escape_leave_graph_layout_focus_selection_and_saved_session_unchan
     crate::session_graph_file::save(&sdir.join("graph.json"), app.graph_runtimes.graph()).unwrap();
     app.reading.save(&sdir).unwrap();
 
-    let graph_before = serde_json::to_value(app.graph_runtimes.graph().to_snapshot()).unwrap();
+    let graph_before = serde_json::to_value(app.graph_runtimes.graph().to_snapshot_at(0)).unwrap();
     let layout_before = app.frisket.clone();
     let focus_before = app.focus;
     let active_pane_before = app.active_pane;
@@ -147,7 +147,7 @@ fn ctrl_t_and_escape_leave_graph_layout_focus_selection_and_saved_session_unchan
         Effect::SaveSession | Effect::SaveReadingPreferences | Effect::FetchPage { .. }
     )));
 
-    let graph_after = serde_json::to_value(app.graph_runtimes.graph().to_snapshot()).unwrap();
+    let graph_after = serde_json::to_value(app.graph_runtimes.graph().to_snapshot_at(0)).unwrap();
     assert_eq!(graph_after, graph_before);
     assert_eq!(app.frisket, layout_before);
     assert_eq!(app.focus, focus_before);
@@ -240,7 +240,7 @@ fn read_pane_and_workspace_overlay_placement_and_scope_switch_share_setting() {
     app.update(Action::OmnibarClose);
 
     // Switch base activity to Read (Workbench): history page now mounts in that Read pane.
-    app.update(Action::Activity(kind::WORKBENCH, ActivityPlacement::Base));
+    app.update(Action::Activity(kind::WORKBENCH.into(), ActivityPlacement::Base));
     let read_pane = app.active_pane.unwrap();
     assert_eq!(app.history_page_read_pane(), Some(read_pane));
 }
