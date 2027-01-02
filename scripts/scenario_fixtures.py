@@ -30,6 +30,7 @@ def pages(name):
         "browsing_trail": ("browsing_trail", "TRAIL_FIXTURE_BASE"),
         "linked_records": ("linked_records", "TURNSTONE_RECORD_EXPORT_URL"),
         "page_reading": ("page_reading", "PAGE_FIXTURES"),
+        "page_flip": ("page_flip", "FLIP_FIXTURES"),
     }[name]
     path = FIXTURES / directory
     handler = partial(LocalPages, directory=str(path))

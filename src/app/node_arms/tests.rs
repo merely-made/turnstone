@@ -405,11 +405,14 @@ fn choosing_a_viewer_respawns_a_member_of_an_inactive_graph() {
         viewer: Some("test.viewer".into()),
     });
 
-    assert!(effects.contains(&Effect::CloseContent { node: member }));
-    assert!(effects.contains(&Effect::SpawnContent {
+    let at = |wanted: Effect| effects.iter().position(|effect| *effect == wanted);
+    let carried = at(Effect::CarryPage { node: member }).expect("the page is read");
+    let closed = at(Effect::CloseContent { node: member }).expect("the old engine closes");
+    let opened = at(Effect::SpawnContent {
         node: member,
         url: url.into(),
-    }));
+    });
+    assert!(carried < closed && closed < opened.expect("the new engine opens"));
 }
 
 #[test]

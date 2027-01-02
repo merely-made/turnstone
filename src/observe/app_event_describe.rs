@@ -194,6 +194,7 @@ impl AppEvent {
             AppEvent::NodeKept(node) => format!("node-kept {node}"),
             AppEvent::NodeSpriteSet(node) => format!("sprite-set {node}"),
             AppEvent::ViewerChanged { node, viewer } => format!("viewer-changed {node} {viewer}"),
+            AppEvent::PageCarried { node, outcome } => format!("page-carried {node} {outcome}"),
             AppEvent::PageZoomChanged { node, percent } => {
                 format!("page-zoom-changed {node} {percent}%")
             },

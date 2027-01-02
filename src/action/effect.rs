@@ -217,6 +217,10 @@ pub enum Effect {
         node: uuid::Uuid,
         url: String,
     },
+    /// Keeps the open page's place and form for the engine that replaces it.
+    CarryPage {
+        node: uuid::Uuid,
+    },
     CloseContent {
         node: uuid::Uuid,
     },

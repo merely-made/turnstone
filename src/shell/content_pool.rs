@@ -82,6 +82,7 @@ impl HostPlacement {
 
 #[derive(Default)]
 pub(crate) struct NodeDocuments {
+    pub(super) carried: super::page_flip::CarriedPages,
     pub(super) hosted: std::collections::HashMap<uuid::Uuid, super::hosted::HostState>,
     live_views: std::collections::HashMap<uuid::Uuid, uuid::Uuid>,
     pub(super) visible_views: std::collections::HashMap<SurfaceId, uuid::Uuid>,

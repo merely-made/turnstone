@@ -335,22 +335,14 @@ impl App {
             viewer: viewer.clone().unwrap_or_else(|| "auto".to_string()),
         });
         let mut effects = Vec::new();
-        let shown = self.content.get(member);
-        if shown.is_some_and(crate::content::NodeContent::can_open_again)
-            && let Some(url) = self
-                .graph_runtimes
-                .graph_containing_member(member)
-                .and_then(|graph| self.graph_runtimes.canvas(graph))
-                .and_then(|canvas| canvas.graph().get_node_by_id(member))
-                .map(|(_, node)| node.url().to_string())
+        if let Some(url) = self
+            .graph_runtimes
+            .graph_containing_member(member)
+            .and_then(|graph| self.graph_runtimes.canvas(graph))
+            .and_then(|canvas| canvas.graph().get_node_by_id(member))
+            .map(|(_, node)| node.url().to_string())
         {
-            self.content.note_requested(member);
-            self.events.push(AppEvent::ContentState {
-                node: member,
-                state: "requested".to_string(),
-            });
-            effects.push(Effect::CloseContent { node: member });
-            effects.push(Effect::SpawnContent { node: member, url });
+            effects.extend(self.change_engine(member, url));
         }
         effects.push(Effect::SaveSession);
         effects.push(Effect::Redraw);

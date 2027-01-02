@@ -522,6 +522,7 @@ impl Shell {
                 self.run_effects(effects);
                 self.sync_ime_allowed();
             },
+            Effect::CarryPage { node } => self.carry_page(node),
             Effect::CloseContent { node } => self.close_node_content(node),
             Effect::Redraw => self.request_redraw(),
             Effect::SubmitMicron {

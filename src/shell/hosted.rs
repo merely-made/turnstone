@@ -9,6 +9,7 @@ pub(super) struct HostState {
     pub(super) downloads: std::collections::HashMap<u64, super::hosted_download::Transfer>,
     pub(super) stopped: super::page_requests::StoppedPage,
     pub(super) shown: bool,
+    pub(super) flip: Option<inker::flip::scry::ScryForward>,
     visible: Option<bool>,
     windows: Vec<u64>,
     direct: bool,

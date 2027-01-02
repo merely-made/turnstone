@@ -758,8 +758,11 @@ degradation is visible in the observation snapshot.
 
 ## Not in scope
 
-- **The verso flip** (carrying live state across an engine swap). Verso
-  charter work, sequenced after the picker per that charter.
+- **The verso flip** (carrying live state across an engine swap). Built since
+  2027-01-02 for Genet to Scry: changing the engine of an open page keeps its
+  address, scroll position and changed fields. Inker's
+  [presentation engines plan](https://github.com/merely-made/inker/blob/main/design_docs/inker_docs/implementation_strategy/2026-10-28_presentation_engines_plan.md)
+  owns it, and [page_flip.rs](../src/shell/page_flip.rs) is Turnstone's half.
 - **wasm builds of tier-2 engines.** Surface engines are native-only by
   contract; the wasm build keeps tier 1 and the disabled rows.
 - **New engines.** This plan wires selection and the three kinds; adding a

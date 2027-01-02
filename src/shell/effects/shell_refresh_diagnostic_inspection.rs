@@ -158,6 +158,7 @@ impl Shell {
         let node = owner.session;
         let result = (|| -> Result<crate::content::ContentFacts, String> {
             let scry = decision.engine_id == inker::routing::ENGINE_SCRYING_WEB;
+            let flip = self.content_sessions.carried.take(node).filter(|_| scry);
             let servo_profile = if decision.engine_id == inker::routing::ENGINE_GRAFT_SERVO {
                 Some(self.ensure_servo_engine()?)
             } else {
@@ -323,11 +324,9 @@ impl Shell {
                 self.content_sessions
                     .insert_live_view(owner.member, node, content);
             }
-            self.content_sessions
-                .hosted
-                .entry(node)
-                .or_default()
-                .stopped = stopped;
+            let state = self.content_sessions.hosted.entry(node).or_default();
+            state.stopped = stopped;
+            state.flip = flip;
             self.activate_surface_accessibility(node, false);
             self.page_captures.register_surface(node);
             tracing::info!(%node, %url, engine = %decision.engine_id, "surface content live");
@@ -508,6 +507,7 @@ impl Shell {
                 | Effect::ClearContentFind { .. }
                 | Effect::AnswerPermissionRequest { .. }
                 | Effect::AnswerAuthenticationRequest { .. }
+                | Effect::CarryPage { .. }
                 | Effect::CloseContent { .. }
                 | Effect::Redraw
                 | Effect::SubmitMicron { .. }
@@ -525,6 +525,7 @@ impl Shell {
 
 impl Shell {
     pub(in super::super) fn close_node_content(&mut self, node: uuid::Uuid) {
+        self.content_sessions.carried.closed(node);
         self.interrupt_hosted_downloads(node);
         self.reader_recovery.remove(&mut self.app, node);
         self.pending_clip_reads.remove(&node);
