@@ -1326,3 +1326,10 @@ area = "user agent"
 summary = "Ask offers link actions, Open them hosts a verified live child, Block suppresses requests"
 draws_on = ["user-agent-taxonomy D20"]
 amends = ["user-agent-taxonomy D11"]
+
+[decisions."user-agent-taxonomy D29"]
+title = "Browser extensions are in scope again (Mark, 2027-01-02)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "browser extensions are in scope again beside the built-in filter lists"
+amends = ["user-agent-taxonomy D21"]
