@@ -44,6 +44,7 @@ pub(crate) struct Draft {
     previous: Option<Script>,
     preview: visuals::Preview,
     editing: bool,
+    definition_only: bool,
 }
 fn input(s: &str) -> TextInput {
     TextInput::new(s)
@@ -106,6 +107,7 @@ impl Draft {
             previous: None,
             preview: Default::default(),
             editing: !id.is_empty(),
+            definition_only: false,
         };
         d.select(0);
         d
@@ -250,10 +252,15 @@ fn save(s: &mut SettingsState, detach: bool, place: bool) {
 fn field_at(n: usize) -> SettingsView {
     field(LABELS[n], LABELS[n], move |s| &mut edit(s).fields[n])
 }
+include!("command_editor.rs");
+
 fn script_edit(s: &mut SettingsState, fork: bool) {
     let personal = s.bench.personal.clone();
     let d = edit(s);
     let old = Script::read(&personal, &d.text(CLICK)).ok();
+    load_script(d, old, fork);
+}
+fn load_script(d: &mut Draft, old: Option<Script>, fork: bool) {
     let mut draft = if d.scripted {
         d.script()
     } else {
@@ -386,6 +393,9 @@ pub(super) fn view(s: &SettingsState, d: &Draft) -> SettingsView {
     let l = s.bench.personal.library();
     if !d.editing {
         return library(s, &l);
+    }
+    if d.definition_only {
+        return definition_view(d, &l);
     }
     let used = l.occurrences(&d.group.id);
     let mut out = vec![title(if d.nav {

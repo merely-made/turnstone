@@ -65,6 +65,7 @@ output = "turnstone.status/v1"
 "page:smolweb-submit" = { meaning = "Compose a Smolweb submission for this page.", label = "Smolweb submit", effect = "Curation" }
 "page:zoom-in" = { subject = "document-showing/v1", meaning = "Increase this showing's page scale by one stop.", label = "Increase page zoom", effect = "Curation" }
 "page:zoom-out" = { subject = "document-showing/v1", meaning = "Decrease this showing's page scale by one stop.", label = "Decrease page zoom", effect = "Curation" }
+"page:zoom-set" = { subject = "document-showing/v1", input = "turnstone.page-zoom-percent/v1", meaning = "Set this showing to an exact page zoom stop in percent.", label = "Set page zoom", effect = "Curation" }
 "page:zoom-reset" = { subject = "document-showing/v1", meaning = "Restore this showing's page scale to 100 percent.", label = "Reset page zoom", effect = "Curation" }
 "pane:personal-meres" = { meaning = "Show personal Meres and their connection status.", label = "Meres", effect = "Curation" }
 "pane:settings" = { meaning = "Show Settings.", label = "Settings", effect = "Curation" }

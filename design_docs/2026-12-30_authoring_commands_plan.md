@@ -1,6 +1,6 @@
 # Authoring commands in Turnstone
 
-**Status: native and browser owners implemented, 2027-01-01.** Both paths report notebook completion separately from the reviewed Map link.
+**Status: native and browser owners integrated, 2027-01-02.** Both paths report notebook completion separately from the reviewed Map link.
 
 ## Decisions
 
@@ -87,15 +87,51 @@ compare-and-write transaction. The note, citations, pin and receipt install
 together. Readback matches the entire stored result, including call ID,
 note ID, base and installed revisions, content digest and citation count.
 
-The browser command takes the selection in the current Read showing or
-selected Map parts. A reader with available text parts can offer an
-explicit passage picker. Confirmation checks the source again. For
+The browser command takes the selection in the addressed Read showing,
+the current showing for an unbound command or selected Map parts when
+invoked there. Never substitute Map parts for a missing bound showing.
+Both hosts check the captured source rather than keyboard focus after
+a prompt. Graphshell command-surfaces D49 refines D3: when invoked
+directly, an exact selection with a pinned note uses the same one-use
+owner call without a prompt. A whole-document fallback, ambiguous
+selection, passage chosen after invocation, one-off choice, script or
+workflow still needs review. The retained Markdown reader supplies
+identified parts rather than a drag selection. **Select passage** lets
+the user explicitly select one of those parts before invoking the
+command. Show that selection until it is cleared or consumed. Closing
+the notebook drops it. Check the original showing and part even for a
+direct save. Confirmation checks the source again. For
 **Clip and link**, the graph revision and endpoints must also still
 match. Only a confirmed notebook write allows the pending graph save;
 retrying a failed graph save does not resubmit the insertion. Keeping a
 quotation privately and sending a one-use desktop review remain separate.
 
+Under command-surfaces D52, **Open note file** creates an unsaved
+local draft with a fresh identity. Saving the draft uses the same
+revision and receipt path as a newly typed note. Export or save back
+writes the displayed revision's Markdown, not the private citation
+ledger or the Map. [File actions](../ports/graphshell/web/personal-files.js)
+hold the selected handle and bytes for this window only. They compare
+the file before opening the writer and before closing, then check the
+installed bytes. This detects conflicts, not an atomic filesystem lock
+against another program. A reported failure never retries the write.
+
 ## Findings
+
+- 2027-01-02. In packaged Chrome a text drag in the Markdown reader
+  correctly fell back to the passage picker. Selecting the identified
+  part first let the same button request review from Lua or save once
+  on a direct press. The script left the pinned note at revision 1;
+  the direct command installed revision 2 with one citation. The
+  automatic write uses the normal owner receipt. Notebook and graph
+  failures, retry of the graph alone, changed source, competing revision,
+  restart and a read-only follower were checked separately.
+- Chrome file checks supplied private test handles instead of opening an
+  OS dialog. They exercised the browser's actual writable streams. After
+  a successful save back, an external edit with the same byte count
+  survived the next attempt. A separate Markdown export kept the local
+  text. The Lua draft acquired zero grants and saved only on request.
+  This tests the file path, not platform-specific permission prompts.
 
 - 2027-01-01. Chrome on O-PC exercised the packaged application against
   a supplied Markdown file. IndexedDB readback checked the exact note,

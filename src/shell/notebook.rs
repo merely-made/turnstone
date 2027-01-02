@@ -19,6 +19,30 @@ use uuid::Uuid;
 // controller registration, permissions and document bases are live checks.
 const NATIVE: u64 = 1;
 
+// A provider can return an entire document when nothing was selected.
+// Such a clip can be reviewed, but is not authority for a silent write.
+fn exact_selection(selector: Option<&str>, text: &str) -> bool {
+    let Some(s) = selector.and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else {
+        return false;
+    };
+    if text.trim().is_empty() {
+        return false;
+    }
+    match s["type"].as_str() {
+        Some("dom-range") => {
+            s["quote"].as_str() == Some(text)
+                && s["anchor"] != s["focus"]
+                && ["anchor", "focus"].iter().all(|&k| {
+                    !s[k]["path"].is_null() && s[k]["offset"].is_u64()
+                })
+        },
+        Some("text-position") => matches!(
+            (s["start"].as_u64(), s["end"].as_u64()), (Some(a),Some(b)) if a < b
+        ),
+        _ => false,
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Commands {
     prompt: Option<Prompt>,
@@ -195,13 +219,23 @@ impl Shell {
                     },
                 }
             },
-            Ok(prompt) if prompt.request.choose => {
-                let labels = destination_labels(
+            Ok(prompt) if prompt.request.choose || prompt.request.review
+                || !exact_selection(prompt.clip.selector.as_deref(), &prompt.clip.text) => {
+                let mut labels = destination_labels(
                     prompt
                         .choices
                         .iter()
                         .map(|choice| choice.note.address.as_str()),
                 );
+                // A program or a whole-document fallback may have picked
+                // material the user hasn't seen. Show what would be sent.
+                let mut chars = prompt.clip.text.trim().chars();
+                let excerpt: String = chars.by_ref().take(80)
+                    .map(|c| if c.is_whitespace() { ' ' } else { c }).collect();
+                let more = if chars.next().is_some() { "…" } else { "" };
+                for label in &mut labels {
+                    label.push_str(&format!(" · “{excerpt}{more}”"));
+                }
                 self.app.show_clip_destinations(prompt.id, labels);
                 self.notebook.prompt = Some(prompt);
             },
@@ -414,6 +448,17 @@ impl Write {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn direct_clip_needs_a_selected_range_not_document_fallback() {
+        assert!(!exact_selection(None, "whole document"));
+        assert!(!exact_selection(Some("{}"), "unknown"));
+        assert!(exact_selection(Some(r#"{"type":"text-position","start":1,"end":4}"#), "tea"));
+        assert!(!exact_selection(Some(r#"{"type":"text-position","start":4,"end":4}"#), "tea"));
+        let dom = r#"{"type":"dom-range","anchor":{"path":[0],"offset":1},"focus":{"path":[0],"offset":4},"quote":"tea"}"#;
+        assert!(exact_selection(Some(dom), "tea"));
+        assert!(!exact_selection(Some(dom), "coffee"));
+    }
 
     #[test]
     fn notebook_picker_shows_filenames_and_distinguishes_namesakes() {

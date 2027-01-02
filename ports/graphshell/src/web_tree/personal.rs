@@ -20,6 +20,7 @@ mod buttons;
 mod controls_ui;
 pub(super) mod dispatch;
 mod drag;
+pub(super) mod files;
 #[path = "../../../../src/settings_pane/prose.rs"]
 mod prose;
 mod text;
@@ -35,6 +36,7 @@ pub(super) struct Surface {
     pub(super) dial: reading::zoom::Dial,
     pub(super) book: notebook::Book,
     decks: [Deck; 4],
+    files: files::Files,
     applying: bool,
     saving_note: Option<String>,
     editing_layout: bool,
@@ -95,6 +97,7 @@ pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surf
             book,
             dial: Default::default(),
             decks,
+            files: Default::default(),
             applying: false,
             saving_note: None,
             editing_layout: false,
@@ -109,11 +112,12 @@ pub(super) fn cancel(p: &mut TreePage) -> bool {
 }
 
 pub(super) fn needs_poll(p: &TreePage) -> bool {
-    p.bench.personal.ready() || toolbar::due(p) || notebook::ready(p)
+    p.bench.personal.ready() || toolbar::due(p) || notebook::ready(p) || files::ready(p)
 }
 
 pub(super) fn poll(p: &mut TreePage) {
     notebook::poll(p);
+    files::poll(p);
     if p.bench.personal.ready() {
         let saved = p.bench.personal.complete();
         let applied = std::mem::take(&mut p.personal.applying);

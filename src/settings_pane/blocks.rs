@@ -7,20 +7,7 @@ use cambium::{
 use std::collections::{BTreeMap, BTreeSet};
 use surface_api::settings::SettingsProvider;
 
-pub(super) const FORMS: [(&str, &str, &str); 8] = [
-    ("engines", "Engines", "packs viewers enable web rendering"),
-    ("access", "Let in", "permissions access devices"),
-    (
-        "packs",
-        "Command packs",
-        "scripts updates grants permissions",
-    ),
-    ("projects", "Mod projects", "extensions viewers"),
-    ("storage", "Site data", "cookies clear storage"),
-    ("network", "Network", "connections proxy traffic downloads"),
-    ("filters", "Filter lists", "content blocking hosts easylist"),
-    ("sites", "Sites", "permissions exceptions"),
-];
+pub(super) use crate::controls::query::FORMS;
 
 #[path = "bench.rs"]
 mod bench;

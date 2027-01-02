@@ -111,6 +111,63 @@ fn profile_keeps_rules_not_results_and_refuses_lost_updates() {
 }
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+fn typed_lua_zoom_runs_through_a_real_grant_and_rejects_a_bad_batch() {
+    use crate::{action::Action, app::App, command_packs, observe::AppEvent};
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::test_stub_at(root.path().into());
+    let host = std::sync::Arc::new(command_packs::open(root.path()));
+    app.packs = Some(host.clone());
+    let personal = app.personal.clone();
+    personal.connect(Some(host), vec![]);
+    app.update(Action::OpenAddress("https://example.com/zoom".into()));
+    let member = app.graph_runtimes.focused_member().unwrap();
+    app.content.note_live(
+        member,
+        Some(crate::content::ContentFacts {
+            engine: "test.surface".into(),
+            lane: crate::content::ContentLane::Surface,
+            structure: None,
+            lineage: None,
+            capabilities: crate::content::DocumentCapabilityFacts {
+                page_zoom: crate::content::CapabilityStatus::Partial {
+                    detail: "zoom".into(),
+                },
+                ..Default::default()
+            },
+        }),
+    );
+    let mut script = scripts::Script::new();
+    script.name = "Zoom to 150%".into();
+    script.grants = page_zoom::SET.into();
+    script.source = r#"command("page:zoom-set", 150)"#.into();
+    script.admit(&personal, None).unwrap();
+    assert_eq!(
+        scripts::Script::read(&personal, &script.id).unwrap(),
+        script
+    );
+    app.update(Action::InvokeNamed(script.id.clone()));
+    assert!(
+        app.unseen_events()
+            .iter()
+            .any(|e| matches!(e, AppEvent::PackRan { requests: 1, .. })),
+        "{:?}",
+        app.unseen_events()
+    );
+    assert_eq!(app.page_scale(app.focused_surface_session(member)), 1.5);
+    let mut bad = script.clone();
+    bad.source = r#"command("page:zoom-set", 200); command("page:zoom-set", 149)"#.into();
+    bad.admit(&personal, Some(&script)).unwrap();
+    let start = app.unseen_events().len();
+    app.update(Action::InvokeNamed(bad.id));
+    assert!(
+        app.unseen_events()[start..]
+            .iter()
+            .any(|e| matches!(e, AppEvent::PackRefused(_)))
+    );
+    assert_eq!(app.page_scale(app.focused_surface_session(member)), 1.5);
+}
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 fn inert_script_shared_binding_refusal_fork_and_revocation() {
     use crate::{action::Action, app::App, command_packs, observe::AppEvent};
     let root = tempfile::tempdir().unwrap();
@@ -178,6 +235,20 @@ fn inert_script_shared_binding_refusal_fork_and_revocation() {
     fork.name = "Another fit".into();
     fork.admit(&personal, None).unwrap();
     assert_ne!(app.surface_action(&fork.id), app.surface_action(&script.id));
+    let mut malformed = fork.clone();
+    malformed.source = r#"command("view:fit", ""); command("view:fit", "ignored")"#.into();
+    malformed.admit(&personal, Some(&fork)).unwrap();
+    let start = app.unseen_events().len();
+    app.update(Action::InvokeNamed(malformed.id.clone()));
+    let events = app.unseen_events();
+    let batch = &events[start..];
+    assert!(
+        batch
+            .iter()
+            .any(|e| matches!(e, AppEvent::PackRefused(why) if why.contains("takes no arguments")))
+    );
+    assert!(!batch.iter().any(|e| matches!(e, AppEvent::PackRan { .. })));
+    fork.admit(&personal, Some(&malformed)).unwrap();
     edit = script.clone();
     edit.grants.clear();
     edit.admit(&personal, Some(&script)).unwrap();

@@ -4,6 +4,91 @@ use crate::{
     app::App,
     panes::{ActivityPlacement::*, kind},
 };
+#[cfg(feature = "authoring")]
+#[test]
+fn targeting_read_from_another_pane_keeps_focus_and_original_source() {
+    let mut app = App::test_stub();
+    app.personal = personal::Personal::default();
+    app.update(Action::OpenAddress("https://example.test/first".into()));
+    let first = app.graph_runtimes.focused_member().unwrap();
+    app.update(Action::ReadGraphMember(first));
+    let read = app
+        .control_sources()
+        .rows
+        .into_iter()
+        .find(|s| s.subject.starts_with(&first.to_string()) && s.zoom.is_some())
+        .unwrap();
+    let member = key();
+    let group = Group {
+        id: key(),
+        name: "Bound".into(),
+        members: vec![Face {
+            key: member.clone(),
+            label: "Clip".into(),
+            binding: Binding {
+                command: "knot:clip-to-notebook".into(),
+                secondary: "page:zoom-in".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    app.personal
+        .change(|l| {
+            l.targets.insert(
+                member.clone(),
+                Target {
+                    rule: Rule::Pin(read.subject.clone()),
+                    reading: Reading::Zoom,
+                },
+            );
+            l.definitions.insert(group.id.clone(), group.clone());
+        })
+        .unwrap();
+    app.update(Action::Activity(kind::GRAPH.into(), Beside));
+    let focus = app.active_pane;
+    assert_ne!(app.control_sources().active, read.pane);
+    let projected = app.projected_controls();
+    let binding = &projected.definitions[&group.id].members[0].binding;
+    assert!(
+        matches!(app.targeted(&binding.secondary), Some(Action::PageZoomSet {target, ..}) if target.member == first)
+    );
+    let effects = app.update(Action::InvokeNamed(binding.command.clone()));
+    assert!(effects.iter().any(|effect| matches!(effect, Effect::ClipToNotebook(request) if request.source.member() == first)));
+    assert_eq!(app.active_pane, focus);
+    let mut program = vec![];
+    app.workflow_dispatch(Action::InvokeNamed(binding.command.clone()), &mut program)
+        .unwrap();
+    assert!(program.iter().any(|effect| matches!(
+        effect, Effect::ClipToNotebook(request)
+        if request.source.member() == first && request.review && !request.choose
+    )));
+    app.personal
+        .change(|l| {
+            l.targets.remove(&member);
+        })
+        .unwrap();
+    assert!(app.dispatch_binding(&binding.command).is_none());
+}
+
+#[test]
+fn pins_for_two_views_of_one_document_have_distinct_readouts() {
+    let doc = uuid::Uuid::parse_str("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb").unwrap();
+    let other = uuid::Uuid::parse_str("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa").unwrap();
+    let a = Source {
+        pane: "1".into(),
+        subject: format!("{doc}/{doc}"),
+        ..Default::default()
+    };
+    let b = Source {
+        pane: "1".into(),
+        subject: format!("{doc}/{other}"),
+        ..Default::default()
+    };
+    assert_ne!(a.describe(), b.describe());
+}
+
 fn circuit(name: &str) -> Program {
     Program {
         name: name.into(),

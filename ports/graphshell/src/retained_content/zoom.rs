@@ -6,6 +6,23 @@ impl ContentSlot {
         self.page_zoom
     }
 
+    pub fn requested_zoom_percent(&self) -> u16 {
+        self.requested_zoom
+    }
+
+    /// Reapply a saved request without substituting the engine's clamp
+    /// for the user's preference.
+    /// # Errors
+    /// Zero and retired or hidden sessions cannot supply a scale.
+    pub fn restore_zoom_percent(&mut self, percent: u16) -> Result<(), String> {
+        if percent == 0 {
+            return Err("Invalid zoom request".into());
+        }
+        self.set_page_zoom(f32::from(percent.clamp(25, 500)) / 100.)?;
+        self.requested_zoom = percent;
+        Ok(())
+    }
+
     /// Preserve the reading position while changing the document viewport.
     /// # Errors
     /// Hidden or retired sessions and scales outside 25% through 500% are refused.
@@ -13,6 +30,7 @@ impl ContentSlot {
         if !self.visible || self.session_identity().is_none() || !(0.25..=5.).contains(&scale) {
             return Err("No zoomable page in this showing".into());
         }
+        self.requested_zoom = (scale * 100.).round() as u16;
         if self.page_zoom != scale {
             let anchor = self.reading_anchor();
             self.page_zoom = scale;
@@ -82,6 +100,13 @@ fn page_zoom_is_per_showing_and_preserves_fragment_identity() {
         let mut slot = one.borrow_mut();
         slot.frame(500., 320., 1.).unwrap();
         let identity = slot.session_identity().unwrap().instance_id;
+        slot.restore_zoom_percent(1200).unwrap();
+        assert_eq!(slot.requested_zoom_percent(), 1200);
+        assert_eq!(slot.page_zoom(), 5.);
+        assert!(slot.restore_zoom_percent(0).is_err());
+        assert_eq!(slot.requested_zoom_percent(), 1200);
+        slot.set_page_zoom(5.).unwrap();
+        assert_eq!(slot.requested_zoom_percent(), 500);
         slot.set_page_zoom(2.).unwrap();
         let revision = slot.revision;
         slot.set_page_zoom(2.).unwrap();

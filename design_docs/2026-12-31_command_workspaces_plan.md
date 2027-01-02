@@ -1,7 +1,7 @@
 # Commands, personal panes and workflows
 
-**Status: implemented in Turnstone, 2027-01-01.** Applies the Graphshell command surfaces
-plan C1, C1a, C2, C6a, C6c–e and C8 to both Turnstone applications.
+**Status: native and web parity integrated, 2027-01-02.** Applies the
+Graphshell command surfaces plan C1, C1a, C1b, C2, C6a, C6c–e and C8 to both Turnstone applications.
 The shared plan owns the decisions. Extends [personal controls](2026-12-30_personal_controls_plan.md).
 
 ## Phases and done-conditions
@@ -31,7 +31,21 @@ The shared plan owns the decisions. Extends [personal controls](2026-12-30_perso
   [the notebook owner](2026-12-30_authoring_commands_plan.md) through the
   same catalog.
 
+- **Native and web parity, 2027-01-01.** Keep distinct Read targets through
+  selection, activation and completion. Restore each showing's own zoom
+  in a saved workspace. Place a dial beside a page and in a secondary
+  window, preserving the D71 fallback. Compare discovery, execution and
+  refusal of host commands, scripts and notebook writes. Exercise both
+  hosts, including stale and missing owners, with the packaged browser.
+
 ## Findings
+
+- 2027-01-02. The [operation inventory](../src/controls/operations.toml)
+  distinguishes the absolute zoom command from the relative buttons by
+  its input type. Both hosts check the entire script before dispatch.
+  The [browser file bridge](../ports/graphshell/web/personal-files.js)
+  keeps the original file and its baseline separate from the saved
+  notebook or command. A local save must not advance that baseline.
 
 **2027-01-01, command surfaces C1b.** The two clip commands take the
 same kind of argument and return the same receipt. They differ in whether
@@ -42,6 +56,20 @@ including a shorter browser label where the existing menus differ.
 The [shared resolver](../src/controls/operations.rs) admits those meanings
 before startup-dependent availability checks. The actual note, selection,
 showing and pending owner reply stay outside the inventory.
+
+- 2027-01-01. The retained reader already had independent live content
+  slots, but the browser projected only the focused slot into Customize.
+  It also discarded the resolved target when dispatching. The desktop
+  pack runner collected argument bytes which Turnstone ignored. The
+  browser rejected those calls. Preserve the resolved source, and
+  validate a program's arguments before any call changes state.
+- 2027-01-01. An allowed Chrome window reported ready after 10.1 s of
+  a 12 s startup deadline. The owner fell back before the mounted
+  viewport could present. Measure stalls separately at connection, mount
+  and first presentation. Polls, resizes and user input cannot prolong
+  the timeout. Load the takeover runtime only when taking over. Chrome
+  then presented the dial, forwarded a click to the opener's Read
+  showing, displayed 110% and returned the pane on window close.
 
 - 2026-12-31. The native palette used labels for commands outside
   `shared_command_id`. The two editors shared markup but not host catalogs.
@@ -79,9 +107,9 @@ The retained reader reflows at the inverse scale, then scales the scene
 and accessibility bounds, not the containing window. Pointer positions
 and scrolling use the inverse once. A drag targets one showing and
 session; a changed target cancels the gesture.
-[Notebook writes](2026-12-30_authoring_commands_plan.md) require their
-own confirmation. Scripts and placements can request that review, not
-confirm it.
+[Notebook writes](2026-12-30_authoring_commands_plan.md) require an
+owner receipt. A direct placement may take the exact pinned path under
+D49. A script can request a review, never confirm it.
 
 The picker publishes Open, Open beside and Open in new window. Moving
 a tab still uses the workspace. On web the existing secondary presenter
@@ -91,6 +119,25 @@ request. A change to a script or its grants stops a paused workflow.
 A script cannot use a workflow as a way to run ungranted commands.
 
 ## How the two applications share the work
+
+**Read targets (D41).** Follow Read to track its active document. Each
+active inner view also publishes its own address. Use the view identity
+and the owner pane, never the split's index or its rectangle. A subject
+includes the document and access, so two views of one document can have
+different pins. Show the view in the picker and disambiguate pin labels.
+The same source supplies a zoom adjustment or a clip. Recheck the live
+selection and source session at confirmation. Moving focus leaves a
+captured, still-visible source alone.
+
+**Browser zoom (D14).** The toolbar still offers a quick adjustment. A
+workspace dial can sit beside Read or transfer to another presenter
+under [synthesis D71](2026-12-01_graphshell_synthesis_plan.md#decisions).
+An empty dial explains what it needs. The browser's Forme preferences
+associate each access with a document and requested percentage. Duplicate
+the preference with a view and save subsequent requests independently
+through the workspace writer. Keep a restored request distinct from
+the reader's 25–500% clamp. A request is not a grant to persist or
+reopen a private file. Older records with no zoom entries read at 100%.
 
 The pane picker lists saved panels, top-level queries and Workflows.
 Open takes the base role. Beside, window, ordinary tile moves and rail
@@ -191,3 +238,64 @@ checkpoints and a generic guest runtime remain separate stack work.
   refusal, saved buttons and queries, gestures and a copied workflow.
   See `Code/testing/graphshell/2027-01-01-p6a`. The 100k-node browser
   measurement there is private P7 verification, separate from this UI.
+
+
+- 2027-01-01. Chrome's packaged `--parity target` run duplicated a Read
+  view. A pinned action set the original to 125% and left its copy at
+  110%. A second button addressed the same view, and the local note
+  had one matching passage and a verified citation receipt. The
+  `dock`, `window` and `blocked` modes checked persistence through reset,
+  reload and private-source loss. The detached presenter forwarded an
+  actual pointer click. The `settings` mode created an unplaced script,
+  found it through search and revoked its grants. On a private Windows
+  desktop `personal_script.scn` saved and reopened a definition without
+  placing a control. `command_workspaces.scn` passed. The first native
+  dial run had offline mode enabled. With its loopback page served,
+  `zoom_dial.scn` passed the engine, keyboard, drag and Escape assertions.
+
+- 2027-01-01. Checked the combined command changes in isolation on
+  Rust 1.101. The authoring build passed 85 focused Windows tests.
+  The workspace editor and retained reader passed 61 including the GPU
+  test. The browser passed 12 window and presentation checks and all
+  ten packaged Chrome runs (five placement, targeting and Settings
+  cases plus controls, bindings, workspaces, reading and refusal).
+  After aligning supplier revisions the 85, 61 and five parity cases
+  passed again. These are local tests, not a public deployment.
+  Evidence: `Code/testing/turnstone/2027-01-01-command-parity` on O-PC.
+
+- 2027-01-02. Integrated D49–D52 with the published C1b resolver and
+  migrated dependencies. Verified native and packaged browser paths,
+  including independent showings, secondary windows and review refusals.
+
+### Host decisions and checks (2027-01-02)
+
+Applies Graphshell command-surfaces D49–D52. These decisions replace
+the four open questions here. They do not merge the host storage models.
+
+- **Clip to notebook.** A direct command on an exact selection and a
+  pinned destination may commit once. Verify one revision and one citation
+  and check the same gesture through Lua stops for review. A passage
+  chosen after the fact, a one-off note and Clip and link require review.
+- **Settings.** Keep working forms and the shared section vocabulary.
+  Search for proxy or cookies in the browser and find the actual owner
+  described, without a pretend proxy or cookie control.
+- **Named Lua commands.** Grant `page:zoom-set`, then call
+  `command("page:zoom-set", 150)`. The declared input is a whole
+  percentage on the existing 17-stop ladder. Invalid or unused inputs
+  anywhere in a batch must leave the page unchanged.
+- **Files.** Open a text note or Lua source as a new draft. Save locally
+  and verify the original file is unchanged. Explicit export writes a
+  copy or requests a browser download. Save back requires the chosen
+  writable handle and its unchanged baseline. Verify an external edit
+  stops the write and both copies survive. The native pack project,
+  browser profile, desktop pairing and private Map quotation remain distinct.
+
+**Verification boundary.** The desktop prompt shows the quotation
+beside the destination. Browser checks compare the resulting note and
+citation, not just the prompt. Joint edits still require separate consent
+and Save, support Undo and Redo and reject a competing revision. The
+file tests use real browser-private file handles in place of the operating
+system picker. They check edits before and during a save, read-back,
+permission refusal and the download fallback. These are local checks,
+not a deployment. Evidence: `Code/testing/turnstone/2027-01-01-command-parity`
+on O-PC.

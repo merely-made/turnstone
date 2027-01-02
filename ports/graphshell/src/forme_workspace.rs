@@ -26,6 +26,9 @@ pub struct GraphshellFormePreferences {
     pub reading_preferences: tabard::ReadingProjections<Uuid>,
     #[serde(default)]
     pub reading_anchors: BTreeMap<Uuid, tabard::ReadingAnchor>,
+    /// Access -> (document, requested percent). Never save a session handle.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub page_zooms: BTreeMap<Uuid, (Uuid, u16)>,
     #[serde(default)]
     pub reading_trail: tabard::ReadingTrail<Uuid>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -68,6 +71,9 @@ impl platen::workspace::WorkspacePreferences for GraphshellFormePreferences {
     fn duplicated_view(&mut self, source: Uuid, duplicate: Uuid) {
         self.reading_preferences
             .set(duplicate, self.reading_preferences.get(&source));
+        if let Some(zoom) = self.page_zooms.get(&source).copied() {
+            self.page_zooms.insert(duplicate, zoom);
+        }
         let mut trail = self.trail_for_view(source).cloned().unwrap_or_default();
         if !trail.replace_current(duplicate) {
             trail.visit(duplicate);
@@ -137,6 +143,13 @@ impl platen::workspace::WorkspacePreferences for GraphshellFormePreferences {
                 return Err("Reading anchor has no projection".into());
             }
             anchor.validate()?;
+        }
+        if self.page_zooms.len() > limits.remembered_ids
+            || self.page_zooms.iter().any(|(id, (document, percent))| {
+                !members.contains(id) || document.is_nil() || *percent == 0
+            })
+        {
+            return Err("Invalid reading zoom".into());
         }
         self.reading_preferences.validate()?;
         if self

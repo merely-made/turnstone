@@ -22,6 +22,29 @@ pub(super) fn handles(id: &str) -> bool {
     commands().iter().any(|c| c.0 == id)
 }
 
+pub(super) fn settings(p: &TreePage) -> Child {
+    let info = p.personal.book.owner.as_ref().map_or_else(
+        || "Notebook unavailable".to_string(),
+        |owner| {
+            let pin = owner.pinned().and_then(|id| owner.snapshot(id).ok());
+            format!(
+                "{} notes in this browser · Pinned: {}",
+                owner.notes().len(),
+                pin.as_ref().map_or("none", |n| n.title.as_str())
+            )
+        },
+    );
+    Box::new(el(
+        "div",
+        (
+            el("p", info),
+            cambium::button("Open Knot notebook", |p: &mut TreePage, _| {
+                p.invoke_control("knot:open");
+            }),
+        ),
+    ))
+}
+
 type Reply = Rc<RefCell<Option<Result<(Owner, Receipt), String>>>>;
 pub(super) type LinkReply = Rc<RefCell<Option<Result<(), String>>>>;
 #[derive(Clone, Copy, PartialEq)]
@@ -40,7 +63,8 @@ struct Prompt {
 pub(super) struct Book {
     owner: Option<Owner>,
     open: bool,
-    status: String,
+    pub(super) status: String,
+    imported: Option<Uuid>,
     mode: Mode,
     note: Option<Snapshot>,
     pub(super) name: TextInput,
@@ -68,6 +92,7 @@ impl Book {
             owner,
             note,
             status,
+            imported: None,
             open: false,
             mode: Mode::Browse,
             name: TextInput::new(""),
@@ -86,6 +111,7 @@ impl Book {
         self.pending.is_some() || self.linking.is_some() || self.joint.busy()
     }
     fn clear_review(&mut self) {
+        self.imported = None;
         self.joint.leave_editor();
         self.mode = Mode::Browse;
         self.choices.clear();
@@ -109,6 +135,25 @@ impl Book {
         });
         Ok(())
     }
+}
+
+pub(super) fn import(p: &mut TreePage, id: Uuid, title: &str, source: &str) -> Result<(), String> {
+    writable(p)?;
+    let b = &mut p.personal.book;
+    if !b.open || b.busy() || b.mode != Mode::Browse {
+        return Err("Notebook changed. Reopen the file.".into());
+    }
+    b.clear_review();
+    b.note = None;
+    b.name = TextInput::new(title);
+    b.body = TextInput::new(source);
+    b.imported = Some(id);
+    b.mode = Mode::Edit;
+    Ok(())
+}
+
+fn citation_count(count: usize) -> String {
+    if count == 1 { "1 citation".into() } else { format!("{count} citations") }
 }
 
 fn same_owner(p: &TreePage) -> bool {
@@ -150,6 +195,7 @@ pub(super) fn cancel(p: &mut TreePage) -> bool {
     }
     if !b.busy() {
         if b.mode == Mode::Browse {
+            b.clear_review();
             b.open = false
         } else {
             b.clear_review();
@@ -159,11 +205,23 @@ pub(super) fn cancel(p: &mut TreePage) -> bool {
     p.shared.dirty.set(true);
     true
 }
-pub(super) fn run(p: &mut TreePage, id: &str) -> Result<(), String> {
+fn run(p: &mut TreePage, id: &str) -> Result<(), String> {
+    run_at(p, id, None, true)
+}
+pub(super) fn run_at(
+    p: &mut TreePage,
+    id: &str,
+    target: Option<reading::zoom::Showing>,
+    direct: bool,
+) -> Result<(), String> {
     let b = &mut p.personal.book;
     if b.busy() || b.open && b.mode != Mode::Browse {
         return Err("Finish or cancel the current note action".into());
     }
+    // A retained reader can supply identified passages without exposing
+    // drag selection. Only an explicit, still displayed preselection
+    // counts. Do not silently substitute another showing for it.
+    let chosen = b.selected.take().filter(|_| b.open);
     b.open = true;
     b.clear_review();
     if id == "knot:open" {
@@ -171,9 +229,31 @@ pub(super) fn run(p: &mut TreePage, id: &str) -> Result<(), String> {
     }
     b.command = id.into();
     b.status.clear();
-    let result = match Source::capture(p) {
-        Ok(source) => select(p, source),
-        Err(why) => match source::choices(p) {
+    let showing = target.or_else(|| reading::zoom::Showing::current(p));
+    let capture = match chosen {
+        Some(src) if src.chosen_in(showing) => Ok(src),
+        Some(_) => {
+            let why = "The selected page changed. Select the passage again.";
+            p.personal.book.status = why.into();
+            return Err(why.into());
+        },
+        None => Source::capture(p, showing),
+    };
+    let result = match capture {
+        Ok(source) => {
+            // Only a captured selection can skip review. A passage chosen
+            // from the fallback list always goes through the review panel.
+            let exact = direct && id == "knot:clip-to-notebook" && source.quotes.len() == 1
+                && source.quotes[0].target.selectors.len() <= 1;
+            select(p, source).and_then(|()| {
+                if exact && p.personal.book.mode == Mode::Confirm {
+                    confirm(p)
+                } else {
+                    Ok(())
+                }
+            })
+        },
+        Err(why) => match source::choices(p, showing) {
             Ok(rows) => {
                 p.personal.book.mode = Mode::Pick;
                 p.personal.book.choices = rows;
@@ -193,6 +273,10 @@ fn select(p: &mut TreePage, source: Source) -> Result<(), String> {
     let book = &mut p.personal.book;
     book.choices.clear();
     book.selected = Some(source);
+    if book.command.is_empty() {
+        book.mode = Mode::Browse;
+        return Ok(());
+    }
     book.mode = Mode::Choose;
     book.name = TextInput::new("");
     if book.command != "knot:choose-clip-destination"
@@ -300,8 +384,8 @@ pub(super) fn poll(p: &mut TreePage) {
     };
     let note = owner.snapshot(receipt.note).expect("verified receipt");
     b.status = format!(
-        "Saved {} · revision {} · {} citations",
-        note.title, receipt.installed, receipt.citations
+        "Saved {} · revision {} · {}",
+        note.title, receipt.installed, citation_count(receipt.citations)
     );
     b.note = Some(note.clone());
     let scope = owner.scope.clone();

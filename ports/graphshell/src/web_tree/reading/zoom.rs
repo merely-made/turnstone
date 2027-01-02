@@ -75,7 +75,7 @@ struct Drag {
 pub(in crate::web_tree) fn cancel(page: &mut TreePage) -> bool {
     page.personal.dial.drag.take().is_some() || page.personal.dial.open.take().is_some()
 }
-fn set(page: &mut TreePage, target: Showing, z: f32) -> Result<(), String> {
+pub(in crate::web_tree) fn set(page: &mut TreePage, target: Showing, z: f32) -> Result<(), String> {
     let slot = target
         .slot(page)
         .ok_or("Page changed. Choose the current showing.")?;
@@ -167,6 +167,22 @@ fn key(page: &mut TreePage, target: Showing, e: cambium::KeyEvent) {
 
 pub(in crate::web_tree) fn panel(page: &TreePage) -> Option<Child> {
     let target = page.personal.dial.open?;
+    Some(face(page, target, true))
+}
+
+/// The workspace owns placement, title, transfer and closing. The dial
+/// follows the focused reading, even while the dial itself has focus.
+pub(in crate::web_tree) fn docked(page: &TreePage) -> Child {
+    match Showing::current(page) {
+        Some(target) => face(page, target, false),
+        None => Box::new(el(
+            "p",
+            "Show a page in Read beside this dial to adjust its zoom.",
+        )),
+    }
+}
+
+fn face(page: &TreePage, target: Showing, floating: bool) -> Child {
     let close = button("Close zoom dial", |p: &mut TreePage, _| {
         p.personal.dial = Dial::default();
         p.shared.dirty.set(true)
@@ -199,24 +215,32 @@ pub(in crate::web_tree) fn panel(page: &TreePage) -> Option<Child> {
         ticks.push(Box::new(
             el("span", percent(shown)).attr("style", "pointer-events:none"),
         ));
+        let Some(slot) = target.slot(page) else {
+            return Box::new(el("p", "Page unavailable"));
+        };
+        let request = slot.borrow().requested_zoom_percent();
+        let applied = if request == (100. * z).round() as u16 {
+            format!("{} applied", percent(z))
+        } else {
+            format!("{request}% requested · {} applied", percent(z))
+        };
         let face = el("div", ticks)
             .attr("role", "slider")
             .attr("aria-label", "Page zoom")
             .attr("aria-valuemin", "25")
             .attr("aria-valuemax", "500")
             .attr("aria-valuenow", format!("{:.0}", z * 100.))
-            .attr("aria-valuetext", percent(z))
+            .attr("aria-valuetext", applied.clone())
             .attr("tabindex", "0")
             .attr("style","position:relative;display:flex;align-items:center;justify-content:center;width:104px;height:104px;flex-shrink:0;border-radius:52px;background-color:#172e3c");
         row.push(Box::new(on_key(
             on_pointer(face, move |p: &mut TreePage, e| pointer(p, target, e)),
             move |p: &mut TreePage, e| key(p, target, e),
         )));
-        let slot = target.slot(page)?;
         let title = slot.borrow().source().title.clone();
         let text = preview.map_or_else(
-            || format!("{} applied", percent(z)),
-            |v| format!("{} on release · {} applied", percent(v), percent(z)),
+            || applied.clone(),
+            |v| format!("{} on release · {applied}", percent(v)),
         );
         row.push(Box::new(
             el("span", format!("{title} · {text}")).attr("role", "status"),
@@ -232,10 +256,80 @@ pub(in crate::web_tree) fn panel(page: &TreePage) -> Option<Child> {
             "Page no longer visible · reopen the dial on a page",
         )))
     }
-    row.push(Box::new(close));
-    Some(Box::new(
+    if floating {
+        use crate::controls::places::{DIAL, Role};
+        use turnstone::panes::ActivityPlacement;
+        if page
+            .product
+            .as_ref()
+            .and_then(|p| p.project.as_ref())
+            .is_some_and(|app| app.available(DIAL))
+        {
+            for (label, placement) in [
+                ("Dock beside", ActivityPlacement::Beside),
+                ("Dial in new window", ActivityPlacement::Window),
+            ] {
+                row.push(Box::new(button(label, move |page: &mut TreePage, _| {
+                    page.personal.dial = Dial::default();
+                    stage::place_view(page, Role::Builtin(DIAL), placement.clone());
+                })));
+            }
+        }
+        row.push(Box::new(close));
+    }
+    Box::new(
         el("section", row)
-            .attr("class", "reader-zoom")
+            .attr(
+                "class",
+                if floating {
+                    "reader-zoom"
+                } else {
+                    "reader-zoom docked"
+                },
+            )
             .attr("aria-label", "Zoom dial"),
-    ))
+    )
+}
+
+/// Capture the request, not its clamped readback. Leave a closed or not
+/// yet reloaded showing's request alone until that showing is live again.
+pub(super) fn requests(page: &TreePage) -> BTreeMap<Uuid, (Uuid, u16)> {
+    let Some(pane) = &page.forme else {
+        return Default::default();
+    };
+    let model = pane.model();
+    let mut requests = model.preferences.page_zooms.clone();
+    for (&access, binding) in &page.shared.reading.borrow().bindings {
+        if !binding.zoom_initialized {
+            continue;
+        }
+        let slot = binding.slot.borrow();
+        let percent = slot.requested_zoom_percent();
+        if percent == 100 {
+            requests.remove(&access);
+        } else {
+            requests.insert(access, (model.document_for_view(access), percent));
+        }
+    }
+    requests
+}
+
+pub(super) fn changed(page: &TreePage) -> bool {
+    let Some(pane) = &page.forme else {
+        return false;
+    };
+    let model = pane.model();
+    page.shared
+        .reading
+        .borrow()
+        .bindings
+        .iter()
+        .any(|(&access, binding)| {
+            if !binding.zoom_initialized {
+                return false;
+            }
+            let percent = binding.slot.borrow().requested_zoom_percent();
+            let next = (percent != 100).then(|| (model.document_for_view(access), percent));
+            model.preferences.page_zooms.get(&access).copied() != next
+        })
 }

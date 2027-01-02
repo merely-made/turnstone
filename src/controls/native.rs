@@ -35,10 +35,21 @@ impl App {
                     let Some(tile) = self.active_tile(pane) else {
                         continue;
                     };
-                    let target = self.read_target(pane, tile);
-                    let member = self.live_document(target);
-                    source.subject = format!("{member}/{}", target.id());
-                    source.zoom = Some((self.page_scale(target.id()) * 100.).round() as u32);
+                    if let Some(workbench) = self.workbench_for_pane(pane) {
+                        for slot in workbench.slot_views() {
+                            let Some(&view) = slot.members.get(slot.active) else {
+                                continue;
+                            };
+                            let mut showing = Source {
+                                pane: format!("{id}/{view}"),
+                                name: format!("Read view · {}", &view.to_string()[..8]),
+                                ..Default::default()
+                            };
+                            self.publish_read(&mut showing, pane, view);
+                            list.rows.push(showing);
+                        }
+                    }
+                    self.publish_read(&mut source, pane, tile);
                 },
                 _ => continue,
             }
@@ -49,6 +60,19 @@ impl App {
         }
         list
     }
+    fn publish_read(&self, source: &mut Source, pane: PaneId, view: uuid::Uuid) {
+        let target = self.read_target(pane, view);
+        let member = self.live_document(target);
+        source.subject = format!("{member}/{}", target.id());
+        source.zoom = Some((self.page_scale(target.id()) * 100.).round() as u32);
+    }
+
+    fn read_source(&self, pane: PaneId, src: &Source) -> Option<crate::reading_view::ReadTarget> {
+        src.zoom?;
+        let view = src.subject.split_once('/')?.1.parse().ok()?;
+        Some(self.read_target(pane, view))
+    }
+
     pub(crate) fn projected_controls(&self) -> std::sync::Arc<super::Library> {
         let sources = self.control_sources();
         self.personal.desk(|d| d.sources = sources);
@@ -60,8 +84,7 @@ impl App {
         let (cmd, src) = library.resolve_bound(id, &sources)?;
         let pane = PaneId(src.pane.split_once('/')?.0.parse().ok()?);
         if let Some(ask) = zoom(cmd) {
-            src.zoom?;
-            let target = self.read_target(pane, self.active_tile(pane)?);
+            let target = self.read_source(pane, src)?;
             return Some(Action::PageZoomSet {
                 target: PageZoomTarget {
                     member: self.live_document(target),
@@ -74,6 +97,12 @@ impl App {
             return None;
         }
         let action = self.surface_action(cmd)?;
+        #[cfg(feature = "authoring")]
+        if matches!(&action, Action::ClipToNotebook { .. } | Action::ClipAndLink) {
+            let target = self.read_source(pane, src)?;
+            crate::app::notebook::Source::from_showing(self, target)?;
+            return Some(Action::InvokeNamed(id.into()));
+        }
         if matches!(
             action,
             Action::CustomizeControls(_)
@@ -98,10 +127,21 @@ impl App {
             let lib = self.personal.library();
             let samples = self.control_sources();
             let (cmd, src) = lib.resolve_bound(id, &samples)?;
+            let pane = PaneId(src.pane.split_once('/')?.0.parse().ok()?);
+            #[cfg(feature = "authoring")]
+            if src.zoom.is_some() {
+                let target = self.read_source(pane, src)?;
+                let source = crate::app::notebook::Source::from_showing(self, target)?;
+                let (choose, link) = match self.surface_action(cmd)? {
+                    Action::ClipAndLink => (false, true),
+                    Action::ClipToNotebook { choose } => (choose, false),
+                    _ => return None,
+                };
+                return Some(self.begin_notebook_from(choose, link, Some(source)));
+            }
             if cmd != cambium::catalogue::ids::VIEW_FIT {
                 return None;
             }
-            let pane = PaneId(src.pane.split_once('/')?.0.parse().ok()?);
             self.with_graph_pane(pane, |c| c.fit_visible());
             self.graph_views.request_fit(pane);
             Some(vec![Effect::Redraw])

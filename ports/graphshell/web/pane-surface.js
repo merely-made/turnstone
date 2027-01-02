@@ -4,7 +4,7 @@ function matches(left, right) {
   return left && right && left.width === right.width && left.height === right.height;
 }
 
-export function paneSurface(root, module, token, size, sendFrame, wake, failed) {
+export function paneSurface(root, module, token, size, sendFrame, wake, failed, onMounted) {
   if (!globalThis.createImageBitmap || !validSize(size)) {
     throw new Error("This browser cannot present a detached pane.");
   }
@@ -54,8 +54,11 @@ export function paneSurface(root, module, token, size, sendFrame, wake, failed) 
         inFlight = undefined;
         publish();
       }
-    } catch {
-      if (running) failed();
+    } catch (error) {
+      if (running) {
+        console.warn("Turnstone secondary frame failed", String(error));
+        failed();
+      }
     }
   }
 
@@ -64,9 +67,15 @@ export function paneSurface(root, module, token, size, sendFrame, wake, failed) 
   module.mount_turnstone_viewport(token, canvas).then(() => {
     if (!running) return;
     mounted = true;
+    onMounted?.();
     canvas.tabIndex = -1;
     wake();
-  }).catch(() => { if (running) failed(); });
+  }).catch(error => {
+    if (running) {
+      console.warn("Turnstone secondary viewport failed", String(error));
+      failed();
+    }
+  });
 
   return {
     canvas,

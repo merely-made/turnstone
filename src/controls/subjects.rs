@@ -69,10 +69,17 @@ impl Source {
     }
 }
 fn short(s: &str) -> String {
-    if let Some((prefix, _)) = s.split_once('/')
-        && prefix.parse::<u64>().is_ok()
-    {
-        return prefix.into();
+    if let Some((prefix, tail)) = s.split_once('/') {
+        if prefix.parse::<u64>().is_ok() {
+            if let Some((_, view)) = tail.split_once('/') {
+                return format!("{prefix}/{}", view.chars().take(8).collect::<String>());
+            }
+            return prefix.into();
+        }
+        // A document can appear twice. Its two pins must not look alike.
+        if prefix != tail && tail.parse::<uuid::Uuid>().is_ok() {
+            return tail.chars().take(8).collect();
+        }
     }
     s.chars().take(8).collect()
 }

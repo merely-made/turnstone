@@ -1,0 +1,32 @@
+# A definition created from Settings must not need a toolbar placement.
+settle 12
+key escape
+resize 1360 980
+settle 6
+act id:pane:settings
+settle 12
+click surface:settings role:textbox @aria-label=Search settings
+settle 4
+type Mod projects
+settle 6
+capture projects
+click surface:settings .personal-action @data-action=new-script
+settle 6
+click surface:settings role:textbox @aria-label=Script name
+type Frame
+settle 4
+click surface:settings role:textbox @aria-label=Lua source
+type command("view:fit", "")
+settle 4
+click surface:settings role:textbox @aria-label=Allowed command IDs (space separated)
+type view:fit
+settle 4
+capture draft
+click surface:settings .personal-action @data-action=save-command
+settle 8
+click surface:settings .personal-action @data-action=close-customize
+settle 6
+click surface:settings .personal-action Edit Frame
+settle 6
+capture reopened
+assert snap capture-errors == 0

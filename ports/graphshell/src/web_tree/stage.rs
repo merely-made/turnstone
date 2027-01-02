@@ -330,6 +330,9 @@ fn slot(
                 .attr("class", "turnstone-roster"),
             )),
             _ if role.as_str() == kind::ARRANGE => Some(arrange(page)),
+            _ if role.as_str() == crate::controls::places::DIAL => {
+                Some(reading::zoom::docked(page))
+            },
             _ if crate::controls::places::Role::parse(role.as_str()).is_some() => {
                 Some(personal::dedicated(page, role.as_str()))
             },

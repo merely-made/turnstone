@@ -4,6 +4,7 @@ use super::{App, palette::CONTEXT_COMMANDS};
 use crate::action::{Action, Effect};
 use crate::command_packs::{APP_TARGET, Level, PACK_CATEGORY};
 use crate::observe::AppEvent;
+use crate::controls::{page_zoom, scripts::Script};
 
 fn level(dev: bool) -> Level {
     if dev { Level::Dev } else { Level::Conformant }
@@ -62,7 +63,11 @@ impl App {
         let Some(packs) = self.packs.clone() else {
             return vec![Effect::Redraw];
         };
-        packs.offer(&self.command_catalog().set);
+        let mut offered = self.command_catalog().set;
+        if self.surface_action("page:zoom-reset").is_some() {
+            Script::offer_zoom(&mut offered);
+        }
+        packs.offer(&offered);
         let run = match packs.run_detailed(&id, &self.pack_context()) {
             Ok(run) => run,
             Err(reason) => {
@@ -70,6 +75,14 @@ impl App {
                 return self.open_pack_status();
             },
         };
+        // Reject the whole batch before an unused argument turns a
+        // targeted request into a default action.
+        if let Some(reason) = run.invocations.iter()
+            .find_map(|call| page_zoom::argument(&call.id, &call.arguments).err()) {
+            packs.note_refusal(reason.clone());
+            self.events.push(AppEvent::PackRefused(reason));
+            return vec![Effect::Redraw];
+        }
         let author =
             mere::model::author::Author::script(run.pack.clone(), run.digest()).via("turnstone");
         let before = self.journal_high_water();
@@ -116,6 +129,18 @@ impl App {
     ) -> (Vec<Effect>, usize) {
         let mut effects = Vec::new();
         for (done, invocation) in invocations.iter().enumerate() {
+            if let Ok(Some(stop)) = page_zoom::argument(&invocation.id, &invocation.arguments) {
+                if let Some(Action::PageZoomSet { target, .. }) = self.surface_action("page:zoom-reset") {
+                    effects.extend(self.program_action(Action::PageZoomSet {
+                        target, ask: crate::action::PageZoomAsk::To(stop),
+                    }));
+                    continue;
+                }
+                let line = format!("{id} refused: page zoom no longer offered");
+                packs.note_refusal(line.clone());
+                self.events.push(AppEvent::PackRefused(line));
+                return (effects, done);
+            }
             let catalog = self.command_catalog();
             let refusal = match catalog.set.get(&invocation.id) {
                 None => Some("is no longer offered".to_string()),
@@ -137,7 +162,7 @@ impl App {
             };
             let action = catalog.action(&invocation.id).cloned();
             match (refusal, action) {
-                (None, Some(action)) => effects.extend(self.update(action)),
+                (None, Some(action)) => effects.extend(self.program_action(action)),
                 (reason, _) => {
                     let line = format!(
                         "{id} refused: request {} {}",

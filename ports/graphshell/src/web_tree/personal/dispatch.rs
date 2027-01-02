@@ -34,9 +34,19 @@ pub(in crate::web_tree) fn published(id: &str) -> bool {
 }
 pub(super) fn allowed(p: &TreePage, id: &str) -> bool {
     if p.bench.personal.library().check_operation(id).is_err() { return false; }
-    if id.starts_with("bound:"){return requests::bound(p,id).is_some_and(|inner|allowed(p,inner))}
-    !p.shared.remote_is_shown() && SavedProduct::control_offered(p, id)
-        && (!reading::zoom::handles(id) || reading::zoom::Showing::current(p).is_some())
+    if id.starts_with("bound:") {
+        return requests::bound(p, id).is_some_and(|(cmd, target)| offered(p, cmd, target));
+    }
+    offered(p, id, None)
+}
+fn offered(p: &TreePage, id: &str, target: Option<reading::zoom::Showing>) -> bool {
+    p.bench.personal.library().check_operation(id).is_ok()
+        && !p.shared.remote_is_shown()
+        && SavedProduct::control_offered(p, id)
+        && (!reading::zoom::handles(id)
+            || target
+                .or_else(|| reading::zoom::Showing::current(p))
+                .is_some())
         && (!notebook::handles(id) || notebook::allowed(p, id))
 }
 
@@ -112,20 +122,27 @@ pub(in crate::web_tree) fn shortcut(
     if let Some(key) = KeyChord::parse(&key) {
         requests::refresh(p);
         let library = p.bench.personal.presented();
-        if let Some(found) = library.definitions.values()
+        if let Some(found) = library
+            .definitions
+            .values()
             .flat_map(|g| &g.members)
             .map(|m| &m.binding)
             .chain([&library.compass.back, &library.compass.forward])
             .find(|b| KeyChord::parse(&b.shortcut) == Some(key))
         {
             if !event.repeat {
-                runner.update(|p| { p.invoke_control(&found.command); });
+                runner.update(|p| {
+                    p.invoke_control(&found.command);
+                });
             }
             return true;
         }
     }
     // An explicitly assigned shortcut takes precedence over the defaults.
-    if (m.ctrl || m.meta) && !m.alt && let Key::Character(c) = &event.key {
+    if (m.ctrl || m.meta)
+        && !m.alt
+        && let Key::Character(c) = &event.key
+    {
         let id = match c.as_str() {
             "+" | "=" => "page:zoom-in",
             "-" | "_" => "page:zoom-out",
@@ -133,7 +150,9 @@ pub(in crate::web_tree) fn shortcut(
             _ => return false,
         };
         if allowed(p, id) {
-            runner.update(|p| { p.invoke_control(id); });
+            runner.update(|p| {
+                p.invoke_control(id);
+            });
             return true;
         }
     }
@@ -142,7 +161,7 @@ pub(in crate::web_tree) fn shortcut(
 
 impl TreePage {
     pub(in crate::web_tree) fn invoke_control(&mut self, id: &str) -> bool {
-        let result = self.resolve_control(id);
+        let result = self.resolve_control_from(id, true);
         self.shared.dirty.set(true);
         if let Err(reason) = result {
             self.bench.message = reason.clone();
@@ -154,14 +173,26 @@ impl TreePage {
         true
     }
     pub(super) fn resolve_control(&mut self, id: &str) -> Result<(), String> {
+        self.resolve_control_from(id, false)
+    }
+    fn resolve_control_from(&mut self, id: &str, direct: bool) -> Result<(), String> {
         self.bench.personal.library().check_operation(id)?;
-        if id.starts_with("circuit:")||id.starts_with("workflow:"){return self.workflow_request(id)}
-        if id.starts_with("bound:"){return self.resolve_control(requests::bound(self,id).ok_or("Target changed or unavailable")?)}
+        if id.starts_with("circuit:") || id.starts_with("workflow:") {
+            return self.workflow_request(id);
+        }
+        if id.starts_with("bound:") {
+            let (cmd, target) = requests::bound(self, id).ok_or("Target changed or unavailable")?;
+            return if let Some(showing) = target {
+                self.dispatch_to(cmd, Some(showing), direct)
+            } else {
+                self.resolve_control_from(cmd, direct)
+            };
+        }
         if !allowed(self, id) {
             return Err(format!("Unavailable command: {id}"));
         }
         if !id.starts_with("personal-") {
-            return self.dispatch_control(id);
+            return self.dispatch_to(id, None, direct);
         }
         let script = Script::read(&self.bench.personal, id)?;
         // CommandContext v1, without linking the filesystem pack host into Wasm.
@@ -186,50 +217,69 @@ impl TreePage {
             ("arguments".into(), V::Map(Default::default())),
             ("extensions".into(), V::Map(Default::default())),
         ]));
+        use turnstone::controls::page_zoom;
+        let mut catalog = self.product.as_ref().ok_or("Workspace closed")?.control_catalog().clone();
+        if allowed(self, "page:zoom-reset") {
+            Script::offer_zoom(&mut catalog);
+        }
         let calls = script_didge::collect_invocations_with_context(
-            &script.source,
-            self.product
-                .as_ref()
-                .ok_or("Workspace closed")?
-                .control_catalog(),
+            &script.program(),
+            &catalog,
             "turnstone.command.v1",
             script_didge::Budget::Steps(script_didge::DEFAULT_MAX_OPS),
             Default::default(),
             &context,
         )?;
         for call in &calls {
-            if !call.arguments.is_empty() {
-                return Err(format!("{} takes no arguments", call.id));
-            }
+            let zoom = page_zoom::argument(&call.id, &call.arguments)?.is_some();
             if call.id.starts_with("personal-")
                 || call.id.starts_with("workflow:")
                 || !script.grants.split_whitespace().any(|g| g == call.id)
-                || !allowed(self, &call.id)
+                || !allowed(self, if zoom { "page:zoom-reset" } else { &call.id })
             {
                 return Err(format!("Command not granted or unavailable: {}", call.id));
             }
         }
         for (i, call) in calls.iter().enumerate() {
-            if let Err(reason) = self.dispatch_control(&call.id) {
+            let result = if let Some(stop) = page_zoom::argument(&call.id, &call.arguments)? {
+                reading::zoom::Showing::current(self).filter(|_| allowed(self, "page:zoom-reset"))
+                    .ok_or_else(|| "Page zoom no longer offered".to_string())
+                    .and_then(|target| reading::zoom::set(self, target, page_zoom::PAGE_ZOOM_LADDER[stop]))
+            } else {
+                self.dispatch_to(&call.id, None, false)
+            };
+            if let Err(reason) = result {
                 return Err(format!("Stopped after {i} commands: {reason}"));
             }
         }
         Ok(())
     }
 
-    fn dispatch_control(&mut self, id: &str) -> Result<(), String> {
-        if !allowed(self, id) {
+    fn dispatch_to(
+        &mut self,
+        id: &str,
+        target: Option<reading::zoom::Showing>,
+        direct: bool,
+    ) -> Result<(), String> {
+        if !offered(self, id, target) {
             return Err(format!("Unavailable command: {id}"));
         }
         if reading::zoom::handles(id) {
-            return reading::zoom::run(self, id, reading::zoom::Showing::current(self));
+            return reading::zoom::run(
+                self,
+                id,
+                target.or_else(|| reading::zoom::Showing::current(self)),
+            );
         }
         if notebook::handles(id) {
-            return notebook::run(self, id);
+            return notebook::run_at(self, id, target, direct);
         }
-        if let Some(action)=requests::rail(self,id){stage::command(self,action);return Ok(())}
-        if let Some((role,placement))=self.bench.personal.library().view_command(id) {
-            stage::place_view(self,role,placement);
+        if let Some(action) = requests::rail(self, id) {
+            stage::command(self, action);
+            return Ok(());
+        }
+        if let Some((role, placement)) = self.bench.personal.library().view_command(id) {
+            stage::place_view(self, role, placement);
             return Ok(());
         }
         match id {

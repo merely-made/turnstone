@@ -1,4 +1,5 @@
 import { reviewNote } from "./joint-window.js";
+import { personalFiles } from "./personal-files.js";
 import { defineElements } from "./mount.js";
 import { withWriter, profileKey } from "./pane-channel.js";
 import { attachWindows } from "./pane-owner.js";
@@ -71,10 +72,12 @@ export async function startTurnstone(root, startup, selection, takeover = null) 
         application: host.id, revision: String(host.revision) });
       try {
         root.turnstoneJoint = reviewNote;
+        root.turnstoneFiles = personalFiles();
         mount(root, startup, module, host, stop);
         await closed.promise;
       } finally {
         delete root.turnstoneJoint;
+        delete root.turnstoneFiles;
         release();
         root.graphshellModule?.dispose_tree?.(root);
       }

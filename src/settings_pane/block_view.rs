@@ -244,7 +244,7 @@ fn form(s: &SettingsState, id: &str) -> SettingsView {
         "form:engines" => pack_controls::view(s),
         "form:access" => let_in_controls::view(s),
         "form:packs" => command_pack_controls::view(s),
-        "form:projects" => mod_project_controls::view(s),
+        "form:projects" => stack(vec![buttons::personal_projects(s), mod_project_controls::view(s)]),
         "form:storage" => site_data_controls::view(s),
         "form:network" => network_controls::view(s),
         "form:filters" => filter_list_controls::view(s),
@@ -332,6 +332,9 @@ fn item(
     entries: &[Entry],
     instance: &str,
 ) -> SettingsView {
+    if e.kind == "explanation" {
+        return note(format!("Desktop only: {}. {}", e.label, e.description));
+    }
     let mut out = vec![];
     if !e.here && e.kind == "setting" {
         out.push(note(format!("Hidden in {} · {}", e.section, e.provider)));

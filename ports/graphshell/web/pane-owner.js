@@ -50,7 +50,14 @@ function detach(root, module, selection, request, wake) {
   let saved = 0;
   let settled = false;
   const generation = () => surface?.generation;
-  const startup = setTimeout(() => finish("fallback"), 12000);
+  // Detect a stalled handoff, not a slow but advancing one. The receiver
+  // document, viewport mount and first frame each get one bounded wait.
+  let startup;
+  function watchProgress() {
+    clearTimeout(startup);
+    startup = setTimeout(() => finish("fallback"), 12000);
+  }
+  watchProgress();
   const closed = setInterval(() => {
     if (popup.closed) finish("return");
   }, 250);
@@ -92,7 +99,9 @@ function detach(root, module, selection, request, wake) {
     if (kind === "failure") return finish("fallback");
     if (kind === "ready" && state === "opening" && validSize(body)) {
       try {
-        surface = paneSurface(root, module, token, body, sendFrame, wake, () => finish("fallback"));
+        watchProgress();
+        surface = paneSurface(root, module, token, body, sendFrame, wake,
+          () => finish("fallback"), watchProgress);
         access = paneAccess(surface.host);
         state = "active";
         followPopup();

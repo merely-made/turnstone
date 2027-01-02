@@ -42,6 +42,7 @@ struct Command {
     label: String,
     meaning: String,
     subject: Option<String>,
+    input: Option<String>,
     effect: EffectClass,
     #[serde(default)]
     destructive: bool,
@@ -134,7 +135,7 @@ impl Inventory {
                     c.subject.as_deref().unwrap_or(&SOURCE.context),
                 )],
                 Kind::Command {
-                    input: SOURCE.input.clone(),
+                    input: c.input.clone().unwrap_or_else(|| SOURCE.input.clone()),
                     result: Some(SOURCE.output.clone()),
                     effect: c.effect,
                     destructive: c.destructive,
@@ -197,7 +198,7 @@ impl Inventory {
                         },
                         Kind::Command { input, result, .. } => matches!(
                             (input.as_str(), result.as_deref()),
-                            ("turnstone.no-arguments/v1", Some("turnstone.status/v1"))
+                            ("turnstone.no-arguments/v1" | "turnstone.page-zoom-percent/v1", Some("turnstone.status/v1"))
                                 | ("knot.clip.insert/v2", Some("knot.clip.receipt"))
                                 | ("knot.clip-and-link/1", Some("knot.clip-and-link.results"))
                         ),

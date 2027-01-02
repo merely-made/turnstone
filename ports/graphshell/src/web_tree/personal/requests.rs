@@ -18,13 +18,26 @@ pub(super) fn samples(p: &TreePage) -> Sources {
                         Some(p.shared.canvas.borrow().selected_members().len() as u32);
                 },
                 PaneContent::Workbench => {
-                    let Some(member) = editor.current().preferences.focused_reading else { continue };
-                    let document = forme::document(p, member);
-                    source.subject = format!("{document}/{member}");
-                    if let Some(showing) = reading::zoom::Showing::get(p, member) {
-                        source.witness=Some((showing.key,showing.instance));
-                        source.zoom = showing.scale(p).map(|z| (z * 100.).round() as u32);
+                    let model = editor.current();
+                    let Some(focus) = model.preferences.focused_reading else {
+                        continue;
+                    };
+                    // The outer pane follows Read. Each inner showing also has an
+                    // address that survives focus moving between split stacks.
+                    // Never use a stack index: resizing and dragging reorder them.
+                    for slot in model.layout().slot_views() {
+                        let Some(&access) = slot.members.get(slot.active) else {
+                            continue;
+                        };
+                        let mut tile = Source {
+                            pane: format!("{access}/{}", id.0),
+                            name: "Read view".into(),
+                            ..Default::default()
+                        };
+                        publish(p, &mut tile, access);
+                        sources.rows.push(tile);
                     }
+                    publish(p, &mut source, focus);
                 },
                 _ => continue,
             }
@@ -35,6 +48,20 @@ pub(super) fn samples(p: &TreePage) -> Sources {
         }
     }
     sources
+}
+fn publish(p: &TreePage, source: &mut Source, member: uuid::Uuid) {
+    let document = forme::document(p, member);
+    source.subject = format!("{document}/{member}");
+    if let Some(showing) = reading::zoom::Showing::get(p, member) {
+        source.witness = Some((showing.key, showing.instance));
+        source.zoom = showing.scale(p).map(|z| (z * 100.).round() as u32);
+        if let Some(slot) = showing.slot(p) {
+            let title = slot.borrow().source().title.clone();
+            if !title.is_empty() {
+                source.name = format!("{} · {title}", source.name);
+            }
+        }
+    }
 }
 pub(super) fn refresh(p: &TreePage) {
     let rows = samples(p);
@@ -55,7 +82,10 @@ pub(super) fn rail(p: &TreePage, id: &str) -> Option<RailCommand> {
         .find(|v| rail_id(v.command) == id)
         .map(|v| v.command)
 }
-pub(super) fn bound<'a>(p: &TreePage, id: &'a str) -> Option<&'a str> {
+pub(super) fn bound<'a>(
+    p: &TreePage,
+    id: &'a str,
+) -> Option<(&'a str, Option<reading::zoom::Showing>)> {
     let l = p.bench.personal.library();
     let live = samples(p);
     let (cmd, source) = l.resolve_bound(id, &live)?;
@@ -63,16 +93,17 @@ pub(super) fn bound<'a>(p: &TreePage, id: &'a str) -> Option<&'a str> {
         return None;
     }
     if reading::zoom::handles(cmd) || notebook::handles(cmd) {
-        let target = reading::zoom::Showing::current(p)?;
-        return (source.subject == target.subject()).then_some(cmd);
+        let access = source.subject.split_once('/')?.1.parse().ok()?;
+        let target = reading::zoom::Showing::get(p, access)?;
+        return (source.subject == target.subject()).then_some((cmd, Some(target)));
     }
     if cmd == "ui:customize" || dispatch::published(cmd) && !cmd.starts_with("workflow:") {
-        return Some(cmd);
+        return Some((cmd, None));
     }
     if cmd == "activity:fit" || super::super::controls::named_command(cmd).is_some() {
-        return source.selection.is_some().then_some(cmd);
+        return source.selection.is_some().then_some((cmd, None));
     }
-    (p.forme.as_ref()?.stage.record.current.0.to_string() == source.pane).then_some(cmd)
+    (p.forme.as_ref()?.stage.record.current.0.to_string() == source.pane).then_some((cmd, None))
 }
 impl TreePage {
     pub(super) fn workflow_request(&mut self, id: &str) -> Result<(), String> {

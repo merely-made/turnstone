@@ -1,4 +1,5 @@
 use super::*;
+use crate::web_tree::personal::files;
 use cambium::{button, lens, text_field_typed, textarea_typed};
 
 fn text(s: impl Into<String>) -> Child {
@@ -63,6 +64,7 @@ fn field(body: bool) -> Child {
 fn edit(p: &mut TreePage, new: bool) -> Result<(), String> {
     writable(p)?;
     let b = &mut p.personal.book;
+    b.selected = None;
     if new {
         b.note = None
     }
@@ -76,7 +78,11 @@ fn save(p: &mut TreePage, pin: bool) -> Result<(), String> {
     let b = &p.personal.book;
     let n = match b.note.as_ref() {
         Some(n) => n.clone(),
-        None => Snapshot::new(b.name.text())?,
+        None => {
+            let mut n = Snapshot::new(b.name.text())?;
+            if let Some(id) = b.imported { n.id = id; }
+            n
+        },
     };
     let r = o.replace(&n, b.body.text().to_owned(), pin)?;
     p.personal.book.start(r, None)
@@ -85,8 +91,28 @@ fn browse(p: &TreePage, rows: &mut Vec<Child>, o: &Owner) {
     let b = &p.personal.book;
     let write = writable(p).is_ok();
     if write {
+        if let Some(src) = &b.selected {
+            let quote = &src.quotes[0].text;
+            let preview: String = quote.chars().take(120).collect();
+            let more = if preview.len() < quote.len() { "…" } else { "" };
+            rows.push(text(format!("Selected: {preview}{more}")));
+            rows.push(action("Clear passage", |p| {
+                p.personal.book.selected = None;
+                Ok(())
+            }));
+        } else if reading::zoom::Showing::current(p).is_some() {
+            rows.push(action("Select passage", |p| {
+                let choices = source::choices(p, reading::zoom::Showing::current(p))?;
+                let b = &mut p.personal.book;
+                b.clear_review();
+                b.mode = Mode::Pick;
+                b.choices = choices;
+                Ok(())
+            }));
+        }
         rows.push(line(vec![
             action("New note", |p| edit(p, true)),
+            action("Open note file", |p| files::note(p, None)),
             action("Clip to notebook", |p| run(p, "knot:clip-to-notebook")),
             action("Choose clip destination", |p| {
                 run(p, "knot:choose-clip-destination")
@@ -133,13 +159,30 @@ fn browse(p: &TreePage, rows: &mut Vec<Child>, o: &Owner) {
     rows.push(line(notes));
     if let Some(n) = &b.note {
         rows.push(text(format!(
-            "{} · revision {} · {} citations",
+            "{} · revision {} · {}",
             n.title,
             n.revision,
-            n.passages.len()
+            citation_count(n.passages.len())
         )));
         if write {
             let mut tools = vec![action("Edit note", |p| edit(p, false))];
+            let export = |label: &str, back: bool| {
+                let expected = n.clone();
+                action(label, move |p| {
+                    if writable(p)?.snapshot(expected.id)? != expected
+                        || p.personal.book.note.as_ref() != Some(&expected) {
+                        return Err("Note changed. Reopen it.".into());
+                    }
+                    files::note(p, Some((&expected, back)))
+                })
+            };
+            tools.push(export("Export Markdown",false));
+            if let Some(label) = files::label(p,n.id.to_string()) {
+                tools.push(export(&label,true));
+            }
+            if !n.passages.is_empty() {
+                rows.push(text("Markdown files contain note text. The citation ledger stays in this notebook."));
+            }
             if o.pinned() != Some(n.id) {
                 let id = n.id;
                 tools.push(action("Pin destination", move |p| {

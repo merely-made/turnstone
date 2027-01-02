@@ -17,6 +17,9 @@ pub(super) fn place(page: &mut TreePage, role: Role, placement: Place) {
     let Some(project) = page.product.as_ref().and_then(|p| p.project.as_ref()) else {
         return;
     };
+    if role == Role::Builtin(crate::controls::places::DIAL) && !project.available(&role.key()) {
+        return;
+    }
     if !panes::activity_entries(project)
         .iter()
         .any(|e| matches!(e.command, RailCommand::Pane(id) if role==Role::Builtin(id)))

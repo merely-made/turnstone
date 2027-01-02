@@ -72,6 +72,38 @@ fn cancelled_lua_drafts_leave_the_pack_registry_and_bindings_untouched() {
     assert!(!dir.path().join("personal-commands").exists());
 }
 #[test]
+fn edit_a_named_command_without_placing_a_button_or_replacing_a_newer_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut pane = SettingsPane::new(dir.path().into());
+    let personal = crate::controls::personal::Personal::open(dir.path());
+    personal.connect(
+        Some(std::sync::Arc::new(crate::command_packs::open(dir.path()))),
+        vec![],
+    );
+    pane.runner.update(|s| {
+        s.bench.personal = personal.clone();
+        definition(s, None);
+        let d = edit(s);
+        d.fields[NAME] = input("Frame");
+        d.fields[LUA] = input(r#"command("view:fit", "")"#);
+        d.fields[GRANTS] = input("view:fit");
+        let expected = d.script();
+        save_definition(s).unwrap();
+        assert!(personal.library().toolbar.is_empty());
+        assert_eq!(Script::read(&personal, &expected.id).unwrap(), expected);
+        s.bench.buttons = None;
+        definition(s, Some(&expected.id));
+        assert_eq!(edit(s).previous.as_ref(), Some(&expected));
+        let mut newer = expected.clone();
+        newer.name = "Revised frame".into();
+        newer.admit(&personal, Some(&expected)).unwrap();
+        assert!(save_definition(s).is_err());
+        assert_eq!(Script::read(&personal, &expected.id).unwrap(), newer);
+        assert!(personal.library().definitions.is_empty());
+    });
+}
+
+#[test]
 fn conflicting_shortcuts_never_replace_a_live_command() {
     let dir = tempfile::tempdir().unwrap();
     let mut pane = SettingsPane::new(dir.path().into());

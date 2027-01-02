@@ -68,6 +68,36 @@ pub(super) fn index(p: &TreePage) -> Vec<Entry> {
     }
     for (id, label, description, admit) in [
         (
+            "packs",
+            "Command packs",
+            "scripts Lua grants permissions revoke",
+            true,
+        ),
+        (
+            "projects",
+            "Mod projects",
+            "extensions commands personal scripts edit source",
+            true,
+        ),
+        (
+            "reader",
+            "Reading",
+            "page zoom scale dial reset size",
+            p.bench.personal.commands().contains_key("pane:zoom-dial"),
+        ),
+        (
+            "notebook",
+            "Knot notebook",
+            "local site data storage notes clips citations pin",
+            p.bench.personal.commands().contains_key("knot:open"),
+        ),
+        (
+            "connections",
+            "Connections",
+            "network sharing peers places communication",
+            p.product.is_some(),
+        ),
+        (
             "theme",
             "Appearance",
             "theme mode color tabard custom JSON",
@@ -167,6 +197,30 @@ pub(super) fn index(p: &TreePage) -> Vec<Entry> {
             ..Default::default()
         });
     }
+    // Use the desktop headings and synonyms without inventing live controls.
+    for (key, title, terms) in turnstone::controls::query::FORMS {
+        let why = match key {
+            "network" => "The host browser and operating system manage proxies and downloads.",
+            "storage" => "Use the host browser's site data settings for cookies and storage.",
+            "engines" => "The host browser chooses its rendering engine. Use desktop Turnstone to route pages to another engine.",
+            "filters" => "Use desktop Turnstone to manage filter lists. This browser manages its own content blocking.",
+            "sites" => "Use this browser's site permissions to change access for a website.",
+            "access" => "Desktop Turnstone manages device access. This browser prompts for its own permissions.",
+            _ => continue, // Command packs and Mod projects have working web forms.
+        };
+        out.push(Entry {
+            id: format!("desktop:{key}"),
+            label: title.into(),
+            section: title.into(),
+            description: why.into(),
+            subject: terms.into(),
+            provider: "Turnstone desktop".into(),
+            scope: "Desktop only".into(),
+            kind: "explanation".into(),
+            rank: out.len() as u32,
+            ..Default::default()
+        });
+    }
     bench::locate(&mut out, &lib);
     out
 }
@@ -236,6 +290,18 @@ pub(super) fn control(p: &TreePage, e: &Entry, instance: &str) -> Child {
 
 pub(super) fn form(p: &TreePage, id: &str) -> Child {
     match id {
+        "form:packs" | "form:projects" => projects(p, id == "form:packs"),
+        "form:reader" => stack(vec![
+            reading::zoom::docked(p),
+            press("Open zoom beside", "place-zoom", |p| {
+                p.invoke_control(
+                    &crate::controls::places::Role::Builtin(crate::controls::places::DIAL)
+                        .command("beside"),
+                );
+            }),
+        ]),
+        "form:notebook" => notebook::settings(p),
+        "form:connections" => comms_pane::section(p),
         "form:theme" => appearance::view(p).unwrap_or_else(|| note("Appearance unavailable")),
         "form:minimum" => p
             .product
@@ -251,6 +317,61 @@ pub(super) fn form(p: &TreePage, id: &str) -> Child {
         "form:nodes" => node_presentation::section(p),
         _ => note("Source unavailable"),
     }
+}
+
+fn projects(p: &TreePage, permissions: bool) -> Child {
+    let mut items = vec![note(
+        "Personal Lua commands stored in this browser profile.",
+    )];
+    if !permissions {
+        items.push(press("Open Lua file", "open-lua", |p| files::script(p,None)));
+        items.push(press("New Lua command", "new-script", |p| {
+            buttons::definition(p, None)
+        }));
+    }
+    let scripts = p.bench.personal.scripts();
+    if scripts.is_empty() {
+        items.push(note("No personal commands yet."));
+    }
+    for script in scripts {
+        let name = script.name.clone();
+        let id = script.id.clone();
+        items.push(title(name.clone()));
+        items.push(note(id.clone()));
+        let mut actions = vec![press(&format!("Edit {name}"), "edit-command", move |p| {
+            buttons::definition(p, Some(&id));
+        })];
+        if !permissions {
+            let export = script.clone();
+            actions.push(press(&format!("Export Lua: {name}"),"export-lua",move |p| files::script(p,Some((&export,false)))));
+            if let Some(label) = files::label(p,script.id.clone()) {
+                let target = script.clone();
+                actions.push(press(&label,"save-lua", move |p| files::script(p,Some((&target,true)))));
+            }
+        }
+        if permissions {
+            if script.grants.trim().is_empty() {
+                items.push(note("No commands granted."));
+            } else {
+                items.push(note(format!("Allowed: {}", script.grants)));
+                actions.push(press(
+                    &format!("Revoke grants for {name}"),
+                    "revoke-command",
+                    move |p| {
+                        let mut next = script.clone();
+                        next.grants.clear();
+                        let owner = &p.bench.personal;
+                        p.bench.message = owner
+                            .apply_button((*owner.library()).clone(), Some(next), Some(&script))
+                            .err()
+                            .unwrap_or_default();
+                    },
+                ));
+            }
+        }
+        items.push(row(actions));
+    }
+    stack(items)
 }
 
 pub(super) fn overview(p: &TreePage) -> Child {

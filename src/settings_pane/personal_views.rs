@@ -138,6 +138,10 @@ pub(super) fn dedicated(s: &SettingsState, role: places::Role) -> SettingsView {
         Role::Builtin(PICKER) => {
             rows.push(title("Personal panes"));
             for (view, name) in library.views() {
+                #[cfg(target_arch = "wasm32")]
+                if !s.bench.personal.commands().contains_key(&view.command("open")) {
+                    continue;
+                }
                 let pinned = library.rail.contains(view.key().as_ref());
                 rows.push(title(name));
                 rows.push(row(vec![

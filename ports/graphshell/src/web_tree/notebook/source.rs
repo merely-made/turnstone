@@ -78,8 +78,11 @@ fn on_map(p: &TreePage) -> Result<Source, String> {
 }
 
 impl Source {
-    pub fn capture(p: &TreePage) -> Result<Self, String> {
-        if let Some(s) = Showing::current(p) {
+    pub fn chosen_in(&self, showing: Option<Showing>) -> bool {
+        matches!(self.origin, Origin::Passage(s) if Some(s) == showing)
+    }
+    pub fn capture(p: &TreePage, showing: Option<Showing>) -> Result<Self, String> {
+        if let Some(s) = showing {
             reading::require_private_source(&p.shared, s.document)?;
             return selected(p, s);
         }
@@ -90,7 +93,7 @@ impl Source {
         let fresh = match self.origin {
             Origin::Parts => on_map(p)?,
             Origin::Select(s) | Origin::Passage(s) => {
-                if Showing::current(p) != Some(s) {
+                if Showing::get(p, s.access) != Some(s) {
                     return Err("The page or showing changed".into());
                 }
                 if matches!(self.origin, Origin::Select(_)) {
@@ -122,8 +125,8 @@ impl Source {
 
 /// Some retained readers publish parts but do not expose native selection.
 /// Ask for a specific identified part instead of guessing from the text.
-pub(super) fn choices(p: &TreePage) -> Result<Vec<Source>, String> {
-    let s = Showing::current(p).ok_or("Open a page in Read or select a passage on Map")?;
+pub(super) fn choices(p: &TreePage, showing: Option<Showing>) -> Result<Vec<Source>, String> {
+    let s = showing.ok_or("Open a page in Read or select a passage on Map")?;
     reading::require_private_source(&p.shared, s.document)?;
     let doc = reading::held_parts(&p.shared, s.document)?;
     let mut list = vec![];

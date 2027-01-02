@@ -170,7 +170,10 @@ impl Personal {
         let s = self.0.borrow();
         let mut c = s.commands.clone();
         if c.contains_key("ui:customize") {
-            c.extend(s.current.layout.published());
+            let read = c.contains_key("pane:zoom-dial");
+            c.extend(s.current.layout.published().into_iter().filter(|(id, _)| {
+                read || !id.ends_with(super::places::DIAL)
+            }));
         }
         c.extend(
             s.current
@@ -271,7 +274,8 @@ impl Personal {
                 return Err("The script has changed. Reopen it.".into());
             }
             for grant in s.grants.split_whitespace() {
-                if !self.0.borrow().commands.contains_key(grant) {
+                if !self.0.borrow().commands.contains_key(grant)
+                    && !(grant == turnstone::controls::page_zoom::SET && self.0.borrow().commands.contains_key("page:zoom-reset")) {
                     return Err(format!("Unavailable permission: {grant}"));
                 }
             }

@@ -308,3 +308,225 @@ class ReadingControls:
         self.check_zoom()
         self.check_save()
         assert not any("could not draw" in e or "exceptionThrown" in e for e in self.events)
+
+    def stored_zooms(self):
+        return self.evaluate("""(async()=>{
+          const request = r=>new Promise((ok,fail)=>{
+            r.onsuccess=()=>ok(r.result); r.onerror=()=>fail(r.error);
+          });
+          const db=await request(indexedDB.open("turnstone-local-v1"));
+          const store=db.transaction("muniment").objectStore("muniment");
+          const [keys, values]=await Promise.all([request(store.getAllKeys()),request(store.getAll())]);
+          db.close();
+          const result=[];
+          for(const [i,k] of keys.entries()){
+            if(!String(k).includes("forme-workspace")) continue;
+            const model=JSON.parse(new TextDecoder().decode(values[i]));
+            if(model.page_zooms) result.push(model.page_zooms);
+          }
+          return result;
+        })()""")
+
+    def await_percent(self, expected):
+        for _ in range(40):
+            records = self.stored_zooms()
+            if records and any(any(r[1] == expected for r in record.values()) for record in records):
+                return records
+            time.sleep(0.2)
+        raise AssertionError((expected, records))
+
+    def scripted_button(self, name, grant, source):
+        self.hit("Settings")
+        self.hit("Customize")
+        self.hit("New button")
+        self.fill("Label", name)
+        self.hit("New script")
+        self.fill("Script name", name + " action")
+        self.fill("Lua source", source)
+        self.fill("Allowed command IDs (space separated)", grant)
+        self.hit("Apply")
+        self.wait("New button")
+        self.hit("Done")
+        self.hit("Read")
+        self.wait("Open page zoom")
+
+    def direct_clip(self):
+        self.scripted_button("Save passage","knot:clip-to-notebook",'command("knot:clip-to-notebook", "")')
+        self.hit("Knot notebook")
+        self.hit("New note")
+        self.fill("Note title", "Field")
+        self.fill("Note text", "Birds")
+        self.hit("Save and pin")
+        first,_ = self.checked_note("Field",1,0)
+        self.choose_passage("Select passage","red kite")
+        self.wait("Clear passage")
+        self.shot("selected")
+        self.hit("Save passage")
+        self.wait("Confirm clip")
+        assert self.book_record()==first
+        self.hit("Cancel")
+        self.choose_passage("Select passage","red kite")
+        self.wait("Clip to notebook")
+        self.hit("Clip to notebook")
+        saved,n = self.checked_note("Field",2,1)
+        assert saved["pin"] == first["pin"] and n["source"].count("red kite")==1
+        self.shot("direct")
+        print("Exact pinned save once and script review verified")
+
+    def parity(self, url, out, mode):
+        if mode == "files":
+            return self.file_checks(url,out)
+        if mode == "settings":
+            self.out = out
+            self.size(1400, 1300, 1)
+            self.send("Page.navigate", url=url)
+            self.ready()
+            self.hit("Settings")
+            self.fill("Search settings", "proxy")
+            self.shot("explanation")
+            assert self.evaluate("""[...document.querySelectorAll('[data-cambium-mirror] *')]
+              .some(n=>n.textContent.includes('Desktop only: Network'))""")
+            self.fill("Search settings", "Mod projects")
+            self.hit("New Lua command")
+            self.fill("Script name", "Framing")
+            self.fill("Lua source", 'command("view:fit", "")')
+            self.fill("Allowed command IDs (space separated)", "view:fit")
+            self.hit("Save command only")
+            self.wait("New button")
+            self.hit("Done")
+            saved = self.record()
+            assert not saved["layout"]["toolbar"]
+            self.fill("Search settings", "Command packs")
+            self.wait("Revoke grants for Framing")
+            self.shot("grants")
+            self.hit("Revoke grants for Framing")
+            self.wait("Revoke grants for Framing", False)
+            assert list(self.record()["scripts"].values())[0]["grants"] == ""
+            print("Independent script creation, search and grant revocation passed")
+            return
+        self.open_markdown(url, out)
+        if mode == "direct":
+            return self.direct_clip()
+        if mode == "typed":
+            self.scripted_button("Large type","page:zoom-set",'command("page:zoom-set", 150)')
+            self.hit("Large type")
+            before = self.await_percent(150)
+            self.shot("typed")
+            self.scripted_button("Invalid","page:zoom-set",'command("page:zoom-set", 200); command("page:zoom-set", 149)')
+            self.hit("Invalid")
+            self.settle(1)
+            assert self.stored_zooms() == before
+            print("Typed page zoom and all-batch rejection verified")
+            return
+        self.hit("Open page zoom")
+        if mode == "target":
+            self.hit("Increase page zoom")
+            before = self.await_percent(110)
+            self.hit("Close zoom dial")
+            self.hit("Panes")
+            self.hit("Duplicate view")
+            self.settle(1)
+            self.hit("Arrange")
+            self.hit("Arrange side by side")
+            self.settle(1)
+            self.hit("Read")
+            self.settle(1)
+            assert len(self.matches("Open page zoom")) == 2, self.nodes()
+            self.shot("two-readers")
+            self.size(1540, 1500, 1)
+            self.hit("Settings")
+            self.hit("Customize")
+            self.hit("New button")
+            self.fill("Label", "First view")
+            self.fill("Click", "page:zoom-in")
+            self.hit("Pin this subject", 0 if len(self.matches("Pin this subject")) == 3 else 1)
+            self.hit("Apply")
+            self.hit("New button")
+            self.fill("Label", "Clip first")
+            self.fill("Click", "knot:choose-clip-destination")
+            self.hit("Pin this subject", 0 if len(self.matches("Pin this subject")) == 3 else 1)
+            self.hit("Apply")
+            self.wait("New button")
+            self.hit("Done")
+            self.hit("Read")
+            self.settle(1)
+            pin = next(n[0] for n in self.nodes() if n[0].startswith("First view · pin"))
+            self.hit(pin)
+            after = self.await_percent(125)
+            assert len(after) == 1 and len(after[0]) == 2
+            access, (document, _) = next(iter(before[0].items()))
+            assert after[0][access] == [document, 125]
+            assert sorted(after[0].values()) == [[document, 110], [document, 125]]
+            self.shot("targeted")
+            clip = next(n[0] for n in self.nodes() if n[0].startswith("Clip first · pin"))
+            assert pin.split(" · pin")[-1] == clip.split(" · pin")[-1]
+            self.choose_passage(clip, "red kite")
+            self.fill("Note title", "From first")
+            self.hit("Use new note")
+            self.hit("Confirm clip")
+            _, note = self.checked_note("From first", 1, 1)
+            assert note["source"].count("red kite") == 1
+            self.shot("targeted-clip")
+            print("Independent showing zoom and targeted notebook write passed")
+            return
+        if mode == "blocked":
+            self.evaluate("window.open=()=>{window.wasBlocked=true;return null};true")
+        elif mode == "window":
+            self.evaluate("""(() => {
+              const open = window.open.bind(window);
+              window.open = (...args) => {
+                window.testPane = open(...args);
+                return window.testPane;
+              };
+            })()""")
+        self.hit("Dock beside" if mode == "dock" else "Dial in new window")
+        self.wait("Close zoom dial", False)
+        if mode == "window":
+            from urllib.request import urlopen
+            from websockets.sync.client import connect
+            for _ in range(135):
+                pages = self.send("Target.getTargets")["targetInfos"]
+                popup = next((p for p in pages if "turnstone-pane.html" in p["url"]), None)
+                if popup and self.evaluate("""Array.from(window.testPane.document.querySelectorAll(
+                  '#pane-controls [role=button]')).some(n=>(n.ariaLabel||n.textContent)==='Increase page zoom')"""):
+                    break
+                if self.evaluate("window.testPane === null || window.testPane?.closed"):
+                    break
+                time.sleep(.3)
+            assert popup and not self.evaluate("window.testPane.closed"), self.events
+            with urlopen(f"http://127.0.0.1:{self.debug_port}/json/list") as response:
+                target = next(t for t in json.load(response) if t["id"] == popup["targetId"])
+            with connect(target["webSocketDebuggerUrl"], max_size=16 << 20, proxy=None) as socket:
+                pane = type(self)(socket)
+                pane.out = self.out
+                assert pane.evaluate("""Array.from(document.querySelectorAll('#pane-controls [role=button]'))
+                    .some(n=>(n.ariaLabel||n.textContent)==="Increase page zoom")""")
+                # The presentation is a canvas with a separate accessibility
+                # mirror. Use an actual pointer on the rendered + control.
+                top = pane.evaluate("document.getElementById('surface').getBoundingClientRect().top")
+                pane.click(350, top + 65)
+                self.await_percent(110)
+                pane.settle(1)
+                pane.shot("secondary")
+            self.send("Target.closeTarget", targetId=popup["targetId"])
+        elif mode == "blocked":
+            assert self.evaluate("window.wasBlocked===true")
+        self.wait("Increase page zoom")
+        self.wait("Open page zoom")
+        if mode != "window":
+            self.hit("Increase page zoom")
+        before = self.await_percent(110)
+        self.shot(mode)
+        self.hit("Reset page zoom")
+        self.settle(1)
+        assert not self.stored_zooms()
+        self.hit("Increase page zoom")
+        assert self.await_percent(110) == before
+        self.settle(1)
+        self.send("Page.reload")
+        self.ready()
+        assert self.await_percent(110) == before
+        # A picked document's bytes are deliberately private to the old tab.
+        self.wait("Increase page zoom", False)
+        self.shot("restored")
+        print("Independent placement, live scale, reset, reload and private source guard passed", mode)

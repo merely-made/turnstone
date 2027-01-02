@@ -11,6 +11,7 @@ pub(super) mod zoom;
 pub(super) use parts::{matching_parts, observed_parts, queue_reveal, from_read};
 
 struct Binding {
+    zoom_initialized: bool,
     restored: bool,
     key: u64,
     slot: Rc<RefCell<ContentSlot>>,
@@ -397,6 +398,17 @@ pub(super) fn prepare(page: &TreePage) {
     reading.prepare(tree.as_ref());
     if let Some(pane) = &page.forme {
         for (member, binding) in &mut reading.bindings {
+            if !binding.zoom_initialized {
+                let mut slot = binding.slot.borrow_mut();
+                if slot.is_visible() && slot.session_identity().is_some() {
+                    if let Some(&(doc, percent)) = pane.model().preferences.page_zooms.get(member)
+                        && pane.model().document_for_view(*member) == doc
+                    {
+                        let _ = slot.restore_zoom_percent(percent);
+                    }
+                    binding.zoom_initialized = true;
+                }
+            }
             if !binding.restored {
                 if let Some(anchor) = pane.model().preferences.reading_anchors.get(member) {
                     binding
@@ -505,6 +517,7 @@ impl Reading {
         self.bindings.insert(
             member,
             Binding {
+                zoom_initialized: false,
                 restored: false,
                 key,
                 slot: slot.clone(),
@@ -1323,6 +1336,9 @@ pub(super) fn needs_progress_save(page: &TreePage) -> bool {
     else {
         return false;
     };
+    if zoom::changed(page) {
+        return true;
+    }
     let anchors = progress(page);
     let mut reading = page.shared.reading.borrow_mut();
     if anchors == pane.model().preferences.reading_anchors {
@@ -1339,6 +1355,7 @@ pub(super) fn needs_progress_save(page: &TreePage) -> bool {
     false
 }
 pub(super) fn persist_progress(page: &mut TreePage) {
+    let zooms = zoom::requests(page);
     let anchors = progress(page);
     super::scope_navigation::retain_anchor(page, &anchors);
     if let Some(pane) = &mut page.forme {
@@ -1352,6 +1369,7 @@ pub(super) fn persist_progress(page: &mut TreePage) {
                 trail.anchor_current(anchor);
             }
             let update = pane.session.preferences_update(true, |preferences| {
+                preferences.page_zooms.clone_from(&zooms);
                 preferences.reading_anchors = anchors.clone();
                 preferences.reading_trail = trail.clone();
             });

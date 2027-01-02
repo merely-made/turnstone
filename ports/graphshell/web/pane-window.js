@@ -1,7 +1,6 @@
 import { preserveEdits } from "./pane-recovery.js";
 import { channel, inputFor, validInput } from "./pane-channel.js";
 import { paneControls } from "./pane-access.js";
-import { startTurnstone } from "./workspace-window.js";
 
 const surface = document.getElementById("surface");
 const context = surface.getContext("2d", { alpha: false });
@@ -156,6 +155,7 @@ function connect(hello, port) {
     const root = document.getElementById("graphshell");
     const startup = document.getElementById("startup");
     try {
+      const { startTurnstone } = await import("./workspace-window.js");
       await startTurnstone(root, startup, selection, {
         ...selection, checkpoint,
         resume() {

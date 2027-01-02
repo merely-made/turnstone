@@ -29,7 +29,10 @@ ReadingControls = runpy.run_path(str(Path(__file__).with_name("reading_controls.
 JointControls = runpy.run_path(str(Path(__file__).with_name("joint_controls.py")))["JointControls"]
 
 
-class Product(JointControls, ReadingControls, CommandWorkspaces, shared["Browser"]):
+FileControls = runpy.run_path(str(Path(__file__).with_name("file_controls.py")))["FileControls"]
+
+
+class Product(JointControls, FileControls, ReadingControls, CommandWorkspaces, shared["Browser"]):
     def ready(self):
         for _ in range(480):
             time.sleep(0.25)
@@ -540,6 +543,7 @@ def run(args):
                 target["webSocketDebuggerUrl"], max_size=16 << 20, proxy=None
             ) as sock:
                 browser = Product(sock)
+                browser.debug_port = port
                 browser.send("Runtime.enable")
                 try:
                     exercise = browser.workspaces if args.workspaces else browser.exercise
@@ -549,6 +553,8 @@ def run(args):
                         exercise = browser.reading
                     if args.joint:
                         exercise = browser.joint
+                    if args.parity:
+                        exercise = partial(browser.parity, mode=args.parity)
                     (browser.bindings if args.bindings else exercise)(url, args.out)
                 except Exception:
                     browser.shot("failure")
@@ -566,6 +572,7 @@ if __name__ == "__main__":
     parser.add_argument("--reading-failures", action="store_true")
     parser.add_argument("--reading", action="store_true")
     parser.add_argument("--joint", action="store_true")
+    parser.add_argument("--parity", choices=["dock", "blocked", "window", "settings", "target", "files", "typed", "direct"])
     parser.add_argument("--bindings", action="store_true")
     parser.add_argument("--workspaces", action="store_true")
     parser.add_argument("--out", type=Path, required=True)

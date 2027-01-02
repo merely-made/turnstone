@@ -114,7 +114,7 @@ impl Query {
     }
     pub fn in_scope(&self, e: &Entry) -> bool {
         match self.scope {
-            Scope::Settings => matches!(e.kind.as_str(), "setting" | "section"),
+            Scope::Settings => matches!(e.kind.as_str(), "setting" | "section" | "explanation"),
             Scope::Here if self.panel.is_empty() => e.here,
             Scope::Here => e.panels.contains(&self.panel),
             Scope::Library => true,
@@ -160,3 +160,18 @@ pub fn stabilize(keys: &mut Vec<String>, previous: &[String], retained: impl Fn(
         }
     }
 }
+
+pub const FORMS: [(&str, &str, &str); 8] = [
+    ("engines", "Engines", "packs viewers enable web rendering"),
+    ("access", "Let in", "permissions access devices"),
+    (
+        "packs",
+        "Command packs",
+        "scripts updates grants permissions",
+    ),
+    ("projects", "Mod projects", "extensions viewers Lua commands scripts"),
+    ("storage", "Site data", "cookies clear storage"),
+    ("network", "Network", "connections proxy traffic downloads"),
+    ("filters", "Filter lists", "content blocking hosts easylist"),
+    ("sites", "Sites", "permissions exceptions"),
+];

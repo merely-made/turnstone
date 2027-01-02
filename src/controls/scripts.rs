@@ -55,7 +55,7 @@ impl Script {
             .filter_map(|v| v.as_str())
             .collect::<Vec<_>>()
             .join(" ");
-        script.source = fs::read_to_string(dir.join("action.lua")).map_err(error)?;
+        script.source = Self::authored(fs::read_to_string(dir.join("action.lua")).map_err(error)?);
         if script.manifest() != manifest {
             return Err("This command was edited outside Customize".into());
         }
@@ -91,7 +91,7 @@ source = "action.lua"
     }
     fn write(&self, dir: &Path) -> Result<(), String> {
         for (name, text) in [
-            ("action.lua", self.source.clone()),
+            ("action.lua", self.program()),
             ("mod.toml", self.manifest()),
         ] {
             use std::io::Write;
@@ -108,7 +108,9 @@ source = "action.lua"
         let pack = self.id.trim_end_matches(":run");
         let commands = personal.commands();
         for grant in self.grants.split_whitespace() {
-            if !commands.contains_key(grant) {
+            if !commands.contains_key(grant)
+                && !(grant == super::page_zoom::SET && commands.contains_key("page:zoom-reset"))
+            {
                 return Err(format!("Unavailable permission: {grant}"));
             }
         }

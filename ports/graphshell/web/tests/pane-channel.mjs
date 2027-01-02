@@ -296,22 +296,39 @@ test("the visible popup can advance its hidden owner and input stays on its own 
       else delete globalThis.PointerEvent;
     });
     const token = "window";
+    // A late receiver must still have time to mount and paint. Polling a
+    // stalled receiver, on the other hand, must not renew its deadline.
+    const schedule = globalThis.setTimeout;
+    const deadlines = [];
+    t.mock.method(globalThis, "setTimeout", (fn, ms, ...args) => {
+      const id = schedule(fn, ms, ...args);
+      if (ms === 12000) deadlines.push(id);
+      return id;
+    });
+    const cancel = t.mock.method(globalThis, "clearTimeout");
+    const live = () => deadlines.filter(id =>
+      !cancel.mock.calls.some(call => call.arguments[0] === id));
     const call = (action, payload) => JSON.parse(root.turnstonePane(JSON.stringify({ action, token, payload })));
     assert.ok(call("open", { owner: "profile", tile: "6" }).accepted);
+    assert.equal(live().length, 1);
     window.dispatchEvent(Object.assign(new Event("message"),
       { data: "turnstone.pane.ready", source: popup, origin }));
     const size = { width: 320, height: 200 };
     socket.send("ready", size);
     await scheduled.promise;
     await Promise.resolve();
+    assert.equal(deadlines.length, 3);
+    assert.deepEqual(live(), [deadlines[2]]);
     assert.equal(typeof frame, "function");
     const before = turns;
     frame();
     assert.equal(turns, before + 1);
     const { viewport } = call("poll", {});
     assert.deepEqual(viewport, size);
+    assert.equal(deadlines.length, 3);
     call("poll", { viewport });
     await displayed.promise;
+    assert.deepEqual(live(), []);
     const shown = messages.find(m => m.kind === "frame");
     assert.ok(shown);
     const revision = shown.body.revision;

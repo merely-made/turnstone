@@ -2,6 +2,8 @@
 use super::*;
 use std::borrow::Cow;
 use uuid::Uuid;
+#[cfg(target_arch = "wasm32")]
+pub const DIAL: &str = crate::application::kind::zoom_dial::PANE_KIND;
 pub const WORKFLOWS: &str = "turnstone.workflows";
 pub const PICKER: &str = "turnstone.personal";
 const PREFIX: &str = "turnstone.panel.";
@@ -24,6 +26,8 @@ impl Role {
     }
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
+            #[cfg(target_arch = "wasm32")]
+            DIAL => Self::Builtin(DIAL),
             WORKFLOWS => Self::Builtin(WORKFLOWS),
             PICKER => Self::Builtin(PICKER),
             _ => Self::Personal(s.strip_prefix(PREFIX)?.parse().ok()?),
@@ -34,6 +38,8 @@ impl Role {
     }
     pub fn label(self) -> &'static str {
         match self {
+            #[cfg(target_arch = "wasm32")]
+            Self::Builtin(DIAL) => "Zoom dial",
             Self::Builtin(WORKFLOWS) => "Workflows",
             Self::Builtin(_) => "Personal panes",
             Self::Personal(_) => "Personal pane",
@@ -56,6 +62,8 @@ impl Library {
                 .chain(self.queries.iter().map(|p| (&p.id, &p.name)))
                 .filter_map(|(id, name)| Some((Role::from_uuid(id)?, name.clone()))),
         );
+        #[cfg(target_arch = "wasm32")]
+        views.push((Role::Builtin(DIAL), Role::Builtin(DIAL).label().into()));
         views
     }
     pub fn title(&self, role: Role) -> Option<String> {

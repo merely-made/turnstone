@@ -93,6 +93,11 @@ impl Application {
     }
 
     pub fn available(&self, id: &str) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        if id == crate::controls::places::DIAL {
+            return self.available(crate::panes::kind::WORKBENCH)
+                && self.available(crate::panes::kind::SETTINGS);
+        }
         if crate::controls::places::Role::parse(id).is_some() {
             // Use the entry directly: tools() itself calls available().
             let entry = &self.activation.entry;

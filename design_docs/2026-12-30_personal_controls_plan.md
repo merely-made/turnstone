@@ -1,6 +1,6 @@
 # Personal controls and block panes
 
-**Status: native and web integration, 2026-12-30.** Turnstone consumption of
+**Status: native and web integration, 2027-01-02.** Turnstone consumption of
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-14_command_surfaces_plan.md`
 C6c and C6d (D29–D38). The shared plan owns the rulings.
 See [command workspaces](2026-12-31_command_workspaces_plan.md) for
@@ -134,9 +134,35 @@ native tests. Keep the read-only viewer independent of the product.
   The web host uses the same bounded script-didge interpreter with command
   context v1. Each invocation resolves the named definition and checks
   the complete batch against the current catalog and its grants before
-  dispatch. Browser commands are argument-free. Stop if an offer changes
+  dispatch. D51 supersedes the argument-free restriction. Stop if an offer changes
   mid-batch and report the completed count. A private quotation does not
   supply the notebook owner or a grant to edit one.
+
+**Host parity (2027-01-01).** The web Settings index includes the local
+Knot owner, the Read zoom control, Connections, Command packs and Mod
+projects. Use the personal commands record for both the grants list and
+Lua editing. Both hosts offer New Lua command and Edit from Mod projects.
+Save command only writes a definition through the host's existing owner,
+checks the prior definition and leaves the toolbar alone. Revoking grants
+changes the existing definition; it does not replace references to it.
+Display only material published by the current owner. A private graph
+quotation, a local Knot note and a paired desktop review are separate
+operations. See [command workspaces](2026-12-31_command_workspaces_plan.md)
+for split targeting and [authoring commands](2026-12-30_authoring_commands_plan.md)
+for the receipt boundary.
+
+**Host decisions (2027-01-02).** Applies Graphshell command-surfaces
+D49–D52. A named command requests review even when the equivalent
+direct pinned clip could save immediately. A script may supply an
+integer percentage to `page:zoom-set`. Both hosts validate the complete
+batch before dispatch. Ordinary zoom buttons still take no argument.
+Open Lua file imports source into a new draft without grants, placement
+or execution. Explicit export or save back uses the saved definition,
+not an application pack or its permissions. See the
+[host checks](2026-12-31_command_workspaces_plan.md#host-decisions-and-checks-2027-01-02).
+Web Settings indexes desktop Engines, Let in, Site data, Network,
+Filter lists and Sites as explanations. They are not live fields or
+personal placements and do not crowd the default pane.
 
 ### Browser checks (2026-12-30)
 

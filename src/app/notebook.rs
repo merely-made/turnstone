@@ -41,6 +41,7 @@ pub(crate) fn operation(choose: bool) -> Operation {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
     pub entry: ShellEntryId,
+    pub review: bool,
     pub choose: bool,
     pub link: bool,
     pub source: Source,
@@ -111,6 +112,10 @@ impl Source {
                     .map(|view| app.read_target(pane, view))
             })?
         })?;
+        Self::from_showing(app, showing)
+    }
+
+    pub(crate) fn from_showing(app: &App, showing: ReadTarget) -> Option<Self> {
         let member = app.live_document(showing);
         let controller = if app.node_uses_web_surface(showing.member) || app.is_source(showing) {
             showing.id()
@@ -159,6 +164,15 @@ impl NoteChoice {
 
 impl App {
     pub(super) fn begin_notebook_clip(&mut self, choose: bool, link: bool) -> Vec<Effect> {
+        self.begin_notebook_from(choose, link, Source::capture(self))
+    }
+
+    pub(crate) fn begin_notebook_from(
+        &mut self,
+        choose: bool,
+        link: bool,
+        source: Option<Source>,
+    ) -> Vec<Effect> {
         let label = if link { *LINK } else { operation(choose) }
             .label
             .to_owned();
@@ -177,7 +191,7 @@ impl App {
             self.fallback_shell_context(),
             EntryPrivacy::Redacted,
         );
-        let Some(source) = Source::capture(self) else {
+        let Some(source) = source else {
             self.finish_notebook_clip(
                 entry,
                 ShellOutcome::Rejected {
@@ -189,6 +203,7 @@ impl App {
         vec![
             Effect::ClipToNotebook(Box::new(Request {
                 entry,
+                review: false,
                 choose,
                 link,
                 source,
