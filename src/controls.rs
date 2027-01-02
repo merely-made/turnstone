@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod deck;
+pub mod operations;
 pub mod page_zoom;
 pub mod places;
 pub mod workflows;
@@ -155,6 +156,9 @@ pub struct Library {
     pub workflows: Vec<workflows::Program>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub targets: BTreeMap<String, subjects::Target>,
+    /// Legacy command keys point to durable owner contracts, never view instances.
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub operations:BTreeMap<String,hest::declarations::Saved>,
 }
 
 pub fn key() -> String {

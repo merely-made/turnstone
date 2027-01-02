@@ -11,14 +11,15 @@ use owner::{Owner, Receipt, Review, Snapshot};
 pub(super) use panel::view;
 use source::Source;
 
-pub(super) const COMMANDS: [(&str, &str); 4] = [
-    ("knot:open", "Open Knot notebook"),
-    ("knot:clip-to-notebook", "Clip to notebook"),
-    ("knot:choose-clip-destination", "Choose clip destination"),
-    ("knot:clip-and-link", "Clip and link"),
-];
+pub(super) fn commands()->[(&'static str,&'static str);4]{
+    ["knot:open","knot:clip-to-notebook","knot:choose-clip-destination","knot:clip-and-link"].map(|id|{
+        let d=turnstone::controls::operations::definition(id).expect("built-in notebook command");
+        let short=turnstone::controls::operations::notebook(id).and_then(|op|op.short_label.as_deref());
+        (id,short.unwrap_or(d.label.as_str()))
+    })
+}
 pub(super) fn handles(id: &str) -> bool {
-    COMMANDS.iter().any(|c| c.0 == id)
+    commands().iter().any(|c| c.0 == id)
 }
 
 type Reply = Rc<RefCell<Option<Result<(Owner, Receipt), String>>>>;

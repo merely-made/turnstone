@@ -35,6 +35,8 @@ pub struct Target {
 }
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct Source {
+    /// Live showing only. Never a durable subject, provider or saved target.
+    pub witness: Option<(u64, u64)>,
     pub pane: String,
     pub subject: String,
     pub name: String,
@@ -42,6 +44,12 @@ pub struct Source {
     pub zoom: Option<u32>,
 }
 impl Source {
+    fn showing(&self) -> String {
+        match self.witness {
+            None => self.subject.clone(),
+            Some((session, slot)) => format!("{}@{session}/{slot}", self.subject),
+        }
+    }
     pub fn read(&self, r: Reading) -> Result<Value, String> {
         Ok(match r {
             Reading::Pane => Value::Text(self.name.clone()),
@@ -92,18 +100,24 @@ impl Library {
     pub fn presented(&self, sources: &Sources) -> Self {
         let mut view = self.clone();
         for m in view.definitions.values_mut().flat_map(|g| &mut g.members) {
+            let unavailable = self.explain_unavailable(&m.binding.command);
             let Some(t) = self.targets.get(&m.key) else {
+                if let Some(message) = unavailable {
+                    m.label = message;
+                }
                 continue;
             };
             let source = sources.resolve(&t.rule).ok();
-            let reading = source.and_then(|s| s.read(t.reading).ok());
-            let text = match reading {
+            let reading = source
+                .filter(|_| self.check_reading(t.reading).is_ok())
+                .and_then(|s| s.read(t.reading).ok());
+            let text = unavailable.unwrap_or_else(|| match reading {
                 Some(Value::Count(n)) if t.reading == Reading::Zoom => format!("{n}%"),
                 Some(Value::Count(n)) => format!("{n} selected"),
                 Some(Value::Text(s)) => short(&s),
                 _ if t.reading == Reading::Label => m.label.clone(),
                 _ => "Unavailable".into(),
-            };
+            });
             if !matches!(t.rule, Rule::Current) {
                 let (pane, subject) = source.map_or(("missing", "missing"), |s| {
                     (s.pane.as_str(), s.subject.as_str())
@@ -125,6 +139,7 @@ impl Library {
                 } else {
                     "Target unavailable".into()
                 };
+                let subject = source.map_or_else(|| "missing".into(), Source::showing);
                 let b = &mut m.binding;
                 for id in [
                     &mut b.command,
@@ -154,10 +169,11 @@ impl Library {
         }
         let key = fields.next()?;
         let source = sources.resolve(&self.targets.get(key)?.rule).ok()?;
-        if fields.next()? != source.pane || fields.next()? != source.subject {
+        if fields.next()? != source.pane || fields.next()? != source.showing() {
             return None;
         }
         let cmd = fields.next()?;
+        self.check_operation(cmd).ok()?;
         self.definitions
             .values()
             .flat_map(|g| &g.members)

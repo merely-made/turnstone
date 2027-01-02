@@ -327,7 +327,11 @@ impl Run {
             match &step.op {
                 Op::Child(child) => self.pin(lib, child)?,
                 Op::Command(cmd) => {
+                    lib.check_operation(cmd)?;
                     self.commands.insert(cmd.clone());
+                },
+                Op::Reading(r) => {
+                    lib.check_reading(*r)?;
                 },
                 _ => {},
             }

@@ -27,6 +27,7 @@ path = "src/bin/turnstone_weld_helper.rs"
 required-features = ["weld"]
 
 [dependencies]
+hest.workspace = true
 document-readers = { path = "crates/document-readers" }
 surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenomise = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
@@ -232,7 +233,8 @@ control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 transport.workspace = true
-livery = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+# Genet also carries an empty 0.0.1 name-claim crate in this repository.
+livery = { version = ">=0.2.0", git = "https://github.com/merely-made/genet.git", branch = "main" }
 filter-lists = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }

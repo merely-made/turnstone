@@ -126,6 +126,7 @@ fn stale_or_missing_targets_never_inherit_focus_and_every_gesture_is_bound() {
             },
         ],
     };
+    sources.rows[0].witness = Some((12, 34));
     let view = l.presented(&sources);
     let m = &view.definitions["dial"].members[0];
     assert!(m.label.contains("135%"));
@@ -138,6 +139,11 @@ fn stale_or_missing_targets_never_inherit_focus_and_every_gesture_is_bound() {
         let (op, s) = l.resolve_bound(cmd, &sources).unwrap();
         assert_eq!((op, s.pane.as_str()), (expected, "1"));
     }
+    sources.rows[0].witness = Some((13, 34));
+    assert!(l.resolve_bound(&m.binding.command, &sources).is_none());
+    sources.rows[0].witness = Some((12, 35));
+    assert!(l.resolve_bound(&m.binding.command, &sources).is_none());
+    sources.rows[0].witness = Some((12, 34));
     sources.rows[0].subject = "B".into();
     assert!(l.resolve_bound(&m.binding.command, &sources).is_none());
     let new = l.presented(&sources);
@@ -317,4 +323,15 @@ fn fit_a_pinned_map_from_a_settings_split_does_not_move_focus() {
         .unwrap();
     app.update(Action::InvokeNamed(binding.command.clone()));
     assert!(!app.graph_views.take_fit(pane));
+}
+
+#[test]
+fn offered_builtins_keep_their_declared_effects_and_confirmation() {
+    for (_, action) in crate::action::palette_actions() {
+        let Some(id) = crate::action::placement_id(&action) else {
+            continue;
+        };
+        let (effect, destructive) = crate::action::command_metadata(&action);
+        assert!(operations::accepts_offer(&id, effect, destructive), "{id}");
+    }
 }

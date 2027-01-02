@@ -50,7 +50,7 @@ impl Personal {
     }
     pub(crate) fn presented(&self) -> Arc<Library> {
         let lib = self.library();
-        if lib.targets.is_empty() {
+        if lib.targets.is_empty() && !lib.has_unavailable_operations() {
             lib
         } else {
             self.desk(|d| Arc::new(lib.presented(&d.sources)))
@@ -136,12 +136,14 @@ impl Personal {
         }
         commands.extend(self.0.lock().unwrap().offers.clone());
         commands.extend(self.library().published());
-        for (id, title) in [
-            ("page:zoom-in", "Increase page zoom"),
-            ("page:zoom-out", "Decrease page zoom"),
-            ("page:zoom-reset", "Reset page zoom"),
-        ] {
-            commands.insert(id.into(), title.into());
+        for id in ["page:zoom-in", "page:zoom-out", "page:zoom-reset"] {
+            commands.insert(
+                id.into(),
+                super::operations::definition(id)
+                    .expect("zoom command")
+                    .label
+                    .clone(),
+            );
         }
         if let Some(packs) = self.packs() {
             for c in packs.commands_for(APP_TARGET) {
@@ -186,6 +188,7 @@ impl Personal {
         self.save(next, true)
     }
     fn save(&self, mut next: Library, undo: bool) -> Result<(), String> {
+        next.restore_operations();
         self.check(&next)?;
         let mut s = self.0.lock().unwrap();
         if let Some(e) = &s.error {
@@ -288,6 +291,7 @@ fn read(path: &Path) -> Result<Option<Library>, String> {
             return Err("Duplicate widget".into());
         }
     }
+    lib.restore_operations();
     lib.validate()?;
     Ok(Some(lib))
 }
@@ -306,6 +310,7 @@ impl crate::app::App {
     }
 
     pub(crate) fn surface_action(&self, id: &str) -> Option<Action> {
+        self.personal.library().check_operation(id).ok()?;
         if id.starts_with("bound:") {
             return self.targeted(id);
         }
@@ -343,11 +348,13 @@ impl crate::app::App {
         }
         let catalog = self.command_catalog();
         let command = catalog.set.get(id)?;
-        if command.disabled_reason.is_some() {
+        if command.disabled_reason.is_some()
+            || !super::operations::accepts_offer(id, command.effect, command.destructive)
+        {
             return None;
         }
         let action = catalog.action(id)?;
-        if matches!(action,Action::RunPackCommand{id:pack} if pack==id)
+        if matches!(action,Action::RunPackCommand{id:pack} if pack==id && super::operations::definition(id).is_none())
             || crate::action::placement_id(action).as_deref() == Some(id)
         {
             Some(action.clone())

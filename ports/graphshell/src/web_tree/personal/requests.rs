@@ -22,6 +22,7 @@ pub(super) fn samples(p: &TreePage) -> Sources {
                     let document = forme::document(p, member);
                     source.subject = format!("{document}/{member}");
                     if let Some(showing) = reading::zoom::Showing::get(p, member) {
+                        source.witness=Some((showing.key,showing.instance));
                         source.zoom = showing.scale(p).map(|z| (z * 100.).round() as u32);
                     }
                 },

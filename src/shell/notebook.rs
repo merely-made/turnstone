@@ -119,7 +119,7 @@ impl Shell {
             vec![self.clip_destination(note)?]
         };
         let offer = (if request.link {
-            crate::app::notebook::LINK
+            *crate::app::notebook::LINK
         } else {
             operation(request.choose)
         })

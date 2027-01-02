@@ -12,32 +12,30 @@ use crate::{
 use authoring_host::command::{EffectClass, Operation};
 use uuid::Uuid;
 
-pub(crate) const LINK: Operation = Operation {
-    id: "knot:clip-and-link",
-    label: "Clip and link",
-    schema: "knot.clip-and-link/1",
-    effect: EffectClass::DomainTruth,
-    role: "knot.clip-and-link",
-    output: "knot.clip-and-link.results",
-};
+fn published(id: &'static str) -> Operation {
+    let contract = crate::controls::operations::notebook(id).expect("notebook operation");
+    Operation {
+        id,
+        label: &contract.label,
+        schema: &contract.input,
+        effect: EffectClass::DomainTruth,
+        role: &contract.role,
+        output: &contract.output,
+    }
+}
+
+pub(crate) static LINK: std::sync::LazyLock<Operation> =
+    std::sync::LazyLock::new(|| published("knot:clip-and-link"));
 
 pub(crate) fn operation(choose: bool) -> Operation {
-    Operation {
-        id: if choose {
-            "knot:choose-clip-destination"
-        } else {
-            "knot:clip-to-notebook"
-        },
-        label: if choose {
-            "Clip to notebook: choose note…"
-        } else {
-            "Clip to notebook"
-        },
-        schema: chirograph::KNOT_CLIP_INSERT_SCHEMA_V2,
-        effect: EffectClass::DomainTruth,
-        role: chirograph::KNOT_CLIP_INSERT_INTENT,
-        output: "knot.clip.receipt",
-    }
+    let op = published(if choose {
+        "knot:choose-clip-destination"
+    } else {
+        "knot:clip-to-notebook"
+    });
+    assert_eq!(op.schema, chirograph::KNOT_CLIP_INSERT_SCHEMA_V2);
+    assert_eq!(op.role, chirograph::KNOT_CLIP_INSERT_INTENT);
+    op
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -161,7 +159,9 @@ impl NoteChoice {
 
 impl App {
     pub(super) fn begin_notebook_clip(&mut self, choose: bool, link: bool) -> Vec<Effect> {
-        let label = if link { LINK } else { operation(choose) }.label.to_owned();
+        let label = if link { *LINK } else { operation(choose) }
+            .label
+            .to_owned();
         let entry = self.shell.record_omnibar(
             ShellInput::Redacted {
                 label: "Clip".into(),

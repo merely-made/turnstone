@@ -3,14 +3,13 @@ use super::*;
 use cambium::{PointerButton, PointerEvent, PointerPhase, button};
 use turnstone::controls::page_zoom::{PAGE_ZOOM_LADDER as STOPS, next_page_zoom};
 
-pub(in crate::web_tree) const COMMANDS: [(&str, &str); 4] = [
-    ("page:zoom-in", "Increase page zoom"),
-    ("page:zoom-out", "Decrease page zoom"),
-    ("page:zoom-reset", "Reset page zoom"),
-    ("pane:zoom-dial", "Open zoom dial"),
-];
+pub(in crate::web_tree) fn commands()->[(&'static str,&'static str);4]{
+    ["page:zoom-in","page:zoom-out","page:zoom-reset","pane:zoom-dial"].map(|id|{
+        (id,turnstone::controls::operations::definition(id).expect("zoom command").label.as_str())
+    })
+}
 pub(in crate::web_tree) fn handles(id: &str) -> bool {
-    COMMANDS.iter().any(|c| c.0 == id)
+    commands().iter().any(|c| c.0 == id)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -222,7 +221,7 @@ pub(in crate::web_tree) fn panel(page: &TreePage) -> Option<Child> {
         row.push(Box::new(
             el("span", format!("{title} · {text}")).attr("role", "status"),
         ));
-        for (id, label) in COMMANDS.iter().take(3).copied() {
+        for (id, label) in commands().iter().take(3).copied() {
             row.push(Box::new(button(label, move |p: &mut TreePage, _| {
                 let _ = run(p, id, Some(target));
             })));

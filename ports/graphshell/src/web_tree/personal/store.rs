@@ -119,7 +119,8 @@ async fn read(store: &IndexedDbBackend, key: &str) -> Result<Record, String> {
     let Some(bytes) = store.get(key).await.map_err(|e| e.to_string())? else {
         return Ok(Record::default());
     };
-    let value: Record = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    let mut value: Record = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    Rc::make_mut(&mut value.layout).restore_operations();
     validate(&value.layout)?;
     for (id, s) in &value.scripts {
         if id != &s.id {
@@ -135,7 +136,7 @@ impl Personal {
     }
     pub(crate) fn presented(&self) -> Rc<Library> {
         let lib = self.library();
-        if lib.targets.is_empty() {
+        if lib.targets.is_empty() && !lib.has_unavailable_operations() {
             lib
         } else {
             self.desk(|d| Rc::new(lib.presented(&d.sources)))
@@ -279,6 +280,7 @@ impl Personal {
         self.save(next, false)
     }
     fn save(&self, mut next: Record, undo: bool) -> Result<(), String> {
+        Rc::make_mut(&mut next.layout).restore_operations();
         validate(&next.layout)?;
         let mut s = self.0.borrow_mut();
         let (db, key) = s.owner.clone().ok_or("No writable personal store")?;

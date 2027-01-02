@@ -33,6 +33,16 @@ The shared plan owns the decisions. Extends [personal controls](2026-12-30_perso
 
 ## Findings
 
+**2027-01-01, command surfaces C1b.** The two clip commands take the
+same kind of argument and return the same receipt. They differ in whether
+they request a destination. Neither their owner role nor a familiar menu
+caption can substitute for the operation. The
+[owner inventory](../src/controls/operations.toml) supplies the names,
+including a shorter browser label where the existing menus differ.
+The [shared resolver](../src/controls/operations.rs) admits those meanings
+before startup-dependent availability checks. The actual note, selection,
+showing and pending owner reply stay outside the inventory.
+
 - 2026-12-31. The native palette used labels for commands outside
   `shared_command_id`. The two editors shared markup but not host catalogs.
   In `settings_pane/block_view.rs`, a placed group became primary command
@@ -44,6 +54,17 @@ The shared plan owns the decisions. Extends [personal controls](2026-12-30_perso
   still resolves independently of the host's “Reseed layout”.
 
 ## Command identity and authority
+
+Apply Graphshell command-surfaces D43–D46. Both readers restore a saved
+Hest contract for each referenced fixed command and reading, including
+group gestures, compass bindings, workflow steps and query pins. Existing
+placement IDs remain the keys. Preserve the user's provider rule when
+restoring. A definition change, a missing pin or a withdrawal must not
+replace the saved operation by a lookalike. Portable workflow copies
+check the typed requirements and discard provider pins and cached
+explanations. Named scripts, configured panes and other parameterized
+commands still require their own live owner. A document showing's
+session witness belongs only to the rendered control.
 
 The native palette, Customize, shortcuts and pack requests use
 `action::placement_id` and the live command catalog. Shared names keep
@@ -154,3 +175,19 @@ checkpoints and a generic guest runtime remain separate stack work.
   requested GPU test. The two-showing regression checks that access
   identity, hidden access refusal and fragment identity survive zoom.
   These are Turnstone page steps, independent of browser-window zoom.
+- 2027-01-01: Native and web use [the same saved operation checks](../src/controls/operations.rs)
+  and owner-published labels for notebook and page actions. Workflow
+  copies check the declared requirements before installing an inert copy.
+  [Target checks](../src/controls/subjects.rs) distinguish a new showing
+  from a focus change. This does not grant a notebook write or revive an
+  earlier prompt. The historical `knot:open` placement means
+  `turnstone:knot.choose-file` on desktop and `turnstone:knot.show-notebook`
+  on the web. A portable copy must identify which; an incompatible host or
+  an ambiguous old copy cannot substitute the other action.
+- C1b checks on O-PC: the native suite covers contract restoration,
+  incompatible imports, per-showing targeting, offer metadata and
+  correlated notebook replies. Packaged Chrome exercised the two clip
+  commands, the separate Map link, retry after a failed write, read-only
+  refusal, saved buttons and queries, gestures and a copied workflow.
+  See `Code/testing/graphshell/2027-01-01-p6a`. The 100k-node browser
+  measurement there is private P7 verification, separate from this UI.

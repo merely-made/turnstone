@@ -33,6 +33,7 @@ pub(in crate::web_tree) fn published(id: &str) -> bool {
     .any(|p| id.starts_with(p))
 }
 pub(super) fn allowed(p: &TreePage, id: &str) -> bool {
+    if p.bench.personal.library().check_operation(id).is_err() { return false; }
     if id.starts_with("bound:"){return requests::bound(p,id).is_some_and(|inner|allowed(p,inner))}
     !p.shared.remote_is_shown() && SavedProduct::control_offered(p, id)
         && (!reading::zoom::handles(id) || reading::zoom::Showing::current(p).is_some())
@@ -153,6 +154,7 @@ impl TreePage {
         true
     }
     pub(super) fn resolve_control(&mut self, id: &str) -> Result<(), String> {
+        self.bench.personal.library().check_operation(id)?;
         if id.starts_with("circuit:")||id.starts_with("workflow:"){return self.workflow_request(id)}
         if id.starts_with("bound:"){return self.resolve_control(requests::bound(self,id).ok_or("Target changed or unavailable")?)}
         if !allowed(self, id) {

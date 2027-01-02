@@ -66,7 +66,7 @@ pub(super) async fn load(mut product: Option<&mut SavedProduct>) -> (Bench, Surf
             }
         }
         if read {
-            for (id, label) in reading::zoom::COMMANDS.into_iter().chain(notebook::COMMANDS) {
+            for (id, label) in reading::zoom::commands().into_iter().chain(notebook::commands()) {
                 p.register_control(id, label);
             }
         }

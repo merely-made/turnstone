@@ -489,6 +489,10 @@ def run(args):
     args.out.mkdir(parents=True, exist_ok=True)
 
     class Server(shared["Server"]):
+        # Some Windows MIME registries serve .mjs as text/plain, which
+        # prevents the packaged notebook reviewer from loading at all.
+        extensions_map = {**shared["Server"].extensions_map, ".mjs": "text/javascript"}
+
         def end_headers(self):
             if self.path.endswith("/authoring/execute.mjs"):
                 self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'")
